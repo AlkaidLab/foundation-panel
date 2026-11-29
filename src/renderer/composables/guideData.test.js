@@ -49,16 +49,18 @@ test('the session marker decides the account step even when the proxy reads the 
 
 test('creating the account posts the credentials and the guide goes on: this computer needs no sign-in', async () => {
   const calls = []
-  const data = make({ '/api/password': { status: 'true' } }, {}, calls)
-  const result = await data.createAccount((key) => key)({ username: 'sunshine', password: 'pw', confirm: 'pw' })
+  const data = make({ '/api/auth/setup': { status: true } }, {}, calls)
+  const result = await data.createAccount((key) => key)({ username: 'sunshine', password: 'a-long-password', confirm: 'a-long-password' })
   assert.deepEqual(result, { ok: true })
-  assert.deepEqual(calls[0].body, { newUsername: 'sunshine', newPassword: 'pw', confirmNewPassword: 'pw' })
+  assert.deepEqual(calls[0].body, { username: 'sunshine', password: 'a-long-password' })
 })
 
 test('the account step reports the host error or a network failure', async () => {
-  const refused = make({ '/api/password': { status: false, error: 'Too short' } })
-  assert.deepEqual(await refused.createAccount((key) => `T:${key}`)({ username: 'a', password: 'b', confirm: 'b' }), { ok: false, error: 'T:error Too short' })
-  const empty = make({ '/api/password': { status: false } })
+  const taken = make({ '/api/auth/setup': new Response(JSON.stringify({ error: 'Setup already completed' }), { status: 409, headers: { 'content-type': 'application/json' } }) })
+  assert.deepEqual(await taken.createAccount((key) => `T:${key}`)({ username: 'a', password: 'a-long-password', confirm: 'a-long-password' }), { ok: true })
+  const refused = make({ '/api/auth/setup': new Response(JSON.stringify({ error: 'Password must be between 12 and 128 characters' }), { status: 400, headers: { 'content-type': 'application/json' } }) })
+  assert.deepEqual(await refused.createAccount((key) => `T:${key}`)({ username: 'a', password: 'b', confirm: 'b' }), { ok: false, error: 'T:error Password must be between 12 and 128 characters' })
+  const empty = make({ '/api/auth/setup': new Response('not json', { status: 500 }) })
   assert.deepEqual(await empty.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:error T:server_error' })
   const offline = createGuideData({ proxyUrl: async () => 'http://proxy', fetchImpl: async () => { throw new Error('offline') }, navigate() {} })
   assert.deepEqual(await offline.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:error offline' })
