@@ -1370,7 +1370,7 @@ export const ja = {
       apps: "アプリ",
       buffer: "バッファー"
     },
-    home: {
+    home: { setupAccount: "他のデバイスからサインインするには、Web UI のアカウントを作成してください", setupAccountAction: "アカウントを作成", 
       pad: {
         auto: "自動",
         x360: "Xbox 360",
