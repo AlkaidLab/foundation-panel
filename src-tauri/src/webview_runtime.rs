@@ -250,7 +250,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         "zh" => [
             "控制面板窗口无法显示",
             "控制面板的窗口反复崩溃，已停止自动重试",
-            "已重新加载页面，并改用软件渲染，窗口仍然崩溃。最常见的原因是 WebView2 运行时损坏：请点击下方按钮安装微软官方 Evergreen 运行时，装好后重新打开面板。同时请把日志文件 panel.log、Windows 版本（Win+R 输入 winver）和显卡型号发给我们。",
+            "已重新加载页面，并改用软件渲染，窗口仍然崩溃。最常见的原因是 WebView2 运行时损坏：请点击下方按钮安装微软官方 Evergreen 运行时，装好后重新打开面板。若链接无法打开，请访问 aka.ms/webview2runtime。同时请把日志文件 panel.log、Windows 版本（Win+R 输入 winver）和显卡型号发给我们。",
             "下载 WebView2 运行时",
             "打开日志文件夹",
             "关闭",
@@ -258,7 +258,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         "zh_TW" => [
             "控制面板視窗無法顯示",
             "控制面板的視窗反覆當機，已停止自動重試",
-            "已重新載入頁面，並改用軟體轉譯，視窗仍然當機。最常見的原因是 WebView2 執行階段損壞：請點擊下方按鈕安裝微軟官方 Evergreen 執行階段，裝好後重新開啟面板。同時請把記錄檔 panel.log、Windows 版本（Win+R 輸入 winver）和顯示卡型號傳給我們。",
+            "已重新載入頁面，並改用軟體轉譯，視窗仍然當機。最常見的原因是 WebView2 執行階段損壞：請點擊下方按鈕安裝微軟官方 Evergreen 執行階段，裝好後重新開啟面板。若連結無法開啟，請前往 aka.ms/webview2runtime。同時請把記錄檔 panel.log、Windows 版本（Win+R 輸入 winver）和顯示卡型號傳給我們。",
             "下載 WebView2 執行階段",
             "開啟記錄檔資料夾",
             "關閉",
@@ -266,7 +266,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         "ja" => [
             "コントロールパネルのウィンドウを表示できません",
             "ウィンドウが繰り返しクラッシュしたため、自動再試行を止めました",
-            "ページを再読み込みし、ソフトウェアレンダリングに切り替えても改善しませんでした。最も多い原因は WebView2 ランタイムの破損です。下のボタンから Microsoft の公式 Evergreen ランタイムをインストールし、パネルを開き直してください。あわせてログファイル panel.log、Windows のバージョン（Win+R で winver）、GPU の型番をお送りください。",
+            "ページを再読み込みし、ソフトウェアレンダリングに切り替えても改善しませんでした。最も多い原因は WebView2 ランタイムの破損です。下のボタンから Microsoft の公式 Evergreen ランタイムをインストールし、パネルを開き直してください。リンクが開けない場合は aka.ms/webview2runtime にアクセスしてください。あわせてログファイル panel.log、Windows のバージョン（Win+R で winver）、GPU の型番をお送りください。",
             "WebView2 ランタイムをダウンロード",
             "ログフォルダーを開く",
             "閉じる",
@@ -274,7 +274,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         _ => [
             "The control panel window cannot be shown",
             "The control panel window keeps crashing; automatic retries have stopped",
-            "The page was reloaded and software rendering was tried, and the window still crashes. The most common cause is a broken WebView2 Runtime: install the official Evergreen runtime with the button below, then reopen the panel. Also send us the log file panel.log, your Windows version (Win+R, winver) and your graphics card model.",
+            "The page was reloaded and software rendering was tried, and the window still crashes. The most common cause is a broken WebView2 Runtime: install the official Evergreen runtime with the button below, then reopen the panel. If the link does not open, visit aka.ms/webview2runtime. Also send us the log file panel.log, your Windows version (Win+R, winver) and your graphics card model.",
             "Download the WebView2 Runtime",
             "Open the log folder",
             "Close",
@@ -298,8 +298,9 @@ pub(crate) fn show_window_failed_dialog() {
             const LOGS_BUTTON: i32 = 1001;
             const CLOSE_BUTTON: i32 = 1002;
             const DOWNLOAD_BUTTON: i32 = 1003;
-            // the Microsoft Evergreen Bootstrapper (MicrosoftEdgeWebview2Setup.exe) of the WebView2 Runtime
-            const WEBVIEW2_DOWNLOAD: &str = "https://go.microsoft.com/fwlink/?link=2099617";
+            // the Microsoft Evergreen Bootstrapper (MicrosoftEdgeWebview2Setup.exe) of the WebView2
+            // Runtime; the parameter name is lowercase linkid, an uppercase link= falls through to Bing
+            const WEBVIEW2_DOWNLOAD: &str = "https://go.microsoft.com/fwlink/?linkid=2124703";
             fn wide(value: &str) -> Vec<u16> {
                 value.encode_utf16().chain(std::iter::once(0)).collect()
             }
