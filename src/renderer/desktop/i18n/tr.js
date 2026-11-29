@@ -1369,7 +1369,7 @@ export const tr = {
       apps: "Uygulamalar",
       buffer: "Tampon"
     },
-    home: {
+    home: { setupAccount: "Diğer cihazlardan oturum açmak için Web arayüzü hesabınızı oluşturun", setupAccountAction: "Hesap oluştur", 
       pad: {
         auto: "Otomatik",
         x360: "Xbox 360",

@@ -1369,7 +1369,7 @@ export const ru = {
       apps: "Приложения",
       buffer: "Буфер"
     },
-    home: {
+    home: { setupAccount: "Создайте аккаунт веб-интерфейса, чтобы входить с других устройств", setupAccountAction: "Создать аккаунт", 
       pad: {
         auto: "Авто",
         x360: "Xbox 360",

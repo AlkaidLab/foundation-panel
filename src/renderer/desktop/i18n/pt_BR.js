@@ -1369,7 +1369,7 @@ export const pt_BR = {
       apps: "Apps",
       buffer: "Tampão"
     },
-    home: {
+    home: { setupAccount: "Crie sua conta da Web UI para entrar de outros dispositivos", setupAccountAction: "Criar conta", 
       pad: {
         auto: "Automático",
         x360: "Xbox 360",

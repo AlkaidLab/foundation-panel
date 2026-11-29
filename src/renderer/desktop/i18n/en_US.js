@@ -1,4 +1,10 @@
 export const en_US = {
+  m3e: {
+    home: {
+      setupAccount: "Create your Web UI account to sign in from other devices",
+      setupAccountAction: "Create account",
+    },
+  },
   "windowTitles": {
     "toolbar": "Toolbar",
     "toolWindow": "Tool Window"
@@ -1364,7 +1370,7 @@ export const en_US = {
       "apps": "Apps",
       "buffer": "Buffer"
     },
-    "home": {
+    "home": { setupAccount: "Create your Web UI account to sign in from other devices", setupAccountAction: "Create account",
       "pad": {
         "auto": "Auto",
         "x360": "Xbox 360",

@@ -1,7 +1,7 @@
 <script setup>
 import { setVisibleInterval, clearVisibleInterval } from '../composables/pageVisibility.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { firstImage, micIsReady, padIsReady, startupProblems, parseErrorLog, MDriverGuardNotice, MPage, MIcon, MIconButton, MDialog, MButton, MHomeDash, MSupportSheet, coverKnown, heroArtReady, MAnnouncementStrip, MAnnouncementSheet, useAnnouncements, useGuideCard, useNotify, buildHomeModel, buildStartSteps, buildCards, guideCardData, downloadCardData, sponsorCardData, GUIDE_TARGET, homeTexts } from 'foundation-ui/vue'
+import { firstImage, micIsReady, padIsReady, startupProblems, parseErrorLog, MBanner, MDriverGuardNotice, MPage, MIcon, MIconButton, MDialog, MButton, MHomeDash, MSupportSheet, coverKnown, heroArtReady, MAnnouncementStrip, MAnnouncementSheet, useAnnouncements, useGuideCard, useNotify, buildHomeModel, buildStartSteps, buildCards, guideCardData, downloadCardData, sponsorCardData, GUIDE_TARGET, homeTexts } from 'foundation-ui/vue'
 import { buildCatalogue, buildCatalogueDetails, useJourneyHome, useReleaseAssets, useStarCard, useSessionClock, useSystemInfo, reachProblemOf, registeredComponentStatus, createHistory, createHttpVddAdapter, createPairQr, createVddStore, saveSettingKey, vddStatusOf, recentKeys, rememberRecent, isLoopbackHost, createQueuedCalls, createSerialCalls } from 'foundation-ui/vue'
 import QRCode from 'qrcode'
 import { qrSvgDataUrl } from '../composables/qrSvg.js'
@@ -184,6 +184,16 @@ const ds5Known = ref(!!seen.ds5Keys)
 const capped = ref(false)
 let capTimer = 0
 onMounted(() => { capTimer = setTimeout(() => { capped.value = true }, SETTLE_CAP_MS) })
+// 跳过首次建号的提醒：面板经本机代理不需要账号也能打开本页，远程浏览器却进不来；主机报 setup_required 时给一条到新手引导的入口
+const setupNotice = ref(false)
+// 安全与登录页（/password）在未登录时就是建号表单
+const goCreateAccount = () => emit('open', 'password')
+onMounted(async () => {
+  try {
+    const s = await (await hostFetch(base, '/api/auth/session')).json()
+    setupNotice.value = s?.setup_required === true
+  } catch { /* 主机还没就绪时不显示；引导自己也会在首次运行时打开 */ }
+})
 onBeforeUnmount(() => clearTimeout(capTimer))
 const liveArt = computed(() => { const app = (state.apps || []).find((a) => a.name === rawSession.value?.app_name); return app ? coverOf(app) : '' })
 const startReady = computed(() => ds5Known.value && coverKnown(liveArt.value) && heroArtReady(liveArt.value))
@@ -311,6 +321,12 @@ const supportSections = computed(() => [
       <MButton v-if="edit" variant="tonal" icon="check" @click="edit = false">{{ h.done }}</MButton>
       <MIconButton v-else icon="edit" data-coach="home-edit" :label="h.edit" @click="edit = true" />
     </template>
+    <MBanner v-if="setupNotice" tone="info" icon="person_add" class="setup-banner">
+      {{ h.setupAccount }}
+      <template #actions>
+        <MButton variant="danger" icon="arrow_forward" @click="goCreateAccount">{{ h.setupAccountAction }}</MButton>
+      </template>
+    </MBanner>
     <MDriverGuardNotice :guard="driverGuard" :locale="String(locale)" :open="openExternalUrl" @dismiss="dismissDriver" @retry="retryProbe" />
     <MAnnouncementStrip v-if="announcements.top.value" :item="announcements.top.value" :total="announcements.unread.value" :texts="announceTexts" @dismiss="announcements.dismiss" @open-url="openExternalUrl" @open-list="announceOpen = true" />
     <MHomeDash v-model:edit="edit" :cards="cards" :details="allDetails" :ctx="dashCtx" storage-key="panel-home" :texts="dashTexts" :config="state.config" :locale="locale" @action="onAction" />
@@ -326,3 +342,9 @@ const supportSections = computed(() => [
     </MDialog>
   </MPage>
 </template>
+
+<style scoped>
+/* 组件默认把 actions 放到文字下的第二行；这里改成同一行右侧，按钮用红色突出 */
+.m-banner.setup-banner { grid-template-columns: auto 1fr auto; padding-block: 12px; }
+.m-banner.setup-banner :deep(.m-banner__actions) { grid-column: 3; grid-row: 1; align-self: center; }
+</style>
