@@ -425,6 +425,26 @@ fn browser_request_source_allowed(headers: &axum::http::HeaderMap) -> bool {
     })
 }
 
+/// Forwarding headers (X-Forwarded-For, Forwarded, X-Real-IP) say a proxy stood between the client and
+/// this proxy. The host treats a loopback request that carries one as an unknown origin: cross-site
+/// denied for the API, the local token ignored. The panel vouches only for its own WebView, whose
+/// requests always carry browser provenance (an Origin, a Referer or Sec-Fetch-Site, already checked
+/// by the source middleware): for those the proxy sat on the loopback hop, and the headers are
+/// dropped before the host sees them. A request without any of them is another local client, possibly
+/// one that arrived through a reverse proxy in front of the panel; its headers are kept so the host's
+/// own rule still applies to it.
+fn strip_forwarding_headers_for_own_webview(headers: &mut axum::http::HeaderMap) {
+    let from_own_webview = headers.contains_key(axum::http::header::ORIGIN)
+        || headers.contains_key(axum::http::header::REFERER)
+        || headers.contains_key("sec-fetch-site");
+    if !from_own_webview {
+        return;
+    }
+    for name in ["x-forwarded-for", "forwarded", "x-real-ip"] {
+        headers.remove(name);
+    }
+}
+
 async fn browser_request_source_middleware(req: Request, next: Next) -> Response {
     if !browser_request_source_allowed(req.headers()) {
         debug!("Rejected a cross-site request to the local Sunshine proxy");
@@ -1238,7 +1258,7 @@ async fn proxy_handler(req: Request) -> Response {
     let uri = req.uri().clone();
     let path = uri.path().to_string();
     let query = uri.query().unwrap_or("").to_string();
-    let headers = req.headers().clone();
+    let mut headers = req.headers().clone();
 
     // 检查是否是外部代理请求（用于绕过 CORS）
     if is_external_proxy_request(&path) {
@@ -1249,6 +1269,8 @@ async fn proxy_handler(req: Request) -> Response {
     if is_steam_api_request(&path) {
         return handle_steam_api(&path, &query, &method, &headers, req).await;
     }
+
+    strip_forwarding_headers_for_own_webview(&mut headers);
 
     // 判断是否是 API 请求
     let is_api = is_api_request(&path);
@@ -1457,7 +1479,7 @@ async fn handle_steam_api(
     debug!("🎮 Steam API 代理请求: {} -> {}", path, target_url);
 
     // 发送请求并构建响应
-    let client = get_http_client();
+    let client = get_external_http_client();
     match send_request(client, &target_url, method, headers, &body, None, None).await {
         Ok(response) => build_filtered_proxy_response(response).await,
         Err(e) => {
@@ -1618,7 +1640,7 @@ async fn handle_external_proxy(
     };
 
     // 发送请求
-    let client = get_http_client();
+    let client = get_external_http_client();
     match send_request(client, &target_url, method, headers, &body, None, None).await {
         Ok(response) => build_filtered_proxy_response(response).await,
         Err(e) => {
@@ -1716,18 +1738,33 @@ fn build_http_client(timeout_secs: u64) -> reqwest::Client {
     // budget, so a busy local host can be given more response time without
     // making a missing listener slow every ordinary request
     // [panel-reqwest-client-builder].
+    // Host traffic stays on this computer: an environment proxy in the path adds forwarding headers
+    // the host treats as untrusted and can otherwise substitute its own answers for the host's.
+    client_builder(timeout_secs)
+        .no_proxy()
+        .build()
+        .expect("Failed to create HTTP client")
+}
+
+/// Steam and the shared external proxy leave this computer: those requests keep the user's proxy
+/// configuration, which the host clients do not need.
+fn get_external_http_client() -> &'static reqwest::Client {
+    use std::sync::OnceLock;
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        client_builder(DEFAULT_PROXY_TIMEOUT_SECS)
+            .build()
+            .expect("Failed to create external HTTP client")
+    })
+}
+
+fn client_builder(timeout_secs: u64) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .danger_accept_invalid_certs(true)
-        // Host traffic stays on this computer: an environment/system proxy in the path adds
-        // forwarding headers the host treats as untrusted and can otherwise substitute its own
-        // answers for the host's.
-        .no_proxy()
         .pool_max_idle_per_host(20)
         .timeout(std::time::Duration::from_secs(timeout_secs))
         .read_timeout(std::time::Duration::from_secs(timeout_secs))
         .connect_timeout(std::time::Duration::from_millis(PROXY_CONNECT_TIMEOUT_MS))
-        .build()
-        .expect("Failed to create HTTP client")
 }
 
 /// 发送 HTTP 请求的辅助函数
@@ -1752,8 +1789,7 @@ async fn send_request(
 
     // 复制请求头（排除特殊头部）。accept-encoding 也不转发：主机按它选择压缩副本，而只有 reqwest 自己声明的
     // 编码是代理一定能解码的（浏览器的列表可能带 zstd 这类代理不认的编码）；不带时 reqwest 填上它支持的列表，
-    // Range 请求则不声明压缩。转发头（X-Forwarded-For/Forwarded/X-Real-IP）也不转发：主机把带它们的回环
-    // 请求当作经过代理的未知来源（跨站拒绝、本地令牌失效）。面板是本机信任边界，这些头不允许再向上游传播。
+    // Range 请求则不声明压缩。
     for (key, value) in headers.iter() {
         let key_str = key.as_str();
         if !matches!(
@@ -1764,9 +1800,6 @@ async fn send_request(
                 | "transfer-encoding"
                 | "x-sunshine-local-token"
                 | "accept-encoding"
-                | "x-forwarded-for"
-                | "forwarded"
-                | "x-real-ip"
         ) {
             if let Ok(value_str) = value.to_str() {
                 req_builder = req_builder.header(key_str, value_str);
@@ -2469,12 +2502,8 @@ mod tests {
         assert!(!request.contains("attacker-value"));
     }
 
-    #[tokio::test]
-    async fn forwarding_headers_are_dropped_before_the_request_reaches_the_host() {
-        // A proxy between the panel and the host (an environment/system proxy) adds X-Forwarded-For
-        // and its relatives. The host treats a loopback request that carries one as a proxied unknown
-        // origin: cross-site denied, the local token ignored. The panel is the local trust boundary,
-        // so these headers never travel upstream, whatever the browser sent.
+    /// A host that answers 200 and hands back the request it received.
+    async fn spawn_request_capturing_host() -> (std::net::SocketAddr, tokio::sync::oneshot::Receiver<String>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (request_seen, request_received) = tokio::sync::oneshot::channel();
@@ -2495,39 +2524,70 @@ mod tests {
             let _ = request_seen.send(String::from_utf8_lossy(&request).into_owned());
             stream
                 .write_all(
-                    b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{}",
                 )
                 .await
                 .unwrap();
         });
+        (address, request_received)
+    }
 
-        let mut headers = axum::http::HeaderMap::new();
-        for (name, value) in [
-            ("X-Forwarded-For", "192.168.1.50"),
-            ("Forwarded", "for=192.168.1.50"),
-            ("X-Real-IP", "192.168.1.50"),
-            ("User-Agent", "foundation-panel-test"),
-        ] {
-            headers.insert(name, axum::http::HeaderValue::from_str(value).unwrap());
-        }
-        let client = build_http_client(DEFAULT_PROXY_TIMEOUT_SECS);
-        let response = send_request(
-            &client,
-            &format!("http://{address}/api/config"),
-            &axum::http::Method::GET,
-            &headers,
-            &Bytes::new(),
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-        assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);
+    #[tokio::test]
+    async fn forwarding_headers_are_dropped_for_the_own_webview_before_the_host_sees_them() {
+        // A proxy on the loopback hop between the WebView and the panel adds forwarding headers to the
+        // WebView's own requests. The host treats a loopback request that carries one as an unknown
+        // origin and ignores the local token, so the panel drops them for the requests it vouches for.
+        let _guard = TEST_LOCK.lock().await;
+        *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = Some("test-token".to_string());
+        reset_fast_fail();
+        let (address, request_received) = spawn_request_capturing_host().await;
+        set_sunshine_target(format!("http://{address}"));
+
+        let request = axum::http::Request::builder()
+            .method(axum::http::Method::GET)
+            .uri("/api/config")
+            .header("Sec-Fetch-Site", "same-origin")
+            .header("Referer", "http://127.0.0.1:48081/")
+            .header("X-Forwarded-For", "192.168.1.50")
+            .header("Forwarded", "for=192.168.1.50")
+            .header("X-Real-IP", "192.168.1.50")
+            .body(Body::empty())
+            .unwrap();
+        let response = proxy_handler(request).await;
+
+        *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = None;
+        assert!(response.status().is_success(), "status: {}", response.status());
         let request = request_received.await.unwrap().to_ascii_lowercase();
-        assert!(request.contains("user-agent: foundation-panel-test"));
+        assert!(request.contains("x-sunshine-local-token: test-token"));
+        assert!(request.contains("referer: http://127.0.0.1:48081/"));
         assert!(!request.contains("x-forwarded-for"));
         assert!(!request.contains("forwarded:"));
         assert!(!request.contains("x-real-ip"));
+    }
+
+    #[tokio::test]
+    async fn forwarding_headers_are_kept_for_requests_without_browser_provenance() {
+        // A client that reached this proxy through a reverse proxy in front of the panel carries the
+        // forwarding headers that proxy added and no browser provenance. The host must still see
+        // them, so its own rule keeps withholding the local token's trust from that request.
+        let _guard = TEST_LOCK.lock().await;
+        *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = Some("test-token".to_string());
+        reset_fast_fail();
+        let (address, request_received) = spawn_request_capturing_host().await;
+        set_sunshine_target(format!("http://{address}"));
+
+        let request = axum::http::Request::builder()
+            .method(axum::http::Method::GET)
+            .uri("/api/config")
+            .header("X-Forwarded-For", "203.0.113.7")
+            .body(Body::empty())
+            .unwrap();
+        let response = proxy_handler(request).await;
+
+        *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = None;
+        assert!(response.status().is_success(), "status: {}", response.status());
+        let request = request_received.await.unwrap().to_ascii_lowercase();
+        assert!(request.contains("x-forwarded-for: 203.0.113.7"));
     }
 
     #[tokio::test]
