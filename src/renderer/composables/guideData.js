@@ -239,14 +239,15 @@ export function createGuideData(deps) {
   }
 
   /**
-   * The account step: the host's own password route, as the welcome page did. The host trusts this computer without a sign-in, so the panel goes on with the
-   * next step at once (the Web UI page of the host, which has to reload for the sign-in, leaves).
+   * The account step: the host's session setup route (POST /api/auth/setup, the one the web wizard uses; the host enforces its password rule there). The host trusts
+   * this computer without a sign-in, so the panel goes on with the next step at once (the Web UI page of the host, which has to reload for the sign-in, leaves).
+   * A 409 says the account was created meanwhile (two surfaces racing): this computer signs in nowhere, so the guide goes on.
    */
   const createAccount = (translate) => async (form) => {
     try {
-      const { data } = await postJson('/api/password', { newUsername: form.username, newPassword: form.password, confirmNewPassword: form.confirm })
-      if (!okStatus(data.status)) return { ok: false, error: `${translate('error')} ${data.error || translate('server_error')}` }
-      return { ok: true }
+      const { response, data } = await postJson('/api/auth/setup', { username: form.username, password: form.password })
+      if ((response.ok && okStatus(data.status)) || response.status === 409) return { ok: true }
+      return { ok: false, error: `${translate('error')} ${typeof data?.error === 'string' && data.error ? data.error : translate('server_error')}` }
     } catch (error) {
       return { ok: false, error: `${translate('error')} ${error?.message || translate('network_error')}` }
     }
