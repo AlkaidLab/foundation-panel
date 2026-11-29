@@ -1369,7 +1369,7 @@ export const ko = {
       apps: "앱",
       buffer: "버퍼"
     },
-    home: {
+    home: { setupAccount: "다른 기기에서 로그인하려면 웹 UI 계정을 먼저 만들어 주세요", setupAccountAction: "계정 만들기", 
       pad: {
         auto: "자동",
         x360: "Xbox 360",

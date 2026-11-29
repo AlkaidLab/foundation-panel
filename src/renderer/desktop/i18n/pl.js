@@ -1369,7 +1369,7 @@ export const pl = {
       apps: "Aplikacje",
       buffer: "Bufor"
     },
-    home: {
+    home: { setupAccount: "Utwórz konto interfejsu webowego, aby logować się z innych urządzeń", setupAccountAction: "Utwórz konto", 
       pad: {
         auto: "Automat",
         x360: "Xbox 360",

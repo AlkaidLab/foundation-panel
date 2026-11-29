@@ -1369,7 +1369,7 @@ export const uk = {
       apps: "Застосунки",
       buffer: "Буфер"
     },
-    home: {
+    home: { setupAccount: "Створіть обліковий запис веб-інтерфейсу, щоб входити з інших пристроїв", setupAccountAction: "Створити обліковий запис", 
       pad: {
         auto: "Авто",
         x360: "Xbox 360",

@@ -1369,7 +1369,7 @@ export const fr = {
       apps: "Applications",
       buffer: "Tampon"
     },
-    home: {
+    home: { setupAccount: "Créez votre compte Web UI pour vous connecter depuis d'autres appareils", setupAccountAction: "Créer un compte", 
       pad: {
         auto: "Automatique",
         x360: "Xbox 360",

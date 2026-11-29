@@ -1369,7 +1369,7 @@ export const sv = {
       apps: "Appar",
       buffer: "Buffert"
     },
-    home: {
+    home: { setupAccount: "Skapa ett konto för webbgränssnittet så du kan logga in från andra enheter", setupAccountAction: "Skapa konto", 
       pad: {
         auto: "Auto",
         x360: "Xbox 360",

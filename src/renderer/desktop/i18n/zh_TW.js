@@ -1223,7 +1223,7 @@ export const zh_TW = {
     },
     search: '搜尋', noResults: '沒有結果', clear: '清除', resize: '調整列表寬度', shortcuts: '鍵盤快捷鍵', shortcutHelp: '顯示快捷鍵', section: '切換欄目',
     micFlow: { client: '客戶端麥克風', host: '主機', device: '虛擬裝置', apps: '應用', buffer: '緩衝' },
-    home: { pad: { auto: '自動', x360: 'Xbox 360', ds4: 'DualShock 4', ds5: 'DualSense' }, gamepadType: '手柄型別', vddKeep: '保持基地虛擬顯示器', vddKeepSub: '串流結束後保留', download: '下載客戶端', star: '在 GitHub 點 Star', qq: 'QQ 交流群', edit: '編輯磁貼', done: '完成', add: '新增磁貼', reset: '恢復預設', remove: '移除', resize: '更改大小', earlier: '前移', later: '後移', addTitle: '新增磁貼', nothing: '所有磁貼都已在頁面上',
+    home: { setupAccount: "尚未建立 Web UI 帳號，建立後才能在其他裝置上登入使用", setupAccountAction: "建立帳號",  pad: { auto: '自動', x360: 'Xbox 360', ds4: 'DualShock 4', ds5: 'DualSense' }, gamepadType: '手柄型別', vddKeep: '保持基地虛擬顯示器', vddKeepSub: '串流結束後保留', download: '下載客戶端', star: '在 GitHub 點 Star', qq: 'QQ 交流群', edit: '編輯磁貼', done: '完成', add: '新增磁貼', reset: '恢復預設', remove: '移除', resize: '更改大小', earlier: '前移', later: '後移', addTitle: '新增磁貼', nothing: '所有磁貼都已在頁面上',
       cpu: 'CPU', gpuLoad: 'GPU', loss: '丟包', notReported: '客戶端未上報', dropped: '幀被丟棄', micOn: '使用中',
       host: '主機', uptime: '已執行', update: '有更新', session: '串流會話', idle: '空閒', clients: '客戶端', paired: '已配對', apps: '應用', bitrate: '位元率', latency: '主機延遲', encoder: '編碼器', hdr: 'HDR', hdrOn: '已開啟', hdrOff: '關閉',
       memory: '記憶體', gpu: '顯示卡', vdd: '基地虛擬顯示器', gamepad: '手柄', mic: '麥克風', usb: 'USB', ready: '已就緒', errors: '錯誤', warnings: '條警告', noErrors: '沒有錯誤', pair: '配對客戶端', restart: '重啟主機', logs: '日誌', downloads: '下載客戶端', sponsor: '贊助',

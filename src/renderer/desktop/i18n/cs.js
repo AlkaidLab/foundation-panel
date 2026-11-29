@@ -1369,7 +1369,7 @@ export const cs = {
       apps: "Aplikace",
       buffer: "Buffer"
     },
-    home: {
+    home: { setupAccount: "Vytvořte si účet webového rozhraní, abyste se mohli přihlásit z jiných zařízení", setupAccountAction: "Vytvořit účet", 
       pad: {
         auto: "Auto",
         x360: "Xbox 360",
