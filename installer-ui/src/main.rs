@@ -256,6 +256,15 @@ fn keep_fixed_size(window: &WebviewWindow) {
         {
             return LRESULT(0);
         }
+        // The focus change sequence (WM_NCACTIVATE → WM_NCPAINT → DefWindowProc) repaints the legacy
+        // non-client area, which is what makes the old title bar emerge over the transparent margins
+        // on ffwin11 whenever another window is activated. The page owns every pixel (caption
+        // included), and the activation state itself is handled by WM_ACTIVATE: answer the redraw
+        // as "active" so the system never draws a non-client frame (installer-ms-wm-ncactivate).
+        const WM_NCACTIVATE: u32 = 0x0086;
+        if msg == WM_NCACTIVATE {
+            return unsafe { DefSubclassProc(hwnd, msg, WPARAM(1), lparam) };
+        }
         // The page owns the entire surface, including its title bar. Keep tao/WebView2 from restoring any
         // system caption or frame after the window has been created.
         if msg == WM_STYLECHANGING && (wparam.0 as i32 == GWL_STYLE.0 || wparam.0 as i32 == GWL_EXSTYLE.0) {
