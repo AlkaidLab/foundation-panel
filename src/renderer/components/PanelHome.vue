@@ -320,10 +320,10 @@ const supportSections = computed(() => [
       <MButton v-if="edit" variant="tonal" icon="check" @click="edit = false">{{ h.done }}</MButton>
       <MIconButton v-else icon="edit" data-coach="home-edit" :label="h.edit" @click="edit = true" />
     </template>
-    <MBanner v-if="setupNotice" tone="info" icon="person_add">
+    <MBanner v-if="setupNotice" tone="info" icon="person_add" class="setup-banner">
       {{ h.setupAccount }}
       <template #actions>
-        <MButton variant="text" icon="arrow_forward" @click="goCreateAccount">{{ h.setupAccountAction }}</MButton>
+        <MButton variant="danger" icon="arrow_forward" @click="goCreateAccount">{{ h.setupAccountAction }}</MButton>
       </template>
     </MBanner>
     <MDriverGuardNotice :guard="driverGuard" :locale="String(locale)" :open="openExternalUrl" @dismiss="dismissDriver" @retry="retryProbe" />
@@ -341,3 +341,9 @@ const supportSections = computed(() => [
     </MDialog>
   </MPage>
 </template>
+
+<style scoped>
+/* 组件默认把 actions 放到文字下的第二行；这里改成同一行右侧，按钮用红色突出 */
+.m-banner.setup-banner { grid-template-columns: auto 1fr auto; padding-block: 12px; }
+.m-banner.setup-banner :deep(.m-banner__actions) { grid-column: 3; grid-row: 1; align-self: center; }
+</style>
