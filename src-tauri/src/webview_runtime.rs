@@ -245,33 +245,37 @@ fn show_missing_runtime_dialog() {
 }
 
 /// The words of the dialog that tells the person the window cannot be shown (title, instruction, content, "open the log folder", "close").
-pub(crate) fn window_failed_text(language: &str) -> [&'static str; 5] {
+pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
     match language {
         "zh" => [
             "控制面板窗口无法显示",
             "控制面板的窗口反复崩溃，已停止自动重试",
-            "已重新加载页面，并改用软件渲染，窗口仍然崩溃。请把日志文件 panel.log、Windows 版本（Win+R 输入 winver）和显卡型号发给我们。",
+            "已重新加载页面，并改用软件渲染，窗口仍然崩溃。最常见的原因是 WebView2 运行时损坏：请点击下方按钮安装微软官方 Evergreen 运行时，装好后重新打开面板。同时请把日志文件 panel.log、Windows 版本（Win+R 输入 winver）和显卡型号发给我们。",
+            "下载 WebView2 运行时",
             "打开日志文件夹",
             "关闭",
         ],
         "zh_TW" => [
             "控制面板視窗無法顯示",
             "控制面板的視窗反覆當機，已停止自動重試",
-            "已重新載入頁面，並改用軟體轉譯，視窗仍然當機。請把記錄檔 panel.log、Windows 版本（Win+R 輸入 winver）和顯示卡型號傳給我們。",
+            "已重新載入頁面，並改用軟體轉譯，視窗仍然當機。最常見的原因是 WebView2 執行階段損壞：請點擊下方按鈕安裝微軟官方 Evergreen 執行階段，裝好後重新開啟面板。同時請把記錄檔 panel.log、Windows 版本（Win+R 輸入 winver）和顯示卡型號傳給我們。",
+            "下載 WebView2 執行階段",
             "開啟記錄檔資料夾",
             "關閉",
         ],
         "ja" => [
             "コントロールパネルのウィンドウを表示できません",
             "ウィンドウが繰り返しクラッシュしたため、自動再試行を止めました",
-            "ページを再読み込みし、ソフトウェアレンダリングに切り替えても改善しませんでした。ログファイル panel.log、Windows のバージョン（Win+R で winver）、GPU の型番をお送りください。",
+            "ページを再読み込みし、ソフトウェアレンダリングに切り替えても改善しませんでした。最も多い原因は WebView2 ランタイムの破損です。下のボタンから Microsoft の公式 Evergreen ランタイムをインストールし、パネルを開き直してください。あわせてログファイル panel.log、Windows のバージョン（Win+R で winver）、GPU の型番をお送りください。",
+            "WebView2 ランタイムをダウンロード",
             "ログフォルダーを開く",
             "閉じる",
         ],
         _ => [
             "The control panel window cannot be shown",
             "The control panel window keeps crashing; automatic retries have stopped",
-            "The page was reloaded and software rendering was tried, and the window still crashes. Please send us the log file panel.log, your Windows version (Win+R, winver) and your graphics card model.",
+            "The page was reloaded and software rendering was tried, and the window still crashes. The most common cause is a broken WebView2 Runtime: install the official Evergreen runtime with the button below, then reopen the panel. Also send us the log file panel.log, your Windows version (Win+R, winver) and your graphics card model.",
+            "Download the WebView2 Runtime",
             "Open the log folder",
             "Close",
         ],
@@ -288,19 +292,25 @@ pub(crate) fn show_window_failed_dialog() {
             use windows::Win32::UI::Controls::{
                 TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDF_ALLOW_DIALOG_CANCELLATION, TaskDialogIndirect,
             };
+            use windows::Win32::UI::Shell::ShellExecuteW;
             use windows::core::PCWSTR;
 
             const LOGS_BUTTON: i32 = 1001;
             const CLOSE_BUTTON: i32 = 1002;
+            const DOWNLOAD_BUTTON: i32 = 1003;
+            // the Microsoft Evergreen Bootstrapper (MicrosoftEdgeWebview2Setup.exe) of the WebView2 Runtime
+            const WEBVIEW2_DOWNLOAD: &str = "https://go.microsoft.com/fwlink/?link=2099617";
             fn wide(value: &str) -> Vec<u16> {
                 value.encode_utf16().chain(std::iter::once(0)).collect()
             }
 
-            let [title, instruction, content, logs, close] =
+            let [title, instruction, content, download, logs, close] =
                 window_failed_text(webview2_dialog_language(unsafe { GetUserDefaultUILanguage() }));
             let (title, instruction, content) = (wide(title), wide(instruction), wide(content));
-            let (logs, close) = (wide(logs), wide(close));
+            let (download, logs, close) = (wide(download), wide(logs), wide(close));
+            let link = wide(WEBVIEW2_DOWNLOAD);
             let buttons = [
+                TASKDIALOG_BUTTON { nButtonID: DOWNLOAD_BUTTON, pszButtonText: PCWSTR(download.as_ptr()) },
                 TASKDIALOG_BUTTON { nButtonID: LOGS_BUTTON, pszButtonText: PCWSTR(logs.as_ptr()) },
                 TASKDIALOG_BUTTON { nButtonID: CLOSE_BUTTON, pszButtonText: PCWSTR(close.as_ptr()) },
             ];
@@ -312,11 +322,24 @@ pub(crate) fn show_window_failed_dialog() {
                 pszContent: PCWSTR(content.as_ptr()),
                 cButtons: buttons.len() as u32,
                 pButtons: buttons.as_ptr(),
-                nDefaultButton: LOGS_BUTTON,
+                nDefaultButton: DOWNLOAD_BUTTON,
                 ..Default::default()
             };
             let mut selected = 0;
             let _ = unsafe { TaskDialogIndirect(&config, Some(&mut selected), None, None) };
+            if selected == DOWNLOAD_BUTTON {
+                // SAFETY: opening a URL with no owner; the strings outlive the call.
+                unsafe {
+                    ShellExecuteW(
+                        None,
+                        PCWSTR(wide("open").as_ptr()),
+                        PCWSTR(link.as_ptr()),
+                        None,
+                        None,
+                        windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD(1),
+                    )
+                };
+            }
             if selected == LOGS_BUTTON {
                 if let Some(directory) = crate::logger::panel_log_path().parent() {
                     let _ = std::process::Command::new("explorer.exe").arg(directory).spawn();
@@ -346,6 +369,9 @@ mod tests {
             assert!(text.iter().all(|line| !line.is_empty()), "{language}");
         }
         assert!(super::window_failed_text("en")[2].contains("panel.log"));
+        assert!(super::window_failed_text("en")[2].contains("WebView2 Runtime"));
+        assert!(super::window_failed_text("zh")[2].contains("WebView2 运行时"));
+        assert!(super::window_failed_text("en")[3].contains("WebView2"));
     }
 
     #[test]
