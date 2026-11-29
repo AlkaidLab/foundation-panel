@@ -1697,6 +1697,10 @@ fn get_streaming_http_client() -> &'static reqwest::Client {
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
             .danger_accept_invalid_certs(true)
+            // Host traffic stays on this computer: an environment/system proxy in the path adds
+            // forwarding headers the host treats as untrusted and can otherwise substitute its own
+            // answers for the host's.
+            .no_proxy()
             .pool_max_idle_per_host(3)
             .connect_timeout(std::time::Duration::from_millis(PROXY_CONNECT_TIMEOUT_MS))
             .read_timeout(std::time::Duration::from_secs(
@@ -1714,6 +1718,10 @@ fn build_http_client(timeout_secs: u64) -> reqwest::Client {
     // [panel-reqwest-client-builder].
     reqwest::Client::builder()
         .danger_accept_invalid_certs(true)
+        // Host traffic stays on this computer: an environment/system proxy in the path adds
+        // forwarding headers the host treats as untrusted and can otherwise substitute its own
+        // answers for the host's.
+        .no_proxy()
         .pool_max_idle_per_host(20)
         .timeout(std::time::Duration::from_secs(timeout_secs))
         .read_timeout(std::time::Duration::from_secs(timeout_secs))
@@ -1744,7 +1752,8 @@ async fn send_request(
 
     // 复制请求头（排除特殊头部）。accept-encoding 也不转发：主机按它选择压缩副本，而只有 reqwest 自己声明的
     // 编码是代理一定能解码的（浏览器的列表可能带 zstd 这类代理不认的编码）；不带时 reqwest 填上它支持的列表，
-    // Range 请求则不声明压缩。
+    // Range 请求则不声明压缩。转发头（X-Forwarded-For/Forwarded/X-Real-IP）也不转发：主机把带它们的回环
+    // 请求当作经过代理的未知来源（跨站拒绝、本地令牌失效）。面板是本机信任边界，这些头不允许再向上游传播。
     for (key, value) in headers.iter() {
         let key_str = key.as_str();
         if !matches!(
@@ -1755,6 +1764,9 @@ async fn send_request(
                 | "transfer-encoding"
                 | "x-sunshine-local-token"
                 | "accept-encoding"
+                | "x-forwarded-for"
+                | "forwarded"
+                | "x-real-ip"
         ) {
             if let Ok(value_str) = value.to_str() {
                 req_builder = req_builder.header(key_str, value_str);
@@ -2455,6 +2467,67 @@ mod tests {
         let request = request_received.await.unwrap().to_ascii_lowercase();
         assert!(request.contains("x-sunshine-local-token: expected-value"));
         assert!(!request.contains("attacker-value"));
+    }
+
+    #[tokio::test]
+    async fn forwarding_headers_are_dropped_before_the_request_reaches_the_host() {
+        // A proxy between the panel and the host (an environment/system proxy) adds X-Forwarded-For
+        // and its relatives. The host treats a loopback request that carries one as a proxied unknown
+        // origin: cross-site denied, the local token ignored. The panel is the local trust boundary,
+        // so these headers never travel upstream, whatever the browser sent.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (request_seen, request_received) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            loop {
+                let count = stream.read(&mut chunk).await.unwrap();
+                if count == 0 {
+                    break;
+                }
+                request.extend_from_slice(&chunk[..count]);
+                if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            let _ = request_seen.send(String::from_utf8_lossy(&request).into_owned());
+            stream
+                .write_all(
+                    b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+
+        let mut headers = axum::http::HeaderMap::new();
+        for (name, value) in [
+            ("X-Forwarded-For", "192.168.1.50"),
+            ("Forwarded", "for=192.168.1.50"),
+            ("X-Real-IP", "192.168.1.50"),
+            ("User-Agent", "foundation-panel-test"),
+        ] {
+            headers.insert(name, axum::http::HeaderValue::from_str(value).unwrap());
+        }
+        let client = build_http_client(DEFAULT_PROXY_TIMEOUT_SECS);
+        let response = send_request(
+            &client,
+            &format!("http://{address}/api/config"),
+            &axum::http::Method::GET,
+            &headers,
+            &Bytes::new(),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);
+        let request = request_received.await.unwrap().to_ascii_lowercase();
+        assert!(request.contains("user-agent: foundation-panel-test"));
+        assert!(!request.contains("x-forwarded-for"));
+        assert!(!request.contains("forwarded:"));
+        assert!(!request.contains("x-real-ip"));
     }
 
     #[tokio::test]
