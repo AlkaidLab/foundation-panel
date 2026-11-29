@@ -186,11 +186,8 @@ let capTimer = 0
 onMounted(() => { capTimer = setTimeout(() => { capped.value = true }, SETTLE_CAP_MS) })
 // 跳过首次建号的提醒：面板经本机代理不需要账号也能打开本页，远程浏览器却进不来；主机报 setup_required 时给一条到新手引导的入口
 const setupNotice = ref(false)
-// 建号页是引导里的账号一步：放下标记后打开引导，引导自己只出这一步
-const goCreateAccount = () => {
-  try { window.sessionStorage.setItem('foundation.welcome.accountOnly', '1') } catch { /* 标记放不进就退回完整引导 */ }
-  emit('open', 'welcome')
-}
+// 安全与登录页（/password）在未登录时就是建号表单
+const goCreateAccount = () => emit('open', 'password')
 onMounted(async () => {
   try {
     const s = await (await hostFetch(base, '/api/auth/session')).json()
