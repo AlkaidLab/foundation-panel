@@ -28,7 +28,7 @@
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
 import { invoke } from '@tauri-apps/api/core'
-import { MGuideFlow, MLoading, MOnboardWindow, buildGuideSteps, clearProgress, guideDeviceId, guideEntry, readProgress, upgradeSkips, useTelemetryConsent } from 'foundation-ui/vue'
+import { MGuideFlow, MLoading, MOnboardWindow, buildGuideSteps, clearProgress, guideDeviceId, guideEntry, GUIDE_STEP_IDS, readProgress, upgradeSkips, useTelemetryConsent } from 'foundation-ui/vue'
 import { supportedLocales, setLocaleChoice as setWelcomeChoice, localeChoice, systemLocale, useWelcomeI18n } from '../../i18n/index.js'
 import { useI18n as useDesktopI18n } from '../desktop/i18n/index.js'
 import { telemetryApi } from '../composables/telemetryApi.js'
@@ -69,6 +69,14 @@ const data = createGuideData({
 const guideFunnel = inject('guideFunnel', null)
 const { state, probeAccount, loadGuideHost } = data
 const hostProgress = ref(null) // what the host remembers of the guide, read once before the flow opens
+// 首页“去创建账号”的横幅会放下标记：这里只出账号一步，建完或关闭即回首页，不走完整引导
+const accountOnly = (() => {
+  try {
+    const marker = window.sessionStorage.getItem('foundation.welcome.accountOnly') === '1'
+    if (marker) window.sessionStorage.removeItem('foundation.welcome.accountOnly')
+    return marker
+  } catch { return false }
+})()
 // the update method (the last step): the same source and CDK the 更新 page keeps; the CDK itself stays in the native side
 const updateSource = useUpdateSource()
 const flowState = computed(() => ({
@@ -124,6 +132,12 @@ onMounted(async () => {
   if (state.account.exists) await Promise.all([callbacks.loadSetup?.(), callbacks.refreshClients?.(), loadGuideHost().then((h) => { hostProgress.value = h })])
   if (fromStart) {
     entry.value = { ...guideOnLaunch({ fromStart: true }), restart: true }
+    return
+  }
+  if (accountOnly) {
+    if (state.account.exists) { emit('close'); return }
+    clearProgress(null, GUIDE_STORAGE_KEY)
+    entry.value = { mode: 'fresh', skip: GUIDE_STEP_IDS.filter((id) => id !== 'account'), restart: false }
     return
   }
   const pairedCount = Array.isArray(state.clients) ? state.clients.length : null
