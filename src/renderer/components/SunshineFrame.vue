@@ -18,10 +18,16 @@
       ></iframe>
     </div>
   </SidebarMenu>
+  <MButton v-if="panelVisitActive" class="pad-return" icon="arrow_back" @click="panelVisit.back()">
+    <PadGlyph action="back" type="generic" size="sm" />{{ t.settings.bigScreen }}
+  </MButton>
 </template>
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { MButton } from 'foundation-ui/vue'
+import PadGlyph from '../desktop/components/PadGlyph.vue'
+import { listenForPanelReturn } from '../composables/panelPadReturn.js'
 import { followRoot } from '../composables/frameRoot.js'
 import { ElMessage } from '../composables/notifyMessage.js'
 import { invoke } from '@tauri-apps/api/core'
@@ -533,7 +539,10 @@ const offlineWatch = createOfflineWatch({
 // the origin a message to the frame can be sent to: an http(s) address only ('' for about:blank and any custom scheme, whose origin is 'null': postMessage(message, 'null') throws a SyntaxError)
 const frameOrigin = () => { try { const url = new URL(sunshineUrl.value || sunshineIframe.value?.src || '', window.location.href); return /^https?:$/.test(url.protocol) ? url.origin : '' } catch { return '' } }
 
+const panelVisitActive = ref(false)
+let panelVisit
 onUnmounted(() => {
+  panelVisit?.dispose()
   rootFollow?.stop()
   window.removeEventListener('navigate-frame', handleNavigateFrame)
   window.removeEventListener('locale-changed', handleLocaleChanged)
@@ -549,6 +558,7 @@ onUnmounted(() => {
 })
 
 onMounted(async () => {
+  panelVisit = listenForPanelReturn(active => { panelVisitActive.value = active })
   rootFollow = followRoot(() => sunshineIframe.value, frameOrigin)
   window.addEventListener('navigate-frame', handleNavigateFrame)
   window.addEventListener('locale-changed', handleLocaleChanged)
@@ -659,6 +669,8 @@ const onLoad = () => {
 </script>
 
 <style scoped lang="less">
+.pad-return { position: fixed; right: 20px; bottom: 20px; z-index: 10; }
+
 .iframe-container {
   width: 100%;
   height: 100%;

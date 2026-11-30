@@ -378,6 +378,11 @@ export const sv = {
     reparseUnsupported: "Symlink eller korsning är inte tillåten just nu"
   },
   themeEditor: {
+    invalidHex: "Ange sex hexadecimala siffror, till exempel #336699",
+    picturesFolder: "Bilder",
+    noPictures: "Mappen innehåller inga bilder som stöds",
+    pictureReadFailed: "Det gick inte att läsa bilden eller mappen",
+    parentFolder: "Överordnad mapp",
     title: "Temaredigerare",
     wallpaper: "Bakgrundsbild",
     pickSeed: "Tryck på en färg för att ändra accenten",

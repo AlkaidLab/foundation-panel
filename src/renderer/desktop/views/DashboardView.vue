@@ -135,6 +135,7 @@
 </template>
 
 <script setup>
+import { openInPanel } from '../panelLinks.js'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { MBanner, MHero, MIcon } from 'foundation-ui/vue'
 import { useI18n } from '../i18n/index.js'
@@ -335,26 +336,6 @@ async function restartService() {
   }
 }
 
-async function openLogs() {
-  if (invoke.value) {
-    try {
-      await invoke.value('open_tool_window', { toolName: 'logs' })
-    } catch (e) {
-      console.error('Failed to open logs window:', e)
-    }
-  }
-}
-
-async function openHostPerformance() {
-  if (invoke.value) {
-    try {
-      await invoke.value('open_tool_window', { toolName: 'performance' })
-    } catch (e) {
-      console.error('Failed to open host performance monitor:', e)
-    }
-  }
-}
-
 // 状态卡：一个数据表驱动四张
 const stats = computed(() => [
   { id: 'service', icon: 'sensors', label: t.value.dashboard.serviceStatus, value: serviceStatus.value.text || '…', tone: statusTone.value },
@@ -367,8 +348,8 @@ const stats = computed(() => [
 const actions = computed(() => [
   { id: 'web', icon: 'public', title: t.value.dashboard.webConsole, desc: t.value.dashboard.webConsoleDesc, run: openWebUI },
   { id: 'restart', icon: 'restart_alt', title: t.value.dashboard.restartService, desc: t.value.dashboard.restartServiceDesc, run: restartService, tone: 'warning' },
-  { id: 'perf', icon: 'speed', title: t.value.dashboard.hostPerformance, desc: t.value.dashboard.hostPerformanceDesc, run: openHostPerformance },
-  { id: 'logs', icon: 'description', title: t.value.dashboard.viewLogs, desc: t.value.dashboard.viewLogsDesc, run: openLogs },
+  { id: 'perf', icon: 'speed', title: t.value.dashboard.hostPerformance, desc: t.value.dashboard.hostPerformanceDesc, run: () => openInPanel('live-session') },
+  { id: 'logs', icon: 'description', title: t.value.dashboard.viewLogs, desc: t.value.dashboard.viewLogsDesc, run: () => openInPanel('logs') },
 ])
 
 async function loadMemoryInfo() {

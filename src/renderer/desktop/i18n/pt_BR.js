@@ -378,6 +378,11 @@ export const pt_BR = {
     reparseUnsupported: "A travessia de link simbólico ou junção não é permitida no momento"
   },
   themeEditor: {
+    invalidHex: "Digite seis dígitos hexadecimais, por exemplo #336699",
+    picturesFolder: "Imagens",
+    noPictures: "Nenhuma imagem compatível nesta pasta",
+    pictureReadFailed: "Não foi possível ler a imagem ou a pasta",
+    parentFolder: "Pasta superior",
     title: "Editor de Tema",
     wallpaper: "Papel de parede",
     pickSeed: "Toque em uma cor para alterar o sotaque",

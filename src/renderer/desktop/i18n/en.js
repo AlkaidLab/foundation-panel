@@ -393,6 +393,11 @@ export const en = {
 
   // === Theme Editor ===
   themeEditor: {
+    invalidHex: 'Enter six hexadecimal digits, for example #336699',
+    picturesFolder: 'Pictures',
+    noPictures: 'No supported images in this folder',
+    pictureReadFailed: 'Could not read the image or folder',
+    parentFolder: 'Parent folder',
     title: 'Theme Editor',
     wallpaper: 'Wallpaper',
     pickSeed: 'Tap a color to change the accent',

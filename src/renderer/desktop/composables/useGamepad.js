@@ -245,6 +245,7 @@ export function useGamepad(options = {}) {
     }
 
     if (index === BUTTON.B) {
+      if (!backHoldTimer && !backHoldConsumed) return
       clearBackHold()
       if (!backHoldConsumed) dispatchAction('back')
       backHoldConsumed = false

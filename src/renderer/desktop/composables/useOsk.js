@@ -14,6 +14,7 @@ const initialState = {
   mode: 'text',
   maxLength: 0,
   placeholder: '',
+  validate: null,
 }
 
 export const oskState = ref({ ...initialState })
@@ -37,6 +38,7 @@ export function openOsk({
   mode = 'text',
   maxLength = 0,
   placeholder = '',
+  validate = null,
 } = {}) {
   // 同时只允许一个键盘，新的请求取消旧的
   if (resolveCurrent) settle(null)
@@ -48,6 +50,7 @@ export function openOsk({
     mode: mode === 'number' ? 'number' : 'text',
     maxLength: Number(maxLength) > 0 ? Number(maxLength) : 0,
     placeholder,
+    validate,
   }
 
   return new Promise((resolve) => {

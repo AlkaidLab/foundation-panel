@@ -378,6 +378,11 @@ export const it = {
     reparseUnsupported: "Il collegamento simbolico o l'attraversamento delle giunzioni non sono consentiti al momento"
   },
   themeEditor: {
+    invalidHex: "Inserisci sei cifre esadecimali, ad esempio #336699",
+    picturesFolder: "Immagini",
+    noPictures: "Nessuna immagine supportata in questa cartella",
+    pictureReadFailed: "Impossibile leggere l’immagine o la cartella",
+    parentFolder: "Cartella superiore",
     title: "Redattore del tema",
     wallpaper: "Sfondo",
     pickSeed: "Tocca un colore per cambiare l'accento",

@@ -378,6 +378,11 @@ export const tr = {
     reparseUnsupported: "Şu anda sembolik bağlantı veya kavşak geçişine izin verilmiyor"
   },
   themeEditor: {
+    invalidHex: "Altı onaltılık rakam girin, örneğin #336699",
+    picturesFolder: "Resimler",
+    noPictures: "Bu klasörde desteklenen resim yok",
+    pictureReadFailed: "Resim veya klasör okunamadı",
+    parentFolder: "Üst klasör",
     title: "Tema düzenleyici",
     wallpaper: "Duvar kağıdı",
     pickSeed: "Vurguyu değiştirmek için bir renge dokunun",

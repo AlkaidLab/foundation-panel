@@ -30,7 +30,10 @@ const CAPS = {} // command -> windows of the hand-written capabilities that gran
 for (const f of fs.readdirSync(`${tauri}capabilities`)) {
   if (f.includes('.generated.')) continue
   const cap = JSON.parse(read(`${tauri}capabilities/${f}`))
-  for (const permission of cap.permissions) if (permission.startsWith('allow-')) (CAPS[commandOf(permission)] ||= []).push(...cap.windows)
+  for (const permission of cap.permissions) {
+    const id = typeof permission === 'string' ? permission : permission.identifier
+    if (id.startsWith('allow-')) (CAPS[commandOf(id)] ||= []).push(...cap.windows)
+  }
 }
 const REMOTE = new Set(JSON.parse(read(`${tauri}webui-permissions.json`)).filter((p) => p.startsWith('allow-')).map(commandOf))
 // the commands the Web UI itself invokes in the frame (src_assets/common/assets/web: window.__TAURI__.core.invoke and the save dialog); the Web repo's own test keeps this list true

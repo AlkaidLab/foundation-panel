@@ -378,6 +378,11 @@ export const ja = {
     reparseUnsupported: "現在、シンボリックリンクまたはジャンクションのトラバーサルは許可されていません"
   },
   themeEditor: {
+    invalidHex: "#336699 のように16進数を6桁入力してください",
+    picturesFolder: "ピクチャ",
+    noPictures: "このフォルダーに対応する画像はありません",
+    pictureReadFailed: "画像またはフォルダーを読み込めませんでした",
+    parentFolder: "親フォルダー",
     title: "テーマエディター",
     wallpaper: "壁紙",
     pickSeed: "色をタップしてアクセントを変更します",

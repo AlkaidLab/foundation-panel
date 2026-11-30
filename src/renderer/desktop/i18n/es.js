@@ -378,6 +378,11 @@ export const es = {
     reparseUnsupported: "El cruce de cruces o enlaces simbólicos no está permitido en este momento"
   },
   themeEditor: {
+    invalidHex: "Introduce seis dígitos hexadecimales, por ejemplo #336699",
+    picturesFolder: "Imágenes",
+    noPictures: "No hay imágenes compatibles en esta carpeta",
+    pictureReadFailed: "No se pudo leer la imagen o la carpeta",
+    parentFolder: "Carpeta superior",
     title: "Editor de temas",
     wallpaper: "Fondo de pantalla",
     pickSeed: "Toca un color para cambiar el acento",
