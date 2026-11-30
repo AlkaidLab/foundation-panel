@@ -82,4 +82,4 @@ Linux 的 build/test 使用与 CI 相同的 Dev Container。Windows 的安装包
 
 本项目基于 [qiin2333/sunshine-control-panel](https://github.com/qiin2333/sunshine-control-panel)（MIT）继续开发，保留其提交历史和许可证。详见 [NOTICE.md](NOTICE.md)。
 
-感谢 [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine)、[Moonlight](https://moonlight-stream.org/)，以及所有参与开发、测试和翻译的贡献者。项目遵循 [MIT 许可证](LICENSE)。
+感谢 [SunshineStream/Sunshine](https://github.com/SunshineStream/Sunshine)、[Moonlight](https://moonlight-stream.org/)，以及所有参与开发、测试和翻译的贡献者。项目遵循 [MIT 许可证](LICENSE)。

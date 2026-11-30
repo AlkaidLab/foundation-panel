@@ -512,7 +512,7 @@ const clients = computed(() => [
             <h4>{{ t.footer.links }}</h4>
             <ul>
               <li><a :href="`https://github.com/${FOUNDATION_REPOSITORY}`" target="_blank">GitHub</a></li>
-              <li><a href="https://github.com/LizardByte/awesome-sunshine" target="_blank">awesome-sunshine</a></li>
+              <li><a href="https://github.com/SunshineStream/awesome-sunshine" target="_blank">awesome-sunshine</a></li>
             </ul>
           </div>
         </div>

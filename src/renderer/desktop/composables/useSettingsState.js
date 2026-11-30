@@ -56,7 +56,7 @@ export function useSettingsState(t) {
 
   function openLink(type) {
     const urls = {
-      github: 'https://github.com/LizardByte/Sunshine',
+      github: 'https://github.com/SunshineStream/Sunshine',
       docs: 'https://docs.lizardbyte.dev/projects/sunshine/',
       discord: 'https://discord.gg/lizardbyte',
     }
