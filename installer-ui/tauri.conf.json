@@ -9,6 +9,8 @@
   },
   "bundle": {
     "active": false,
+    "publisher": "AlkaidLab",
+    "copyright": "Copyright (C) 2026 AlkaidLab and Foundation Panel contributors",
     "icon": ["icons/icon.png", "../src-tauri/icons/icon.ico"]
   },
   "app": {
