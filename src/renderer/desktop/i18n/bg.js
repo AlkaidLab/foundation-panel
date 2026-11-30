@@ -456,7 +456,7 @@ export const bg = {
     links: {
       toolPaths: {
         title: "Пътища на помощника при стартиране",
-        items: "Controller mapper · Locale Emulator · Преводач · Тренер · RTSS"
+        items: "Controller mapper · Locale Emulator · Преводач · Треньор · RTSS"
       },
       fileSharing: {
         title: "Споделяне на файлове",
@@ -1930,7 +1930,7 @@ export const bg = {
       install: {
         title: "Как да инсталирате транспорта USB/IP",
         steps: [
-          "Отворете Device Hub → Component management и изберете „Install USB/IP transport“.",
+          "Отворете Център за устройства → Component management и изберете „Install USB/IP transport“.",
           "Потвърдете, след което разрешете подканата на администратора от Windows. USB устройствата може да се свържат отново за кратко.",
           "Или изтеглете същата версия от официалната страница за издаване на usbip-win2, инсталирайте я и изберете Refresh тук."
         ],
