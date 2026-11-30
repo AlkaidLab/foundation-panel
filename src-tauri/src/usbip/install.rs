@@ -213,19 +213,31 @@ pub(crate) fn install_error_has_pending_restart(error: &str) -> bool {
 }
 
 /// What `usbip-package.ps1 -Action replace` answers. 107 is the host refusing before it touched anything; 102 and 103
-/// come from the root-hub guard's rollback. Everything else is a failure whose real state the panel reads afterwards.
+/// come from the root-hub guard's rollback. Everything else is a failure; the script's own output and the step
+/// summary travel with the message so the person can see what actually happened.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub(crate) fn classify_replace_exit_code(exit_code: Option<i32>) -> Result<InstallResult, String> {
+pub(crate) fn classify_replace_exit_code(
+    exit_code: Option<i32>,
+    diagnostics: &str,
+) -> Result<InstallResult, String> {
     match exit_code {
         Some(0) => Ok(InstallResult::Ready),
         Some(3010) => Ok(InstallResult::RebootRecommended),
         Some(107) => Err("USBIP-REPLACE-001: this USB/IP installation cannot be replaced from here; nothing was changed".to_string()),
         Some(102) => Err("USBIP-REPLACE-002: the replacement was rolled back and the USB root hubs are healthy".to_string()),
         Some(103) => Err("USBIP-REPLACE-003: the USB root hubs were not fully recovered after the replacement".to_string()),
-        code => Err(format!(
-            "USBIP-REPLACE-004: the replacement failed with exit code {}",
-            code.unwrap_or(-1)
-        )),
+        code => {
+            let mut message = format!(
+                "USBIP-REPLACE-004: the replacement failed with exit code {}",
+                code.unwrap_or(-1)
+            );
+            let diagnostics = diagnostics.trim();
+            if !diagnostics.is_empty() {
+                message.push('\n');
+                message.push_str(diagnostics);
+            }
+            Err(message)
+        }
     }
 }
 
@@ -459,20 +471,20 @@ pub(super) async fn run_host_package(action: &str) -> Result<InstallResult, Stri
             .map_err(|_| "USBIP-SETUP-010: USB/IP setup timed out".to_string())?;
     let status =
         status_result.map_err(|error| format!("USBIP-SETUP-010: USB/IP setup failed: {error}"))?;
+    let combined_output = [
+        crate::text_encoding::decode_console_bytes(&err_bytes),
+        crate::text_encoding::decode_console_bytes(&out_bytes),
+        read_steps_summary(),
+    ]
+    .into_iter()
+    .filter(|text| !text.trim().is_empty())
+    .collect::<Vec<_>>()
+    .join("\n");
     let result = if action == "replace" {
-        classify_replace_exit_code(status.code())?
+        classify_replace_exit_code(status.code(), &combined_output)?
     } else if matches!(status.code(), Some(0 | 3010)) {
         classify_installer_outcome(status.code(), "", "")?
     } else {
-        let combined_output = [
-            crate::text_encoding::decode_console_bytes(&err_bytes),
-            crate::text_encoding::decode_console_bytes(&out_bytes),
-            read_steps_summary(),
-        ]
-        .into_iter()
-        .filter(|text| !text.trim().is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
         let setupapi_tail = super::diagnostics::read_setupapi_usbip_tail(30)
             .map(|lines| lines.join("\n"))
             .unwrap_or_default();
@@ -607,11 +619,11 @@ mod tests {
     #[test]
     fn replace_exit_codes_map_to_results_the_person_can_act_on() {
         assert_eq!(
-            classify_replace_exit_code(Some(0)),
+            classify_replace_exit_code(Some(0), ""),
             Ok(InstallResult::Ready)
         );
         assert_eq!(
-            classify_replace_exit_code(Some(3010)),
+            classify_replace_exit_code(Some(3010), ""),
             Ok(InstallResult::RebootRecommended)
         );
         for (code, expected) in [
@@ -622,9 +634,12 @@ mod tests {
             (Some(106), "USBIP-REPLACE-004:"),
             (None, "USBIP-REPLACE-004:"),
         ] {
-            let error = classify_replace_exit_code(code).unwrap_err();
+            let error = classify_replace_exit_code(code, "").unwrap_err();
             assert!(error.starts_with(expected), "{code:?}: {error}");
         }
+        let error = classify_replace_exit_code(Some(1), "install=1").unwrap_err();
+        assert!(error.starts_with("USBIP-REPLACE-004:"), "{error}");
+        assert!(error.contains("install=1"), "{error}");
     }
 
     #[test]
