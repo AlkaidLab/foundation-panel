@@ -12,7 +12,7 @@
         <MItem v-for="entry in entries" :key="entry.name" action :icon="entry.isDirectory ? 'folder' : 'image'"
           :title="entry.name" @click="select(entry)" />
       </MGroup>
-      <MLoading v-if="busy" />
+      <MLoading v-if="listing || selecting" />
       <MNotice v-else-if="failed" tone="error">{{ t.themeEditor.pictureReadFailed }}</MNotice>
       <p v-else-if="!entries.length">{{ t.themeEditor.noPictures }}</p>
     </MSection>
@@ -21,13 +21,14 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { MButton, MDialog, MGroup, MItem, MLoading, MNotice, MSection, WALLPAPERS, appearanceTexts } from 'foundation-ui/vue'
 import { BaseDirectory, readDir, readFile } from '@tauri-apps/plugin-fs'
 import { useI18n } from '../i18n/index.js'
 import { focusFirst, useModalFocusScope } from '../composables/useFocusNav.js'
 
-const emit = defineEmits(['pick', 'close'])
+const props = defineProps({ applyWallpaper: { type: Function, required: true } })
+const emit = defineEmits(['close'])
 const { t, locale } = useI18n()
 const texts = computed(() => appearanceTexts(locale.value))
 const dialog = ref(null)
@@ -35,32 +36,33 @@ const root = computed(() => dialog.value?.$el)
 useModalFocusScope(root, () => true)
 const folders = ref([])
 const entries = ref([])
-const busy = ref(false)
+const listing = ref(false)
+const selecting = ref(false)
 const failed = ref(false)
 const options = { baseDir: BaseDirectory.Picture }
-let revision = 0
-let selecting = false
-onBeforeUnmount(() => { revision++ })
+let folderScope
 
-watch(folders, async (path, previous) => {
-  const id = ++revision
-  selecting = false
-  busy.value = true
+watch(folders, async (path, previous, onCleanup) => {
+  const scope = new AbortController()
+  folderScope = scope
+  onCleanup(() => scope.abort())
+  selecting.value = false
+  listing.value = true
   failed.value = false
   entries.value = []
   try {
     const items = await readDir(path.join('/') || '.', options)
-    if (id !== revision) return
+    if (scope.signal.aborted) return
     entries.value = items.filter(item => !item.isSymlink && (item.isDirectory || (item.isFile && /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(item.name))))
       .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name))
   } catch {
-    if (id === revision) failed.value = true
+    if (!scope.signal.aborted) failed.value = true
   } finally {
-    if (id === revision) {
-      busy.value = false
+    if (!scope.signal.aborted) {
+      listing.value = false
       if (previous) {
         await nextTick()
-        if (id === revision) focusFirst(root.value)
+        if (!scope.signal.aborted) focusFirst(root.value)
       }
     }
   }
@@ -80,23 +82,21 @@ async function loadBundled(url) {
   return response.blob()
 }
 async function pick(load) {
-  if (selecting) return
-  selecting = true
-  const id = ++revision
-  busy.value = true
+  if (selecting.value) return
+  selecting.value = true
+  const { signal } = folderScope
   failed.value = false
   try {
     const file = await load()
-    // Decode before dismissing so a damaged image leaves the picker usable.
-    const bitmap = await createImageBitmap(file)
-    bitmap.close()
-    if (id !== revision) return
-    emit('pick', file)
-    emit('close')
+    if (signal.aborted) return
+    const applied = await props.applyWallpaper(file, signal)
+    if (signal.aborted) return
+    if (applied) emit('close')
+    else failed.value = true
   } catch {
-    if (id === revision) failed.value = true
+    if (!signal.aborted) failed.value = true
   } finally {
-    if (id === revision) { busy.value = false; selecting = false }
+    if (!signal.aborted) selecting.value = false
   }
 }
 </script>

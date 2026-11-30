@@ -1,5 +1,4 @@
 import { offerPanelReturn } from '../composables/panelPadReturn.js'
-import { gamepadActive } from './composables/useGamepad.js'
 import { tauriInvoke } from './composables/useTauri.js'
 
 // The rows "在 Panel 中打开": what a sofa does not need often lives in the main panel. Each row opens one page of it through the host command
@@ -19,17 +18,18 @@ export const PANEL_LINKS = Object.freeze({
   logs: { page: 'logs', icon: 'stethoscope', tone: 'neutral' },
 })
 
-/** Ask the host to open a page of the main panel; resolves true when it did, false when there is no host (a browser) or it refused. */
 let endVisit
+
+/** Ask the host to open a page of the main panel; resolves true when it did, false when there is no host (a browser) or it refused. */
 export async function openInPanel(page) {
   endVisit?.()
-  const cancel = gamepadActive.value ? offerPanelReturn(() => tauriInvoke('open_desktop')) : null
+  const cancel = offerPanelReturn(() => tauriInvoke('open_desktop'))
   endVisit = cancel
   try {
     await tauriInvoke('open_panel_page', { page })
     return true
   } catch (error) {
-    cancel?.()
+    cancel()
     console.error('Failed to open the panel page:', page, error)
     return false
   }

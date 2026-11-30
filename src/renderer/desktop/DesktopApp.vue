@@ -53,7 +53,7 @@
       @applyPreset="applyPreset"
       @export="handleThemeExport"
       @import="handleThemeImport"
-      @setWallpaper="setWallpaper"
+      :apply-wallpaper="setWallpaper"
       @applySeed="applySeedColor"
       @removeWallpaper="removeWallpaper"
     />

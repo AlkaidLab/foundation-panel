@@ -112,8 +112,8 @@ export function contextMenuAtCursor() {
 
 export function scrollAtCursor(deltaY, deltaX = 0) {
   if (!cursorEnabled.value) return false
-  if (!elementUnderCursor()) return false
-  return scrollAt(cursorX.value, cursorY.value, deltaY, deltaX)
+  const target = elementUnderCursor()
+  return target ? scrollAt(target, deltaY, deltaX) : false
 }
 
 export function setCursorEnabled(enabled) {

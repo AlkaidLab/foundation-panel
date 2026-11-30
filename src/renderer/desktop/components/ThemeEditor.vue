@@ -137,7 +137,7 @@
       </aside>
     </Transition>
   </Teleport>
-  <WallpaperPicker v-if="open && pickingWallpaper" @close="pickingWallpaper = false" @pick="file => emit('setWallpaper', file)" />
+  <WallpaperPicker v-if="open && pickingWallpaper" @close="pickingWallpaper = false" :apply-wallpaper="applyWallpaper" />
 </template>
 
 <script setup>
@@ -154,13 +154,14 @@ const props = defineProps({
   vars: { type: Object, required: true },
   activePreset: { type: String, required: true },
   presets: { type: Object, required: true },
+  applyWallpaper: { type: Function, required: true },
   wallpaper: { type: String, default: null },
   wallpaperColors: { type: Array, default: () => [] },
   wallpaperSeeds: { type: Array, default: () => [] },
   activeWallpaperSeed: { type: Number, default: null },
 })
 
-const emit = defineEmits(['close', 'setVar', 'applyPreset', 'export', 'import', 'setWallpaper', 'applySeed', 'removeWallpaper'])
+const emit = defineEmits(['close', 'setVar', 'applyPreset', 'export', 'import', 'applySeed', 'removeWallpaper'])
 
 const editorRef = ref(null)
 useModalFocusScope(editorRef, () => props.open)
@@ -280,7 +281,7 @@ function triggerFileInput(event) {
 function handleFileSelect(e) {
   const file = e.target.files?.[0]
   if (file && file.type.startsWith('image/')) {
-    emit('setWallpaper', file)
+    props.applyWallpaper(file)
   }
   e.target.value = ''
 }
@@ -289,7 +290,7 @@ function handleDrop(e) {
   isDragging.value = false
   const file = e.dataTransfer?.files?.[0]
   if (file && file.type.startsWith('image/')) {
-    emit('setWallpaper', file)
+    props.applyWallpaper(file)
   }
 }
 </script>

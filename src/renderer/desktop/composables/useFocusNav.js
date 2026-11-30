@@ -306,8 +306,7 @@ export function scrollActiveScope(deltaY, deltaX = 0) {
 }
 
 /** 光标模式下按指针位置滚动，语义和真实滚轮一致。 */
-export function scrollAt(x, y, deltaY, deltaX = 0) {
-  const target = document.elementFromPoint(x, y)
+export function scrollAt(target, deltaY, deltaX = 0) {
   const container = findScrollContainer(target instanceof HTMLElement ? target : null)
   if (!container) return false
   container.scrollBy({ top: deltaY, left: deltaX, behavior: 'auto' })
