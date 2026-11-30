@@ -2529,7 +2529,7 @@ export const fr = {
     stopConfirm: "Arrêter \"{name}\" ? Les progrès non enregistrés seront perdus.",
     adopted: "Adopté",
     adoptedHint: "Le processus de lancement s'est terminé ; nous suivons maintenant le processus de jeu qu'il a commencé",
-    totalPlaytime: "{duration} total",
+    totalPlaytime: "{duration} au total",
     playedFor: "{duration}",
     launching: "Lancement de {name}",
     launchingHint: "Les jeux peuvent prendre un certain temps à charger. Le panneau s'écarte une fois qu'il démarre.",

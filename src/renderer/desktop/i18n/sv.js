@@ -301,10 +301,10 @@ export const sv = {
       info: "Info och ovan",
       debug: "Felsökning (alla)"
     },
-    pet: "Desktop Pet",
+    pet: "Skrivbordshusdjur",
     petOn: "På",
     petOff: "Av",
-    deskObserve: "Desktop Observation",
+    deskObserve: "Skrivbordsobservering",
     deskObserveDesc: "Mita kommer med jämna mellanrum att kika på ditt skrivbord och kommentera (kräver AI aktiverad med vision-kapabel modell som GPT-4o)",
     observeInterval: "Observationsintervall (sekunder)",
     observeIntervalDesc: "Minst 15 sekunder",
@@ -417,7 +417,7 @@ export const sv = {
     hostPerformance: "Värdens prestanda",
     dpiScaling: "DPI Skalningsjustering",
     shortcutGuide: "Moonlight Genvägsguide",
-    stylusInputProbe: "Stylus Input Diagnostics",
+    stylusInputProbe: "Diagnostik för penninmatning",
     stylusInputProbeCleanupPending: "Insticksprogrammet för diagnostik för stylusingång slutför rensningen. Försök snart igen. Om den förblir otillgänglig, starta om kontrollpanelen.",
     stylusInputProbeStarted: "Inmatningsdiagnostik för pennan startade.",
     stylusInputProbeErrorTitle: "Det går inte att starta verktyget",
@@ -456,7 +456,7 @@ export const sv = {
     links: {
       toolPaths: {
         title: "Sökvägar för startassistenten",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Controller mapper · Locale Emulator · Översättare · Trainer · RTSS"
       },
       fileSharing: {
         title: "Fildelning",
@@ -557,7 +557,7 @@ export const sv = {
     cardSizeTitle: "Kortstorlek",
     gridSizes: {
       small: "Liten",
-      medium: "Medium",
+      medium: "Medel",
       large: "Stora"
     },
     listView: "Listvy",
@@ -663,7 +663,7 @@ export const sv = {
     languageDesc: "Byt språk för inställningspanelen",
     tabs: {
       speech: "Tal",
-      animation: "Animation",
+      animation: "Animering",
       shortcuts: "Genvägar"
     },
     animationMore: "Fler animationsalternativ kommer snart...",
@@ -671,15 +671,15 @@ export const sv = {
     toolbarShortcutDesc: "Ctrl + Shift + Alt + T visar eller döljer skrivbordets husdjursverktygsfält. När den är inaktiverad slutar Sunshine GUI att registrera genvägen och andra applikationer kan använda den när det tillåts av operativsystemet.",
     toolbarShortcutUnavailable: "Den här genvägen kan redan användas av ett annat program och är för närvarande inte tillgängligt. Öppna den här sidan igen efter att den andra applikationen har släppt den för att försöka registrera igen.",
     toolbarShortcutStateError: "Det gick inte att uppdatera genvägstillståndet. Försök igen.",
-    master: "Pet Speech (Master)",
+    master: "Husdjurssamtal (huvudbrytare)",
     masterDesc: "När det är avstängt förblir husdjuret tyst och alternativen nedan har ingen effekt",
-    random: "Random Talk",
+    random: "Slumpat samtal",
     randomDesc: "Förinställda fraser",
     speechInterval: "Talintervall",
     speechIntervalDesc: "Tid mellan två fraser (minst 15 s)",
     jitter: "Intervallvariation",
     jitterDesc: "Randomisera varje samtalsintervall inom detta intervall (0 % är fast, max 100 %)",
-    vision: "Desktop Observation",
+    vision: "Skrivbordsobservering",
     visionDesc: "Husdjur kikar på din skärm och genererar AI kommentarer (multimodala AI krävs)",
     visionHelp: "Konfigurera en API-tangent under 'Mita AI' och välj en modell med synförmåga (t.ex. GPT-4o).\nNär den är aktiverad, fångar husdjuret med jämna mellanrum skärmen och ber AI om en snårig kommentar om vad det ser.",
     visionPrivacyConfirm: {
@@ -705,7 +705,7 @@ export const sv = {
     aiKeyMissingDesc: "Konfigurera en API-nyckel och aktivera 'Mita AI' för att använda Desktop Observation.",
     runtime: {
       defaultPhrases: [
-        "Loser~ loser~",
+        "Förlorare~ förlorare~",
         "Sänkt streamingkvaliteten igen? Förlorare~",
         "Bitrate för låg, kan du ens se tydligt?♡",
         "Latens så här hög, vad gör du?",
@@ -760,7 +760,7 @@ export const sv = {
     autoDownload: "Automatisk nedladdning",
     downloading: "Laddar ned...",
     cliDownloaded: "rtss-cli.exe laddades ned framgångsrikt!",
-    fpsLimiter: "Framerate Limiter",
+    fpsLimiter: "Bildrutegräns",
     applying: "Ansöker...",
     applyFps: "Tillämpa gräns",
     removeFps: "Ta bort gräns",
@@ -770,7 +770,7 @@ export const sv = {
     limiterDisabled: "⚠️ Framerate limiter inaktiverad",
     osdControl: "OSD Överlägg",
     toggleOverlay: "Visa/Göm",
-    osdText: "OSD Text",
+    osdText: "OSD-text",
     osdPlaceholder: "☀ Foundation Sunshine\n1080p60 | 20 Mbps",
     osdHint: "Stöder RTSS-taggar: <C=FF0000>röd, <S=24>stor, <B>fet",
     applyOsd: "Skicka till OSD",
@@ -798,7 +798,7 @@ export const sv = {
     showOwnStats: "Visa FPS statistik",
     osdZoom: "Zooma",
     osdPosition: "Position",
-    coordSpace: "Coord Space",
+    coordSpace: "Koordinatrymd",
     coordFramebuffer: "Rambuffert",
     coordScreen: "Skärm",
     propApplied: "✅ Fastigheten uppdaterad"
@@ -1157,7 +1157,7 @@ export const sv = {
     virtualDisplay: "Foundation Virtual Display",
     webStream: "Strömmande webbläsare",
     aiAssistant: "Mita AI",
-    deviceHub: "Device Hub",
+    deviceHub: "Enhetscenter",
     hdrEnhanced: "Bildförbättring",
     checkUpdate: "Sök efter uppdateringar",
     officialWebsite: "Officiell webbplats",
@@ -1293,7 +1293,7 @@ export const sv = {
       downloading: "Laddar ned...",
       downloaded: "rtss-cli.exe nedladdat",
       fps: "Gräns för ramhastighet",
-      limiter: "Frame-rate limiter",
+      limiter: "Bildrutegräns",
       limit: "Ramhastighetstak",
       unlimited: "Ingen gräns",
       presets: "Vanliga bildfrekvenser",
@@ -1303,7 +1303,7 @@ export const sv = {
       fpsRemoved: "Gränsen för bildhastighet har tagits bort",
       limiterOn: "Frame-rate limiter på",
       limiterOff: "Frame-rate limiter av",
-      osd: "OSD text",
+      osd: "OSD-text",
       bold: "Fet",
       italic: "Kursiv",
       color: "Textfärg",
@@ -1313,7 +1313,7 @@ export const sv = {
       newline: "Ny linje",
       size: "Teckenstorlek",
       defaultSize: "Standard",
-      text: "OSD text",
+      text: "OSD-text",
       placeholder: "☀ Foundation Sunshine\n1080p60 | 20 Mbps",
       hint: "RTSS taggar fungerar: <C=FF0000> röd, <S=24> stor, <B> fetstil",
       send: "Skicka till OSD",
@@ -1401,7 +1401,7 @@ export const sv = {
       host: "Värd",
       uptime: "Upp",
       update: "Uppdatering tillgänglig",
-      session: "Streaming session",
+      session: "Strömningssession",
       idle: "Inaktiv",
       clients: "Kunder",
       paired: "Parat",
@@ -1493,7 +1493,7 @@ export const sv = {
       sound: "Ljudutgång"
     },
     display: {
-      title: "Display & video",
+      title: "Bild & video",
       lead: "Strömmad skärm, upplösning och uppdatering, HDR, Foundation Virtual Display och bildkvalitet.",
       output: "Displayutgång",
       modes: "Upplösning, bildhastighet och bithastighet",
@@ -1567,7 +1567,7 @@ export const sv = {
       "unsupportedArchitecture": "Pack43 kan endast installeras på x64 Windows. Andra installerade versioner kan fortfarande kontrolleras och avinstalleras."
     },
     eyebrow: "HANTERA / DEVICE HUB",
-    title: "Device Hub",
+    title: "Enhetscenter",
     intro: "Hantera kontroller och mikrofon, USB/IP transport och USB passthrough. Streaminginställningarna finns kvar i webbgränssnittet.",
     refresh: "Uppdatera",
     available: "Tillgänglig",
@@ -1796,7 +1796,7 @@ export const sv = {
       cleanupSuccess: "Den gemensamma transporten städades. Installera USB/IP igen.",
       exporterHint: "Ange en betrodd dator som kör en standard USB/IP-server. Endast enheter som explicit exporterats av den datorn visas.",
       hostPlaceholder: "Värdnamn eller IP adress",
-      tcpPortLabel: "USB/IP TCP port",
+      tcpPortLabel: "TCP-port för USB/IP",
       discover: "Upptäck enheter",
       noRemoteDevices: "Inga exporterade USB-enheter hittades",
       unknownDevice: "Okänd USB enhet",
@@ -1875,7 +1875,7 @@ export const sv = {
     title: "DualSense styrenhet",
     refresh: "Uppdatera",
     status: {
-      heading: "Native DualSense",
+      heading: "Inbyggd DualSense",
       intro: "DualSense-stöd är inbyggt i Sunshine-värden. Detta visar vad värden och systemet faktiskt rapporterar.",
       loading: "Läser status...",
       states: {
@@ -1903,8 +1903,8 @@ export const sv = {
         usbip_not_ready: "USB/IP är installerat men inte klart. Starta om Windows eller reparera den i komponenthantering."
       },
       rows: {
-        native: "Native DualSense",
-        transport: "USB/IP transport",
+        native: "Inbyggd DualSense",
+        transport: "USB/IP-transport",
         signature: "Drivrutinens signatur",
         controller: "Styrenhet"
       },
@@ -1960,7 +1960,7 @@ export const sv = {
       restore_defaults: "Återställ standardinställningar",
       restore_confirm: "Återställa alla DualSense till standardinställningarna? De gäller när du sparar.",
       cards: {
-        haptics: "Haptics och mullrande",
+        haptics: "Haptik och mullrande",
         triggers: "Adaptiva triggers",
         motion: "Rörelse och pekplatta",
         lighting: "Belysning",
@@ -2037,8 +2037,8 @@ export const sv = {
       load_failed: "Det gick inte att ladda DualSense-inställningarna.",
       retry: "Försök igen",
       groups: {
-        "1": "Haptics",
-        "2": "Rumble",
+        "1": "Haptik",
+        "2": "Vibration",
         "3": "Adaptiva triggers",
         "4": "Pinnar",
         "5": "Avtryckare axlar",
@@ -2048,7 +2048,7 @@ export const sv = {
         "9": "Ljud",
         "10": "Kompatibilitet",
         "11": "Synkronisera",
-        "12": "Routing"
+        "12": "Routning"
       },
       curve: {
         linear: "Linjär",
@@ -2088,7 +2088,7 @@ export const sv = {
   },
   controllersHub: {
     eyebrow: "HANTERA / CONTROLLERS HUB",
-    title: "Controllers Hub",
+    title: "Kontrollhub",
     intro: "Välj vilka kontroller som visas när du streamar; allt annat lever under Advanced.",
     advancedTitle: "Avancerat (rörelse / drivrutiner och verktyg)",
     steamNote: "Steam Controllerstöd är under utveckling",
@@ -2119,7 +2119,7 @@ export const sv = {
       backAsTouchpadClick: "Karta TILLBAKA som pekplatta-klick",
       motionAsDs4: "Injicera rörelsedata som DS4",
       touchpadAsDs4: "Injicera pekplatta som DS4",
-      dsuTitle: "DSU motion server",
+      dsuTitle: "DSU-rörelseserver",
       dsuHint: "Låter rörelsehjälpverktyg läsa styrenhetens posering över UDP.",
       dsuEnable: "Aktivera rörelseserver",
       dsuPort: "Port"
@@ -2154,7 +2154,7 @@ export const sv = {
         launch: "Starta testverktyget"
       },
       stylus: {
-        title: "Stylus Input Diagnostics",
+        title: "Diagnostik för penninmatning",
         hint: "Inspektera stylus-, berörings- och marknadsförda mushändelser som tagits emot av Windows.",
         launch: "Starta diagnostik"
       }
@@ -2201,7 +2201,7 @@ export const sv = {
     disabled: "Inaktiverad",
     modelConfig: "Modellkonfiguration",
     provider: "AI Leverantör",
-    apiUrl: "API URL",
+    apiUrl: "API-URL",
     apiKey: "API Nyckel",
     apiKeyHint: "Windows använder skyddad lagring; andra plattformar använder SUNSHINE_LLM_API_KEY",
     clearApiKey: "Rensa nyckel",
@@ -2213,7 +2213,7 @@ export const sv = {
     testConnection: "Testa anslutningen",
     saveConfig: "Spara konfiguration",
     connected: "Ansluten",
-    smartChat: "Smart Chat",
+    smartChat: "Smart chatt",
     clearHistory: "Rensa historik",
     welcomeMsg: "Jag är Mita. Berätta för mig vad du vill ändra i Sunshine.",
     welcomeHint: "Beskriv vad du vill ha så genererar jag kommandona:",
@@ -2386,7 +2386,7 @@ export const sv = {
     generateCert: "Autogenerera självsignerat certifikat",
     generateCertTip: "Genererat certifikat giltigt i 10 år, webbläsaren kommer att visa osäker varning men fungerar normalt",
     defaultStreamSettings: "Standardströminställningar",
-    videoCodec: "Video Codec",
+    videoCodec: "Videokodek",
     h264Label: "H.264 (bästa kompatibilitet)",
     autoLabel: "Auto",
     defaultFps: "Standard FPS",

@@ -456,7 +456,7 @@ export const tr = {
     links: {
       toolPaths: {
         title: "Başlatma yardımcısı yolları",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Denetleyici eşleyici · Locale Emulator · Çevirmen · Trainer · RTSS"
       },
       fileSharing: {
         title: "Dosya paylaşımı",

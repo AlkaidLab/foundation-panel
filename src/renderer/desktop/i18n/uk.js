@@ -456,7 +456,7 @@ export const uk = {
     links: {
       toolPaths: {
         title: "Шляхи помічника запуску",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Controller mapper · Locale Emulator · Перекладач · Trainer · RTSS"
       },
       fileSharing: {
         title: "Спільний доступ до файлів",
@@ -671,7 +671,7 @@ export const uk = {
     toolbarShortcutDesc: "Ctrl + Shift + Alt + T показує або ховає панель інструментів домашніх тварин на робочому столі. Якщо вимкнено, Sunshine GUI припиняє реєстрацію ярлика, і інші програми можуть використовувати його, якщо це дозволено операційною системою.",
     toolbarShortcutUnavailable: "Можливо, цей ярлик уже використовується іншою програмою та наразі недоступний. Відкрийте цю сторінку знову після того, як інша програма звільнить її, щоб повторити реєстрацію.",
     toolbarShortcutStateError: "Не вдалося оновити стан ярлика. Спробуйте ще раз.",
-    master: "Pet Speech (Master)",
+    master: "Головний вимикач слів улюбленця",
     masterDesc: "Якщо вимкнено, домашня тварина мовчить, а наведені нижче параметри не діють",
     random: "Випадкова розмова",
     randomDesc: "Встановлені фрази",
@@ -1976,7 +1976,7 @@ export const uk = {
         immersive_hint: "Сильніші тактильні відчуття",
         legacy: "Спадщина",
         legacy_hint: "Лише простий гул",
-        custom: "Custom",
+        custom: "Власний",
         custom_hint: "Ваші власні зміни",
         applied: "{name} застосовано попередні налаштування; зберегти, щоб зберегти його."
       },
@@ -2201,7 +2201,7 @@ export const uk = {
     disabled: "Вимкнено",
     modelConfig: "Конфігурація моделі",
     provider: "AI Постачальник",
-    apiUrl: "API URL",
+    apiUrl: "URL API",
     apiKey: "API Ключ",
     apiKeyHint: "Windows використовує захищене сховище; інші платформи використовують SUNSHINE_LLM_API_KEY",
     clearApiKey: "Клавіша очищення",

@@ -456,7 +456,7 @@ export const bg = {
     links: {
       toolPaths: {
         title: "Пътища на помощника при стартиране",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Controller mapper · Locale Emulator · Преводач · Треньор · RTSS"
       },
       fileSharing: {
         title: "Споделяне на файлове",
@@ -799,7 +799,7 @@ export const bg = {
     osdZoom: "мащабиране",
     osdPosition: "Позиция",
     coordSpace: "Коорд пространство",
-    coordFramebuffer: "Framebuffer",
+    coordFramebuffer: "Рамков буфер",
     coordScreen: "екран",
     propApplied: "✅ Актуализиран имот"
   },
@@ -840,7 +840,7 @@ export const bg = {
     }
   },
   logConsole: {
-    title: "Log Console",
+    title: "Конзола за журнала",
     refresh: "Опресняване",
     exportTxt: "Експортиране TXT",
     exportJson: "Експортиране JSON",
@@ -1157,7 +1157,7 @@ export const bg = {
     virtualDisplay: "Foundation Virtual Display",
     webStream: "Поточно предаване на браузъра",
     aiAssistant: "Mita AI",
-    deviceHub: "Device Hub",
+    deviceHub: "Център за устройства",
     hdrEnhanced: "Подобряване на изображението",
     checkUpdate: "Проверете за актуализации",
     officialWebsite: "Официален сайт",
@@ -1330,7 +1330,7 @@ export const bg = {
       posX: "Позиция X",
       posY: "Позиция Y",
       coord: "Координатно пространство",
-      coordFramebuffer: "Framebuffer",
+      coordFramebuffer: "Рамков буфер",
       coordScreen: "екран",
       propApplied: "OSD настройката е актуализирана",
       monitor: "Наблюдение на потока",
@@ -1567,7 +1567,7 @@ export const bg = {
       "unsupportedArchitecture": "Pack43 може да се инсталира само на x64 Windows. Други инсталирани версии все още могат да бъдат проверени и деинсталирани."
     },
     eyebrow: "УПРАВЛЕНИЕ / ХЪБ НА УСТРОЙСТВА",
-    title: "Device Hub",
+    title: "Център за устройства",
     intro: "Управлявайте контролерите и микрофона, транспорта USB/IP и преминаването USB. Настройките за поточно предаване остават в уеб интерфейса.",
     refresh: "Опресняване",
     available: "Наличен",
@@ -1930,7 +1930,7 @@ export const bg = {
       install: {
         title: "Как да инсталирате транспорта USB/IP",
         steps: [
-          "Отворете Device Hub → Component management и изберете „Install USB/IP transport“.",
+          "Отворете Център за устройства → Component management и изберете „Install USB/IP transport“.",
           "Потвърдете, след което разрешете подканата на администратора от Windows. USB устройствата може да се свържат отново за кратко.",
           "Или изтеглете същата версия от официалната страница за издаване на usbip-win2, инсталирайте я и изберете Refresh тук."
         ],
@@ -2243,7 +2243,7 @@ export const bg = {
       audioDesc: "Настройка на аудио канал, честота на дискретизация и други аудио/видео параметри",
       appMgmtTitle: "Управление на приложения",
       appMgmtDesc: "Добавяне и редактиране на конфигурации на приложения за стрийминг",
-      logDiagTitle: "Log Diagnostics",
+      logDiagTitle: "Диагностика на журнала",
       logDiagDesc: "Анализирайте Sunshine регистрационни файлове, диагностицирайте проблеми с поточно предаване и причини за грешки"
     },
     actions: {

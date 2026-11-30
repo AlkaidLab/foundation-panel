@@ -20,7 +20,9 @@ const DESKTOP = path.join(root, 'src/renderer/desktop/i18n')
 const WELCOME = path.join(root, 'src/i18n/locales')
 const STYLUS = path.join(root, 'native-plugins/stylus')
 const LIST = path.join(root, 'scripts/i18n-untranslated.json')
+const KEEP_ENGLISH = path.join(root, 'scripts/i18n-keep-english.json')
 const update = process.argv.includes('--update-untranslated')
+const updateKeepEnglish = process.argv.includes('--update-keep-english')
 
 const failures = []
 const fail = (msg) => failures.push(msg)
@@ -33,6 +35,26 @@ function leaves(node, trail = [], out = new Map()) {
   return out
 }
 const present = (v) => v !== undefined && v !== null && v !== ''
+
+/**
+ * Keys a locale intentionally keeps identical to English (product names,
+ * technical identifiers, loanwords), per locale. They are exempt from the
+ * untranslated check; genuinely untranslated keys must be translated or
+ * added here explicitly.
+ */
+function loadKeepEnglish() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(KEEP_ENGLISH, 'utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const list = {}
+    for (const [locale, keys] of Object.entries(parsed)) {
+      if (Array.isArray(keys)) list[locale] = keys.filter((k) => typeof k === 'string')
+    }
+    return list
+  } catch {
+    return {}
+  }
+}
 
 async function loadTables(dir, pick) {
   const codes = fs.readdirSync(dir).filter((f) => /^[a-z]{2}(_[A-Z]{2})?\.js$/.test(f)).map((f) => f.slice(0, -3)).sort()
@@ -88,6 +110,49 @@ if (update) {
   for (const key of listed) {
     if (!desktopLeaves.en.has(key)) fail(`desktop: scripts/i18n-untranslated.json lists "${key}", which English no longer has`)
     else if (!gaps.has(key)) fail(`desktop: "${key}" is translated everywhere; remove it from scripts/i18n-untranslated.json`)
+  }
+}
+
+// --- keys that still show the English text -----------------------------------------------------------------------------
+// A key whose value is identical to English either gets translated or is listed per locale in scripts/i18n-keep-english.json
+// (product names, technical identifiers, loanwords). en/en_GB/en_US are English by definition.
+const keepEnglish = loadKeepEnglish()
+const englishShown = new Map()
+for (const [code, table] of Object.entries(desktopLeaves)) {
+  if (code === 'en' || code === 'en_GB' || code === 'en_US') continue
+  const listed = new Set(keepEnglish[code] || [])
+  for (const key of desktopLeaves.en.keys()) {
+    const base = desktopLeaves.en.get(key)
+    if (typeof base !== 'string' || table.get(key) !== base) continue
+    if (!englishShown.has(key)) englishShown.set(key, [])
+    englishShown.get(key).push(code)
+  }
+}
+if (updateKeepEnglish) {
+  const list = {}
+  for (const [key, codes] of englishShown) {
+    for (const code of codes) (list[code] ??= []).push(key)
+  }
+  for (const keys of Object.values(list)) keys.sort()
+  const sorted = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)))
+  fs.writeFileSync(KEEP_ENGLISH, `${JSON.stringify(sorted, null, 2)}\n`)
+  console.log(`wrote ${KEEP_ENGLISH} (${Object.keys(sorted).length} locales, ${Object.values(sorted).reduce((sum, keys) => sum + keys.length, 0)} keys)`)
+} else {
+  for (const [key, codes] of englishShown) {
+    for (const code of codes) {
+      if (!(keepEnglish[code] || []).includes(key)) {
+        fail(`desktop: "${key}" still shows the English text in ${code}; translate it or list it in scripts/i18n-keep-english.json`)
+      }
+    }
+  }
+  for (const [code, keys] of Object.entries(keepEnglish)) {
+    if (!desktopLeaves[code]) fail(`desktop: scripts/i18n-keep-english.json lists unknown locale "${code}"`)
+    for (const key of keys) {
+      if (!desktopLeaves.en.has(key)) fail(`desktop: scripts/i18n-keep-english.json lists "${key}" for ${code}, which English no longer has`)
+      else if (desktopLeaves[code].get(key) !== desktopLeaves.en.get(key)) {
+        fail(`desktop: "${key}" is translated in ${code}; remove it from scripts/i18n-keep-english.json`)
+      }
+    }
   }
 }
 

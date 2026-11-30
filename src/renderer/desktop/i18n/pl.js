@@ -456,7 +456,7 @@ export const pl = {
     links: {
       toolPaths: {
         title: "Ścieżki pomocnika uruchamiania",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Controller mapper · Locale Emulator · Tłumacz · Trainer · RTSS"
       },
       fileSharing: {
         title: "Udostępnianie plików",
@@ -1904,7 +1904,7 @@ export const pl = {
       },
       rows: {
         native: "Natywny DualSense",
-        transport: "USB/IP transport",
+        transport: "Transport USB/IP",
         signature: "Podpis sterownika",
         controller: "Kontroler"
       },
@@ -2149,7 +2149,7 @@ export const pl = {
         confirmUninstall: "Spowoduje to odinstalowanie sterownika myszy wirtualnej; strumieniowe wprowadzanie danych myszy powróci do SendInput. Kontynuować?"
       },
       meta: {
-        title: "ControllerMeta Test",
+        title: "Test ControllerMeta",
         hint: "Sprawdź wykrywanie urządzenia, wejście, odpytywanie, ruch i podstawowe dudnienie.",
         launch: "Uruchom narzędzie testowe"
       },
