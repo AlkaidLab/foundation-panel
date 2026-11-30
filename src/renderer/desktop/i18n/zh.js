@@ -393,6 +393,11 @@ export const zh = {
 
   // === 主题编辑 ===
   themeEditor: {
+    invalidHex: '请输入六位十六进制颜色，例如 #336699',
+    picturesFolder: '图片文件夹',
+    noPictures: '此文件夹中没有支持的图片',
+    pictureReadFailed: '无法读取图片或文件夹',
+    parentFolder: '上一级文件夹',
     title: '主题编辑',
     wallpaper: '壁纸',
     pickSeed: '点击色板切换强调色',

@@ -378,6 +378,11 @@ export const pl = {
     reparseUnsupported: "Przechodzenie przez dowiązania symboliczne lub skrzyżowania jest obecnie niedozwolone"
   },
   themeEditor: {
+    invalidHex: "Wprowadź sześć cyfr szesnastkowych, na przykład #336699",
+    picturesFolder: "Obrazy",
+    noPictures: "Brak obsługiwanych obrazów w tym folderze",
+    pictureReadFailed: "Nie udało się odczytać obrazu lub folderu",
+    parentFolder: "Folder nadrzędny",
     title: "Edytor motywów",
     wallpaper: "Tapeta",
     pickSeed: "Dotknij koloru, aby zmienić akcent",

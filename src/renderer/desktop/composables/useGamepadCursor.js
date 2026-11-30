@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { scrollAt } from './useFocusNav.js'
+import { focusScopeStack, scrollAt } from './useFocusNav.js'
 
 /**
  * 手柄光标模式。
@@ -27,7 +27,9 @@ function centerCursor() {
 }
 
 function elementUnderCursor() {
-  return document.elementFromPoint(cursorX.value, cursorY.value)
+  const hit = document.elementFromPoint(cursorX.value, cursorY.value)
+  const scope = focusScopeStack.value.at(-1)
+  return scope && !scope.contains(hit) ? null : hit
 }
 
 /** 供上层判断光标下的目标是不是文本框（决定 A 键是点击还是弹屏幕键盘）。 */
@@ -110,7 +112,8 @@ export function contextMenuAtCursor() {
 
 export function scrollAtCursor(deltaY, deltaX = 0) {
   if (!cursorEnabled.value) return false
-  return scrollAt(cursorX.value, cursorY.value, deltaY, deltaX)
+  const target = elementUnderCursor()
+  return target ? scrollAt(target, deltaY, deltaX) : false
 }
 
 export function setCursorEnabled(enabled) {

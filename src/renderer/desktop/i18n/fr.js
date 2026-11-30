@@ -378,6 +378,11 @@ export const fr = {
     reparseUnsupported: "La traversée de liens symboliques ou de jonctions n'est pas autorisée pour le moment"
   },
   themeEditor: {
+    invalidHex: "Saisissez six chiffres hexadécimaux, par exemple #336699",
+    picturesFolder: "Images",
+    noPictures: "Aucune image prise en charge dans ce dossier",
+    pictureReadFailed: "Impossible de lire l’image ou le dossier",
+    parentFolder: "Dossier parent",
     title: "Éditeur de thème",
     wallpaper: "Fond d'écran",
     pickSeed: "Appuyez sur une couleur pour changer l'accent",

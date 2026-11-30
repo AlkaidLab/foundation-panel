@@ -87,7 +87,7 @@
               <MItem v-for="row in colorRows" :key="row.key" :title="row.label" :text="shown[row.key]">
                 <template #lead><span class="dsk-te__dot" :style="{ background: shown[row.key] }"></span></template>
                 <template #trail>
-                  <MIconButton icon="colorize" tonal :label="row.label" @click="pickColor(row.key)" />
+                  <MIconButton icon="colorize" tonal :label="row.label" @click="pickColor(row, $event)" />
                   <input
                     :ref="(el) => setColorInput(row.key, el)"
                     type="color"
@@ -137,12 +137,15 @@
       </aside>
     </Transition>
   </Teleport>
+  <WallpaperPicker v-if="open && pickingWallpaper" @close="pickingWallpaper = false" :apply-wallpaper="applyWallpaper" />
 </template>
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { MButton, MGroup, MIcon, MIconButton, MItem, MSection, MSeg, MSlider, MSwatches, MSwitchItem, appearanceTexts, useAppearance } from 'foundation-ui/vue'
 import { useModalFocusScope } from '../composables/useFocusNav.js'
+import WallpaperPicker from './WallpaperPicker.vue'
+import { openOsk } from '../composables/useOsk.js'
 import { useDeskScale } from '../composables/useDeskScale.js'
 import { useI18n } from '../i18n/index.js'
 
@@ -151,13 +154,14 @@ const props = defineProps({
   vars: { type: Object, required: true },
   activePreset: { type: String, required: true },
   presets: { type: Object, required: true },
+  applyWallpaper: { type: Function, required: true },
   wallpaper: { type: String, default: null },
   wallpaperColors: { type: Array, default: () => [] },
   wallpaperSeeds: { type: Array, default: () => [] },
   activeWallpaperSeed: { type: Number, default: null },
 })
 
-const emit = defineEmits(['close', 'setVar', 'applyPreset', 'export', 'import', 'setWallpaper', 'applySeed', 'removeWallpaper'])
+const emit = defineEmits(['close', 'setVar', 'applyPreset', 'export', 'import', 'applySeed', 'removeWallpaper'])
 
 const editorRef = ref(null)
 useModalFocusScope(editorRef, () => props.open)
@@ -226,8 +230,17 @@ function setColorInput(key, el) {
   if (el) colorInputs[key] = el
   else delete colorInputs[key]
 }
-function pickColor(key) {
-  const input = colorInputs[key]
+async function pickColor(row, event) {
+  const input = colorInputs[row.key]
+  if (!event.isTrusted) {
+    const value = await openOsk({
+      title: row.label + ' · #RRGGBB',
+      value: input?.value || '#000000',
+      validate: draft => /^#?[0-9a-f]{6}$/i.test(draft.trim()) ? '' : t.value.themeEditor.invalidHex,
+    })
+    if (value !== null && props.open) emit('setVar', row.key, '#' + value.trim().replace(/^#/, '').toLowerCase())
+    return
+  }
   if (!input) return
   if (typeof input.showPicker === 'function') input.showPicker()
   else input.click()
@@ -258,14 +271,17 @@ function handleImport() {
   emit('import')
 }
 
-function triggerFileInput() {
-  fileInputRef.value?.click()
+const pickingWallpaper = ref(false)
+watch(() => props.open, open => { if (!open) pickingWallpaper.value = false })
+function triggerFileInput(event) {
+  if (event.isTrusted) fileInputRef.value?.click()
+  else pickingWallpaper.value = true
 }
 
 function handleFileSelect(e) {
   const file = e.target.files?.[0]
   if (file && file.type.startsWith('image/')) {
-    emit('setWallpaper', file)
+    props.applyWallpaper(file)
   }
   e.target.value = ''
 }
@@ -274,7 +290,7 @@ function handleDrop(e) {
   isDragging.value = false
   const file = e.dataTransfer?.files?.[0]
   if (file && file.type.startsWith('image/')) {
-    emit('setWallpaper', file)
+    props.applyWallpaper(file)
   }
 }
 </script>

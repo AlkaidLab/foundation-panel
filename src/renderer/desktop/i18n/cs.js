@@ -378,6 +378,11 @@ export const cs = {
     reparseUnsupported: "Procházení přes symbolický odkaz nebo křižovatku není momentálně povoleno"
   },
   themeEditor: {
+    invalidHex: "Zadejte šest šestnáctkových číslic, například #336699",
+    picturesFolder: "Obrázky",
+    noPictures: "V této složce nejsou žádné podporované obrázky",
+    pictureReadFailed: "Obrázek nebo složku se nepodařilo načíst",
+    parentFolder: "Nadřazená složka",
     title: "Editor motivů",
     wallpaper: "Tapeta",
     pickSeed: "Klepněte na barvu a změňte akcent",

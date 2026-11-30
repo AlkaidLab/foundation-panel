@@ -14,7 +14,6 @@
           :bottom-items="bottomNavItems"
           :active-item="activeNav"
           @item-click="handleNavClick"
-          @update:active-item="activeNav = $event"
         />
       </template>
 
@@ -35,7 +34,7 @@
             @stop="confirmStopGame"
           />
 
-          <GamepadLegend v-if="gamepadActive" :cursor-mode="cursorEnabled" />
+          <GamepadLegend v-if="gamepadActive && !hasOverlay()" :cursor-mode="cursorEnabled" />
         </div>
       </template>
     </DesktopWindow>
@@ -54,7 +53,7 @@
       @applyPreset="applyPreset"
       @export="handleThemeExport"
       @import="handleThemeImport"
-      @setWallpaper="setWallpaper"
+      :apply-wallpaper="setWallpaper"
       @applySeed="applySeedColor"
       @removeWallpaper="removeWallpaper"
     />
@@ -71,16 +70,18 @@
       @stop="confirmStopGame"
     />
 
-    <div
-      v-if="cursorEnabled"
-      class="gamepad-cursor"
-      :style="{ transform: `translate(${cursorX}px, ${cursorY}px)` }"
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 24 24">
-        <path d="M5 2 L5 19 L10 14.5 L13 21.5 L16 20 L13 13.5 L19.5 13 Z" />
-      </svg>
-    </div>
+    <Teleport :to="cursorDialog || 'body'">
+      <div
+        v-if="cursorEnabled"
+        class="gamepad-cursor"
+        :style="{ transform: `translate(${cursorX}px, ${cursorY}px)` }"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M5 2 L5 19 L10 14.5 L13 21.5 L16 20 L13 13.5 L19.5 13 Z" />
+        </svg>
+      </div>
+    </Teleport>
 
     <SplashScreen
       :visible="showSplash"
@@ -411,6 +412,8 @@ watch([activeNav, gamepadConnected], async ([next, connected], previous) => {
 // === 手柄 ===
 
 /** 是否有弹层在接管输入。有的话全局导航要让位。 */
+const cursorDialog = computed(() => focusScopeStack.value.at(-1)?.closest('dialog') || null)
+
 function hasOverlay() {
   return (
     oskOpen.value ||
@@ -462,6 +465,11 @@ function handleConfirm() {
 }
 
 function handleBack(deep) {
+  const dialog = cursorDialog.value
+  if (dialog?.open) {
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+    return
+  }
   if (oskOpen.value) {
     cancelOsk()
     return
@@ -556,13 +564,10 @@ function handleAction(action) {
       return
   }
 
+  if (hasOverlay()) return
+
   if (cursorEnabled.value && action === 'menu') {
     contextMenuAtCursor()
-    return
-  }
-
-  if (hasOverlay()) {
-    emitGamepadAction(action)
     return
   }
 
@@ -599,8 +604,8 @@ useGamepad({
   },
   onAction: handleAction,
   isCursorMode: () => cursorEnabled.value,
-  // 游戏在跑且面板不在前台时不响应手柄，避免在后台悄悄移动焦点
-  enabled: () => !runningGame.value || document.hasFocus(),
+  // Only the foreground window owns the pad, including visits to the main panel.
+  enabled: () => document.hasFocus(),
 })
 
 // 弹层是 Teleport 到 body 的，焦点环样式必须挂在 <html> 上才能覆盖到它们

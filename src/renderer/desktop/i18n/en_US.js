@@ -379,6 +379,11 @@ export const en_US = {
     "reparseUnsupported": "Symlink or junction traversal is not allowed right now"
   },
   "themeEditor": {
+    invalidHex: "Enter six hexadecimal digits, for example #336699",
+    picturesFolder: "Pictures",
+    noPictures: "No supported images in this folder",
+    pictureReadFailed: "Could not read the image or folder",
+    parentFolder: "Parent folder",
     "title": "Theme Editor",
     "wallpaper": "Wallpaper",
     "pickSeed": "Tap a color to change the accent",

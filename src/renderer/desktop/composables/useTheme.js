@@ -340,9 +340,10 @@ export function useTheme() {
   }
 
   // 设置壁纸并从中提取主题
-  async function setWallpaper(file) {
+  async function setWallpaper(file, signal) {
     try {
       const result = await analyzeWallpaper(file)
+      if (signal?.aborted) return false
       wallpaper.value = result.dataUrl
       wallpaperColors.value = result.colors
       wallpaperSeeds.value = result.seeds
@@ -354,8 +355,10 @@ export function useTheme() {
         console.warn('Failed to persist wallpaper:', e)
       )
       applyWallpaperBg(result.dataUrl)
+      return true
     } catch (e) {
       console.error('Failed to analyze wallpaper:', e)
+      return false
     }
   }
 

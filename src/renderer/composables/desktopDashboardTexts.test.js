@@ -15,6 +15,6 @@ test('the dashboard title has no subtitle line', () => {
 test('the logs quick action is named 诊断与日志 / Diagnostics and logs and opens that page', () => {
   assert.ok(zh.includes("viewLogs: '诊断与日志',") && en.includes("viewLogs: 'Diagnostics and logs',"))
   assert.ok(!zh.includes('打开日志控制台') && !en.includes('Open Log Console'))
-  assert.ok(view.includes("open_tool_window', { toolName: 'logs' }"))
+  assert.ok(view.includes("openInPanel('logs')"))
   assert.ok(parts.includes("logs: { route: 'diagnostics'"), 'the tool name logs leads to the diagnostics route')
 })

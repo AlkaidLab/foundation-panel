@@ -62,12 +62,13 @@
         <MButton class="osk-key wide" variant="tonal" data-focusable data-focus-key="osk-clear" @click="draft = ''">{{ t.osk.clear }}</MButton>
       </div>
 
-      <p class="osk-hint"><PadHint :text="t.osk.hint" /></p>
+      <p v-if="validationError" class="osk-hint" role="status">{{ validationError }}</p>
+      <p v-else class="osk-hint"><PadHint :text="t.osk.hint" /></p>
     </div>
 
     <template #actions>
       <MButton variant="text" size="lg" data-focusable data-focus-key="osk-cancel" @click="cancel">{{ t.osk.cancel }}<PadGlyph v-if="gamepadActive" action="back" size="sm" class="dialog-pad" /></MButton>
-      <MButton size="lg" icon="check" data-focusable data-focus-key="osk-confirm" @click="commit">{{ t.osk.confirm }}</MButton>
+      <MButton size="lg" icon="check" data-focusable data-focus-key="osk-confirm" :disabled="!!validationError" @click="commit">{{ t.osk.confirm }}</MButton>
     </template>
   </MDialog>
 </template>
@@ -89,6 +90,7 @@ const dialogRef = ref(null)
 // MDialog 的根就是 <dialog>：键盘成为顶层模态（盖在其它弹层之上），手柄焦点栈以它为作用域
 const overlayRef = computed(() => dialogRef.value?.$el || null)
 const draft = ref('')
+const validationError = computed(() => state.value.validate?.(draft.value) || '')
 const shifted = ref(false)
 const symbols = ref(false)
 
@@ -165,7 +167,7 @@ function backspace() {
 }
 
 function commit() {
-  commitOsk(draft.value)
+  if (!validationError.value) commitOsk(draft.value)
 }
 
 function cancel() {

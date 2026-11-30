@@ -40,6 +40,10 @@ test('焦点恢复拒绝隐藏或禁用目标，并在页面切换与连接状�
   })
   assert.equal(isFocusVisible(element()), true)
   assert.equal(isFocusVisible(element({ 'aria-disabled': 'true' })), false)
+  const radio = element({ tabindex: '-1' })
+  radio.matches = selector => selector === 'button[role="radio"]'
+  assert.equal(isFocusVisible(radio), true, 'other enabled choices take spatial focus')
+  assert.equal(isFocusVisible(element({ tabindex: '-1' })), false, 'other exclusions still apply')
   assert.equal(isFocusVisible(element({}, {})), false)
   globalThis.window = previousWindow
 

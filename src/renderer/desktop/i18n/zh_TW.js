@@ -391,6 +391,11 @@ export const zh_TW = {
 
   // === 主題編輯 ===
   themeEditor: {
+    invalidHex: "請輸入六位十六進位色碼，例如 #336699",
+    picturesFolder: "圖片資料夾",
+    noPictures: "此資料夾中沒有支援的圖片",
+    pictureReadFailed: "無法讀取圖片或資料夾",
+    parentFolder: "上一層資料夾",
     title: '主題編輯',
     wallpaper: '桌布',
     pickSeed: '點選色板切換強調色',

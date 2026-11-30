@@ -49,7 +49,9 @@ function isVisible(element) {
   if (!element || element.isConnected === false || element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true' || element.getAttribute('aria-hidden') === 'true') {
     return false
   }
-  if (element.getAttribute('tabindex') === '-1' || element.closest?.('[hidden], [inert], [aria-hidden="true"]')) return false
+  // A radio group has one Tab stop. The other enabled options still take spatial focus and A.
+  if (element.getAttribute('tabindex') === '-1' && !element.matches?.('button[role="radio"]')) return false
+  if (element.closest?.('[hidden], [inert], [aria-hidden="true"]')) return false
   const rect = element.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return false
   // 视口外的元素（例如横向条里滚走的部分）仍然可聚焦，只排除被隐藏的
@@ -284,13 +286,13 @@ function isScrollable(element) {
 }
 
 function findScrollContainer(start) {
+  const scope = topScope()
   let node = start
-  while (node && node !== document.body) {
+  while (node && node !== document.body && (!scope || scope.contains(node))) {
     if (isScrollable(node)) return node
     node = node.parentElement
   }
-  const scope = topScope()
-  if (scope && isScrollable(scope)) return scope
+  if (scope) return null
   return document.querySelector('.desktop-window-main')
 }
 
@@ -304,8 +306,7 @@ export function scrollActiveScope(deltaY, deltaX = 0) {
 }
 
 /** 光标模式下按指针位置滚动，语义和真实滚轮一致。 */
-export function scrollAt(x, y, deltaY, deltaX = 0) {
-  const target = document.elementFromPoint(x, y)
+export function scrollAt(target, deltaY, deltaX = 0) {
   const container = findScrollContainer(target instanceof HTMLElement ? target : null)
   if (!container) return false
   container.scrollBy({ top: deltaY, left: deltaX, behavior: 'auto' })

@@ -378,6 +378,11 @@ export const ko = {
     reparseUnsupported: "지금은 Symlink 또는 교차점 통과가 허용되지 않습니다."
   },
   themeEditor: {
+    invalidHex: "#336699처럼 16진수 여섯 자리를 입력하세요",
+    picturesFolder: "사진",
+    noPictures: "이 폴더에 지원되는 이미지가 없습니다",
+    pictureReadFailed: "이미지나 폴더를 읽을 수 없습니다",
+    parentFolder: "상위 폴더",
     title: "테마 편집기",
     wallpaper: "배경화면",
     pickSeed: "색상을 탭하여 악센트를 변경하세요.",

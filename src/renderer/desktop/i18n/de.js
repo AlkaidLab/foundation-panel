@@ -378,6 +378,11 @@ export const de = {
     reparseUnsupported: "Symlink- oder Junction-Traversal ist derzeit nicht zulässig"
   },
   themeEditor: {
+    invalidHex: "Sechs Hexadezimalziffern eingeben, zum Beispiel #336699",
+    picturesFolder: "Bilder",
+    noPictures: "Keine unterstützten Bilder in diesem Ordner",
+    pictureReadFailed: "Bild oder Ordner konnte nicht gelesen werden",
+    parentFolder: "Übergeordneter Ordner",
     title: "Theme-Editor",
     wallpaper: "Hintergrundbild",
     pickSeed: "Tippen Sie auf eine Farbe, um den Akzent zu ändern",
