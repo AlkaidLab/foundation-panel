@@ -317,7 +317,7 @@ export const cs = {
     },
     pokeMita: "Spustit hned",
     pokeMitaDesc: "Nechte Mitu nahlédnout na vaši plochu právě teď",
-    pokeBtn: "Poke",
+    pokeBtn: "Šťouchnout",
     pokeBtnObserving: "Pozorování...",
     about: "O",
     version: "Verze",
@@ -456,7 +456,7 @@ export const cs = {
     links: {
       toolPaths: {
         title: "Cesty spouštěcího pomocníka",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Controller mapper · Locale Emulator · Překladač · Trainer · RTSS"
       },
       fileSharing: {
         title: "Sdílení souborů",
@@ -693,7 +693,7 @@ export const cs = {
     visionCostHint: "Krátký interval často volá AI a může spotřebovat více API kvóty",
     pokeNow: "Pozorujte nyní",
     pokeNowDesc: "Přimějte mazlíčka, aby se podíval a hned teď něco řekl",
-    pokeBtn: "Poke",
+    pokeBtn: "Šťouchnout",
     pokePending: "Pozorování…",
     pokeFailed: "Pozorování nebylo dokončeno. Zkontrolujte nastavení AI a mazlíčka na ploše a zkuste to znovu.",
     visionHistory: "Nedávné komentáře",
@@ -705,7 +705,7 @@ export const cs = {
     aiKeyMissingDesc: "Nakonfigurujte klávesu API a povolte 'Mita AI', abyste mohli používat aplikaci Desktop Observation.",
     runtime: {
       defaultPhrases: [
-        "Loser~ loser~",
+        "Ubožáku~ ubožáku~",
         "Snížili jste opět kvalitu streamování? Loser~",
         "Datový tok je příliš nízký, vidíte dokonce jasně?♡",
         "Tak vysoká latence, co to děláš?",
@@ -770,7 +770,7 @@ export const cs = {
     limiterDisabled: "⚠️ Omezovač snímkové frekvence deaktivován",
     osdControl: "OSD Překrytí",
     toggleOverlay: "Zobrazit/Skrýt",
-    osdText: "OSD Text",
+    osdText: "Text OSD",
     osdPlaceholder: "☀ Foundation Sunshine\n1080p60 | 20 Mbps",
     osdHint: "Podporuje značky RTSS: <C=FF0000>červené, <S=24>velké, <B>tučné",
     applyOsd: "Odeslat na OSD",
@@ -786,7 +786,7 @@ export const cs = {
     monitoring: "Živé sledování",
     headerText: "Záhlaví",
     cjkHint: "Pro CJK znaků povolte \"Vector 3D\" v nastavení RTSS a vyberte písmo CJK TTF (např. Microsoft YaHei).",
-    updateInterval: "Interval",
+    updateInterval: "Interval aktualizace",
     titleColor: "Název",
     labelColor: "Štítek",
     valueColor: "Hodnota",
@@ -798,14 +798,14 @@ export const cs = {
     showOwnStats: "Zobrazit statistiky FPS",
     osdZoom: "Přiblížení",
     osdPosition: "Pozice",
-    coordSpace: "Coord Space",
+    coordSpace: "Prostor souřadnic",
     coordFramebuffer: "Framebuffer",
     coordScreen: "Obrazovka",
     propApplied: "✅ Nemovitost aktualizována"
   },
   hwinfo: {
     selectSensors: "Nejprve vyberte senzory, které chcete monitorovat.",
-    title: "HWiNFO Hardware Monitor",
+    title: "Hardwarový monitor HWiNFO",
     unavailable: "HWiNFO neběží nebo je sdílená paměť zakázána",
     enableHint: "Povolte podporu sdílené paměti v nastavení HWiNFO",
     loading: "Načítání senzorů...",
@@ -992,7 +992,7 @@ export const cs = {
     vddTraceHint: "Shromážděte krátkou stopu ETW z ovladače VDD. Spusťte zachycení, reprodukujte problém, poté zastavte a sdílejte soubor .etl.",
     vddTraceRunning: "Sbírání",
     vddTraceIdle: "Nečinný",
-    vddTraceStart: "Start ETW Capture",
+    vddTraceStart: "Spustit snímání ETW",
     vddTraceStop: "Zastavit snímání",
     vddTraceOpenFolder: "Otevřete složku Trace",
     vddTraceNoFile: "Zatím žádný sledovací soubor",
@@ -1108,7 +1108,7 @@ export const cs = {
     applications: "Streamovací aplikace",
     clientPairing: "Párování klientů",
     streamSettings: "Nastavení hostitele",
-    toolbox: "Toolbox",
+    toolbox: "Nástroje",
     panelSettings: "Nastavení panelu",
     helpAbout: "Nápověda a informace",
     toolboxDescription: "Streamovací nástroje a diagnostika vstupů.",
@@ -1303,7 +1303,7 @@ export const cs = {
       fpsRemoved: "Byl odstraněn limit snímkové frekvence",
       limiterOn: "Omezovač snímkové frekvence je zapnutý",
       limiterOff: "Omezovač snímkové frekvence je vypnutý",
-      osd: "OSD text",
+      osd: "Text OSD",
       bold: "Tučné",
       italic: "kurzíva",
       color: "Barva textu",
@@ -1313,7 +1313,7 @@ export const cs = {
       newline: "Nová řada",
       size: "Velikost písma",
       defaultSize: "Výchozí",
-      text: "OSD text",
+      text: "Text OSD",
       placeholder: "☀ Foundation Sunshine\n1080p60 | 20 Mbps",
       hint: "RTSS značek funguje: <C=FF0000> červené, <S=24> velké, <B> tučné",
       send: "Odeslat na OSD",
@@ -1367,7 +1367,7 @@ export const cs = {
       host: "Hostitel",
       device: "Virtuální zařízení",
       apps: "Aplikace",
-      buffer: "Buffer"
+      buffer: "Vyrovnávací paměť"
     },
     home: { setupAccount: "Vytvořte si účet webového rozhraní, abyste se mohli přihlásit z jiných zařízení", setupAccountAction: "Vytvořit účet", 
       pad: {
@@ -1796,7 +1796,7 @@ export const cs = {
       cleanupSuccess: "Sdílená doprava byla vyčištěna. Znovu nainstalujte USB/IP.",
       exporterHint: "Zadejte důvěryhodný počítač se standardním serverem USB/IP. Jsou zobrazena pouze zařízení explicitně exportovaná tímto počítačem.",
       hostPlaceholder: "Název hostitele nebo adresa IP",
-      tcpPortLabel: "USB/IP TCP port",
+      tcpPortLabel: "TCP port USB/IP",
       discover: "Objevte zařízení",
       noRemoteDevices: "Nebyla nalezena žádná exportovaná zařízení USB",
       unknownDevice: "Neznámé zařízení USB",
@@ -1974,7 +1974,7 @@ export const cs = {
         competitive_hint: "Těsnější dunění",
         immersive: "Pohlcující",
         immersive_hint: "Silnější haptika",
-        legacy: "Legacy",
+        legacy: "Starší",
         legacy_hint: "Pouze obyčejný rachot",
         custom: "Vlastní",
         custom_hint: "Vaše vlastní změny",
@@ -2032,7 +2032,7 @@ export const cs = {
       reset_key: "Obnovit výchozí",
       cancel: "Zrušit",
       defaults_restored: "Výchozí hodnoty obnoveny; uložit, abyste je uchovali.",
-      expert: "Expert",
+      expert: "Expertní",
       expert_confirm: "Tyto expertní možnosti mohou ovlivnit chování regulátoru: {keys}. Pokračovat?",
       load_failed: "Nelze načíst nastavení DualSense.",
       retry: "Zkuste to znovu",
@@ -2149,7 +2149,7 @@ export const cs = {
         confirmUninstall: "Tím se odinstaluje ovladač virtuální myši; vstup streamované myši klesne zpět na SendInput. Pokračovat?"
       },
       meta: {
-        title: "ControllerMeta Test",
+        title: "Test ControllerMeta",
         hint: "Zkontrolujte detekci zařízení, vstup, dotazování, pohyb a základní dunění.",
         launch: "Spusťte testovací nástroj"
       },
@@ -2213,7 +2213,7 @@ export const cs = {
     testConnection: "Test připojení",
     saveConfig: "Uložit konfiguraci",
     connected: "Připojeno",
-    smartChat: "Smart Chat",
+    smartChat: "Chytrý chat",
     clearHistory: "Vymazat historii",
     welcomeMsg: "Já jsem Mita. Řekněte mi, co chcete změnit v Sunshine.",
     welcomeHint: "Popište, co chcete, a já vygeneruji příkazy:",

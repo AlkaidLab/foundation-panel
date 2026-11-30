@@ -456,7 +456,7 @@ export const pt = {
     links: {
       toolPaths: {
         title: "Caminhos do assistente de arranque",
-        items: "Controller mapper · Locale Emulator · Translator · Trainer · RTSS"
+        items: "Controller mapper · Locale Emulator · Tradutor · Trainer · RTSS"
       },
       fileSharing: {
         title: "Partilha de ficheiros",
@@ -2529,7 +2529,7 @@ export const pt = {
     stopConfirm: "Parar \"{name}\"? O progresso não salvo será perdido.",
     adopted: "Adotado",
     adoptedHint: "O processo inicializador foi encerrado; agora estamos acompanhando o processo do jogo iniciado",
-    totalPlaytime: "{duration} total",
+    totalPlaytime: "{duration} no total",
     playedFor: "{duration}",
     launching: "Lançamento {name}",
     launchingHint: "Os jogos podem demorar um pouco para carregar. O painel se afasta assim que é iniciado.",

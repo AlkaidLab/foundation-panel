@@ -8,6 +8,8 @@
     "esbuild@0.28.1": true
   },
   "scripts": {
+    "i18n:check": "node scripts/check-i18n-keys.mjs",
+    "i18n:update-keep-english": "node scripts/check-i18n-keys.mjs --update-keep-english",
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-native-plugins.ps1 -Configuration Debug && tauri dev",
     "dev-webui": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-native-plugins.ps1 -Configuration Debug && cross-env WEBUI_DEV_TARGET=https://localhost:3000 tauri dev",
     "dev:toolbar": "npm run build:renderer && cargo build --manifest-path src-tauri/Cargo.toml && src-tauri\\target\\debug\\sunshine-gui.exe --toolbar",

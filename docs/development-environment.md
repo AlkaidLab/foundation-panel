@@ -95,6 +95,10 @@ foundation-ui needs (`src/renderer/composables/settingsBase.js`) and writes the 
 a language lacking a key is listed in `scripts/i18n-untranslated.json` (it shows English on purpose). Translating a key removes it from that list; the check fails when a
 listed key is translated everywhere, so the list only shrinks.
 
+A key whose value is identical to English is treated the same way through a second file: `scripts/i18n-keep-english.json` lists, per language, the keys that show the
+English text on purpose (product names, technical identifiers, loanwords such as "Menu" in French). `npm run i18n:update-keep-english` rewrites that list from the
+current tables; review the diff so genuinely untranslated keys are not hidden behind it, and translating a key removes it from the list the same way.
+
 ## Verification boundary
 
 These files describe provisioning on Windows, macOS and Linux. They do not prove
