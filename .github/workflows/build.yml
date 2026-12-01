@@ -671,7 +671,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '[.[] | select(.prerelease == true)] | sort_by(.created_at) | reverse | .[2:] | .[].tag_name' \
           | while read -r tag; do
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tags
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
               echo "Deleted old pre-release $tag"
             done
 
