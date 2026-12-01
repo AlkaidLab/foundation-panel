@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasUpdate, isCurrentVersionUnknown, isPrereleaseUnavailable, updateCheckFailureText } from './updateCheckError.js'
+import { hasUpdate, isCurrentVersionUnknown, isHostElevationRequired, isPrereleaseUnavailable, updateCheckFailureText } from './updateCheckError.js'
 
-const texts = { prereleaseUnavailable: 'P', currentVersionUnknown: 'C', checkUpdatesFailed: 'G' }
+const texts = { prereleaseUnavailable: 'P', currentVersionUnknown: 'C', currentVersionElevationRequired: 'E', checkUpdatesFailed: 'G' }
 
 test('the native prerelease_unavailable error is told apart from other failures', () => {
   assert.equal(isPrereleaseUnavailable('prerelease_unavailable: HTTP 状态码 403'), true)
@@ -32,4 +32,14 @@ test('an unreadable installed version has its own sentence', () => {
   assert.equal(isCurrentVersionUnknown(new Error('current_version_unknown')), true)
   assert.equal(isCurrentVersionUnknown('current_version_unknown_extra'), false)
   assert.equal(updateCheckFailureText('current_version_unknown: x', texts), 'C')
+})
+
+test('a host set to run as administrator gets the sentence that names the setting', () => {
+  const error = 'current_version_unknown: host_elevation_required: Sunshine.exe 带有「以管理员身份运行」兼容性标记 (os error 740)'
+  assert.equal(isHostElevationRequired(error), true)
+  assert.equal(isHostElevationRequired(new Error(error)), true)
+  assert.equal(isCurrentVersionUnknown(error), true)
+  assert.equal(isHostElevationRequired('current_version_unknown: sunshine.exe not found'), false)
+  assert.equal(isHostElevationRequired('host_elevation_required'), false)
+  assert.equal(updateCheckFailureText(error, texts), 'E')
 })

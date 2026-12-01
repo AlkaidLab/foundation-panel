@@ -4,7 +4,7 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
-use crate::host_version::{FileStamp, parse_version_output, replaced_since};
+use crate::host_version::{FileStamp, is_plain_version_text, parse_version_output, replaced_since};
 use std::sync::{Mutex, RwLock};
 use url::Url;
 
@@ -326,6 +326,97 @@ fn read_sunshine_build_info() -> Option<crate::build_identity::BuildIdentity> {
     crate::build_identity::from_version_json(&stdout)
 }
 
+/// A version text the version resource can supply safely: the .rc is compiled with the system code
+/// page, so a non-ASCII suffix arrives misread ("杂鱼" is stored as its UTF-8 bytes shown as GBK
+/// characters) and the resource cannot be trusted for it. The date stamp and an ASCII suffix
+/// round-trip any code page.
+#[cfg(any(target_os = "windows", test))]
+fn resource_version_is_unambiguous(text: &str) -> bool {
+    if text.is_empty() || text.chars().count() > 64 {
+        // 64 is the bound host_version puts on a version text
+        return false;
+    }
+    let body = text.strip_prefix(['v', 'V']).unwrap_or(text);
+    let mut seen = 0;
+    for part in body.split('.') {
+        seen += 1;
+        let well_formed = match seen {
+            1..=3 => !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()),
+            4 => !part.is_empty()
+                && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+')),
+            _ => false,
+        };
+        if !well_formed {
+            return false;
+        }
+    }
+    seen == 3 || seen == 4
+}
+
+/// Windows paths are case-insensitive, and a directory is the same with or without its trailing separator.
+#[cfg(any(target_os = "windows", test))]
+fn is_same_directory(recorded: &str, host_dir: &Path) -> bool {
+    let normal = |text: &str| text.trim().replace('/', "\\").trim_end_matches('\\').to_ascii_lowercase();
+    normal(recorded) == normal(&host_dir.to_string_lossy())
+}
+
+/// Whether an uninstall record describes the exe beside it: both carry the same date stamp, and both
+/// must actually carry one (a record or resource that parses to no version cannot confirm the other).
+/// A host without a version resource leaves the directory match alone.
+#[cfg(any(target_os = "windows", test))]
+fn record_matches_exe(record: &str, resource: Option<&str>) -> bool {
+    match resource {
+        None => true,
+        Some(text) => matches!(
+            (crate::version_compare::version_key(record), crate::version_compare::version_key(text)),
+            (Some(record_stamp), Some(resource_stamp)) if record_stamp == resource_stamp
+        ),
+    }
+}
+
+/// The whole version the installer recorded in its Inno uninstall key ("DisplayVersion"): written
+/// as proper Unicode at install time, so no process is started and no compatibility layer on the
+/// exe can interfere. Only a record whose InstallLocation is the given host directory answers: a
+/// panel bundled with one tree must not report the version of another installation on the machine.
+/// None for a portable tree or a record that does not match.
+#[cfg(target_os = "windows")]
+fn installed_display_version(host_dir: &Path) -> Option<String> {
+    use winreg::enums::*;
+    use winreg::RegKey;
+
+    let registry_paths = [
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{B16E5C0D-7B8A-4E3B-9F1A-2D4C6E8F0A1B}_is1",
+        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{B16E5C0D-7B8A-4E3B-9F1A-2D4C6E8F0A1B}_is1",
+    ];
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    registry_paths.iter().find_map(|registry_path| {
+        let key = hklm.open_subkey(registry_path).ok()?;
+        let install_location: String = key.get_value("InstallLocation").ok()?;
+        if !is_same_directory(&install_location, host_dir) {
+            return None;
+        }
+        let version: String = key.get_value("DisplayVersion").ok()?;
+        let version = version.trim();
+        is_plain_version_text(version).then(|| version.to_string())
+    })
+}
+
+/// The reason code that follows CURRENT_VERSION_UNKNOWN_ERROR in the update check error when the host is set to run as
+/// administrator: the renderer classifies it (updateCheckError.js) to name the setting to turn off in the language of the UI.
+pub(crate) const HOST_ELEVATION_REQUIRED_ERROR: &str = "host_elevation_required";
+
+/// CreateProcess of the host fails before it starts when the exe carries a "Run as administrator"
+/// compatibility layer (the Program Compatibility Assistant stamps one after crashes): the bare OS
+/// message would leave the update check with nothing to act on, so the reason code names the cause
+/// and the text after it says what happened for the log.
+fn describe_host_spawn_error(error: &std::io::Error) -> String {
+    if error.raw_os_error() == Some(crate::sparxie_open::ERROR_ELEVATION_REQUIRED as i32) {
+        format!("{HOST_ELEVATION_REQUIRED_ERROR}: Sunshine.exe 带有「以管理员身份运行」兼容性标记，非提权面板无法启动它读取版本 (os error 740)")
+    } else {
+        error.to_string()
+    }
+}
+
 fn read_sunshine_version() -> Result<String, String> {
     let sunshine_exe = get_sunshine_path().join("sunshine.exe");
 
@@ -333,12 +424,27 @@ fn read_sunshine_version() -> Result<String, String> {
         return Ok("Unknown".to_string());
     }
 
-    // The version resource of the executable says what `--version` prints (60 ms to start the program): no process is started for it.
+    // The installer records the whole version in its uninstall key: proper Unicode, no process, and
+    // independent of a "Run as administrator" compatibility layer on the exe (which refuses the
     #[cfg(target_os = "windows")]
-    if let Some(version) = crate::device_probe::file_version_string(&sunshine_exe)
-        .and_then(|text| crate::device_probe::plain_host_version(&text))
+    // process below with os error 740). The record is believed only while the exe carries the same date
+    // stamp: a host copied over the installed one by hand is newer than its record, and the date part of
+    // the version resource is ASCII whatever its suffix became.
+    //
+    // The version resource is read without a process, but only a version whose suffix is ASCII is
+    // unambiguous there (see resource_version_is_unambiguous); a portable tree with a suffixed build
+    // still reads the version from the host process below.
+    #[cfg(target_os = "windows")]
     {
-        return Ok(version);
+        let resource = crate::device_probe::file_version_string(&sunshine_exe);
+        if let Some(version) = installed_display_version(&get_sunshine_path())
+            .filter(|version| record_matches_exe(version, resource.as_deref()))
+        {
+            return Ok(version);
+        }
+        if let Some(version) = resource.filter(|text| resource_version_is_unambiguous(text)) {
+            return Ok(version);
+        }
     }
 
     // `--version --json` is the build record (src/build_info.h): its `version` is PROJECT_VER whole, whatever follows the date (.杂鱼, a commit).
@@ -350,7 +456,7 @@ fn read_sunshine_version() -> Result<String, String> {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
-    let output = command.output().map_err(|e| e.to_string())?;
+    let output = command.output().map_err(|error| describe_host_spawn_error(&error))?;
 
     // stdout only: the version line is there, and the other stream carries log text (GBK on a Chinese system) that is not a version.
     let (stdout, _) = crate::text_encoding::decode_output(&output);
@@ -1746,6 +1852,18 @@ pub async fn set_sunshine_locale(locale: String) -> Result<String, String> {
 mod direct_read_tests {
     use super::*;
 
+    /// Run on a machine with Sunshine installed: `cargo test --bin sunshine-gui -- --ignored uninstall_record --nocapture`.
+    #[test]
+    #[ignore]
+    fn the_version_comes_from_the_uninstall_record_of_this_install() {
+        let host_dir = get_sunshine_path();
+        let from_record = installed_display_version(&host_dir);
+        println!("host dir {host_dir:?}: uninstall record {from_record:?}");
+        let version = read_sunshine_version().expect("the version is read");
+        println!("read_sunshine_version -> {version:?}");
+        assert!(!version.is_empty() && version != "Unknown", "{version:?}");
+    }
+
     /// Run on a machine with Sunshine installed: `cargo test --bin sunshine-gui -- --ignored direct_read_matches --nocapture`.
     #[test]
     #[ignore]
@@ -1753,8 +1871,8 @@ mod direct_read_tests {
         use std::os::windows::process::CommandExt;
         let exe = get_sunshine_path().join("sunshine.exe");
         let t = std::time::Instant::now();
-        let resource = crate::device_probe::file_version_string(&exe)
-            .and_then(|text| crate::device_probe::plain_host_version(&text));
+        let raw_resource = crate::device_probe::file_version_string(&exe);
+        let resource = raw_resource.clone().filter(|text| resource_version_is_unambiguous(text));
         let resource_ms = t.elapsed().as_secs_f64() * 1000.0;
         let t = std::time::Instant::now();
         let output = Command::new(&exe)
@@ -1769,10 +1887,93 @@ mod direct_read_tests {
             format!("{stdout}{stderr}").trim()
         );
         let printed = format!("{stdout}{stderr}");
-        let resource = resource.expect("the version resource is the plain form");
-        assert!(
-            printed.contains(&resource),
-            "--version prints {printed:?}, the resource says {resource}"
+        match resource {
+            Some(resource) => assert!(
+                printed.contains(&resource),
+                "--version prints {printed:?}, the resource says {resource}"
+            ),
+            None => println!(
+                "the resource text is ambiguous (non-ASCII suffix); the uninstall key or the host process supplies the version"
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod version_source_tests {
+    use super::*;
+
+    #[test]
+    fn ascii_suffixed_resource_versions_are_trusted_and_read_ones_are_not() {
+        for trusted in [
+            "2026.1112.165752",
+            "v2026.1112.165752",
+            "2026.1112.165752.970e0298b",
+            "2026.1103.155614.0",
+        ] {
+            assert!(resource_version_is_unambiguous(trusted), "{trusted}");
+        }
+        for ambiguous in [
+            "2026.1201.130617.鏉傞奔", // the UTF-8 bytes of 杂鱼 after the rc read the file as GBK
+            "2026.1201.130617.杂鱼", // correct text is just as ambiguous inside the resource
+            "2026.1112.025657.のうち",
+            "2026.1112.025657.970e0298b.杂鱼",
+            "",
+            "Unknown",
+            "2026.1112.x5752",
+            "2026.1112.165752.",
+        ] {
+            assert!(!resource_version_is_unambiguous(ambiguous), "{ambiguous}");
+        }
+    }
+
+    #[test]
+    fn an_uninstall_record_answers_only_for_its_own_directory() {
+        let host = Path::new(r"C:\Program Files\Sunshine");
+        assert!(is_same_directory(r"C:\Program Files\Sunshine\", host));
+        assert!(is_same_directory(r"c:\program files\sunshine", host));
+        assert!(is_same_directory("C:/Program Files/Sunshine/", host));
+        assert!(!is_same_directory(r"C:\Program Files\Sunshine (2)\", host));
+        assert!(!is_same_directory(r"D:\Portable\Sunshine", host));
+    }
+
+    #[test]
+    fn an_uninstall_record_is_believed_only_while_the_exe_carries_the_same_stamp() {
+        // the suffix of the resource may be misread; its date stamp is ASCII either way
+        assert!(record_matches_exe("2026.1201.130617.杂鱼", Some("2026.1201.130617.鏉傞奔")));
+        assert!(record_matches_exe("2026.1201.130617", Some("v2026.1201.130617")));
+        // a host copied over the installed one by hand is newer than its record
+        assert!(!record_matches_exe("2026.1201.130617.杂鱼", Some("2026.1201.152806.a509604c7.杂鱼")));
+        // a resource that is no version cannot confirm the record
+        assert!(!record_matches_exe("2026.1201.130617.杂鱼", Some("Sunshine")));
+        // a host without a version resource: the directory match stands
+        assert!(record_matches_exe("2026.1201.130617.杂鱼", None));
+    }
+
+    #[test]
+    fn a_record_or_resource_without_a_date_version_confirms_nothing() {
+        assert!(!record_matches_exe("2026.12", Some("Sunshine")));
+        assert!(!record_matches_exe("2026.12", Some("2026.12")));
+        assert!(!record_matches_exe("Sunshine", Some("2026.1201.130617.杂鱼")));
+    }
+}
+
+#[cfg(test)]
+mod host_spawn_error_tests {
+    use super::*;
+
+    #[test]
+    fn an_elevation_refusal_names_the_compatibility_layer_and_other_errors_pass_through() {
+        let refused = describe_host_spawn_error(&std::io::Error::from_raw_os_error(740));
+        assert!(refused.contains("740"), "{refused}");
+        assert!(refused.starts_with("host_elevation_required: "), "{refused}");
+        assert!(refused.contains("以管理员身份运行"), "{refused}");
+
+        let other = std::io::Error::from_raw_os_error(2);
+        assert_eq!(
+            describe_host_spawn_error(&other),
+            other.to_string(),
+            "an unrelated spawn error keeps its OS text"
         );
     }
 }
