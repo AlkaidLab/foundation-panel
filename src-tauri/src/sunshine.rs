@@ -1829,6 +1829,18 @@ pub async fn set_sunshine_locale(locale: String) -> Result<String, String> {
 mod direct_read_tests {
     use super::*;
 
+    /// Run on a machine with Sunshine installed: `cargo test --bin sunshine-gui -- --ignored uninstall_record --nocapture`.
+    #[test]
+    #[ignore]
+    fn the_version_comes_from_the_uninstall_record_of_this_install() {
+        let host_dir = get_sunshine_path();
+        let from_record = installed_display_version(&host_dir);
+        println!("host dir {host_dir:?}: uninstall record {from_record:?}");
+        let version = read_sunshine_version().expect("the version is read");
+        println!("read_sunshine_version -> {version:?}");
+        assert!(!version.is_empty() && version != "Unknown", "{version:?}");
+    }
+
     /// Run on a machine with Sunshine installed: `cargo test --bin sunshine-gui -- --ignored direct_read_matches --nocapture`.
     #[test]
     #[ignore]
