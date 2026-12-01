@@ -258,7 +258,7 @@ fn keep_fixed_size(window: &WebviewWindow) {
         }
         // The focus change sequence (WM_NCACTIVATE → WM_NCPAINT → DefWindowProc) repaints the legacy
         // non-client area, which is what makes the old title bar emerge over the transparent margins
-        // on ffwin11 whenever another window is activated. The page owns every pixel (caption
+        // on a Windows 11 test machine whenever another window is activated. The page owns every pixel (caption
         // included), and the activation state itself is handled by WM_ACTIVATE: answer the redraw
         // as "active" so the system never draws a non-client frame (installer-ms-wm-ncactivate).
         const WM_NCACTIVATE: u32 = 0x0086;
