@@ -336,13 +336,6 @@ pub fn unix_ms_from_filetime(ticks: u64) -> Option<u64> {
     Some(since_epoch / 10_000_000 * 1000)
 }
 
-/// The FileVersion of the host program when it is the plain `year.mmdd.build` form its `--version` prints (any other form is read by running it).
-pub fn plain_host_version(file_version: &str) -> Option<String> {
-    let parts: Vec<&str> = file_version.trim().split('.').collect();
-    (parts.len() == 3 && parts.iter().all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())))
-        .then(|| parts.join("."))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -391,12 +384,4 @@ mod tests {
         assert!(parse_system_processes(&[0u8; 100]).is_empty());
     }
 
-    #[test]
-    fn only_the_plain_three_part_version_is_taken_from_the_resource() {
-        assert_eq!(plain_host_version("2026.1103.155614"), Some("2026.1103.155614".to_string()));
-        assert_eq!(plain_host_version(" 2026.1103.155614 "), Some("2026.1103.155614".to_string()));
-        assert_eq!(plain_host_version("2026.1103.155614.0"), None);
-        assert_eq!(plain_host_version("2026.1103.1.杂鱼"), None);
-        assert_eq!(plain_host_version(""), None);
-    }
 }

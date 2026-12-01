@@ -4,7 +4,7 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
-use crate::host_version::{FileStamp, parse_version_output, replaced_since};
+use crate::host_version::{FileStamp, is_plain_version_text, parse_version_output, replaced_since};
 use std::sync::{Mutex, RwLock};
 use url::Url;
 
@@ -326,6 +326,66 @@ fn read_sunshine_build_info() -> Option<crate::build_identity::BuildIdentity> {
     crate::build_identity::from_version_json(&stdout)
 }
 
+/// A version text the version resource can supply safely: the .rc is compiled with the system code
+/// page, so a non-ASCII suffix arrives misread ("杂鱼" is stored as its UTF-8 bytes shown as GBK
+/// characters) and the resource cannot be trusted for it. The date stamp and an ASCII suffix
+/// round-trip any code page.
+#[cfg(any(target_os = "windows", test))]
+fn resource_version_is_unambiguous(text: &str) -> bool {
+    if text.is_empty() || text.chars().count() > 64 {
+        // 64 is the bound host_version puts on a version text
+        return false;
+    }
+    let body = text.strip_prefix(['v', 'V']).unwrap_or(text);
+    let mut seen = 0;
+    for part in body.split('.') {
+        seen += 1;
+        let well_formed = match seen {
+            1..=3 => !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()),
+            4 => !part.is_empty()
+                && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+')),
+            _ => false,
+        };
+        if !well_formed {
+            return false;
+        }
+    }
+    seen == 3 || seen == 4
+}
+
+/// The whole version the installer recorded in its Inno uninstall key ("DisplayVersion"): written
+/// as proper Unicode at install time, so no process is started and no compatibility layer on the
+/// exe can interfere. None for a portable tree or a key without a usable value.
+#[cfg(target_os = "windows")]
+fn installed_display_version() -> Option<String> {
+    use winreg::enums::*;
+    use winreg::RegKey;
+
+    let registry_paths = [
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{B16E5C0D-7B8A-4E3B-9F1A-2D4C6E8F0A1B}_is1",
+        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{B16E5C0D-7B8A-4E3B-9F1A-2D4C6E8F0A1B}_is1",
+    ];
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    registry_paths.iter().find_map(|registry_path| {
+        let key = hklm.open_subkey(registry_path).ok()?;
+        let version: String = key.get_value("DisplayVersion").ok()?;
+        let version = version.trim();
+        is_plain_version_text(version).then(|| version.to_string())
+    })
+}
+
+/// CreateProcess of the host fails before it starts when the exe carries a "Run as administrator"
+/// compatibility layer (the Program Compatibility Assistant stamps one after crashes): the bare OS
+/// message would reach the update check as an unexplained error, so name the layer and the switch
+/// to turn off instead.
+fn describe_host_spawn_error(error: &std::io::Error) -> String {
+    if error.raw_os_error() == Some(crate::sparxie_open::ERROR_ELEVATION_REQUIRED as i32) {
+        "请求的操作需要提升 (os error 740)：Sunshine.exe 带有「以管理员身份运行」兼容性标记，无法在非提权面板中启动。请在 Sunshine.exe 属性 → 兼容性中取消「以管理员身份运行」，或以管理员身份运行面板".to_string()
+    } else {
+        error.to_string()
+    }
+}
+
 fn read_sunshine_version() -> Result<String, String> {
     let sunshine_exe = get_sunshine_path().join("sunshine.exe");
 
@@ -333,10 +393,20 @@ fn read_sunshine_version() -> Result<String, String> {
         return Ok("Unknown".to_string());
     }
 
-    // The version resource of the executable says what `--version` prints (60 ms to start the program): no process is started for it.
+    // The installer records the whole version in its uninstall key: proper Unicode, no process, and
+    // independent of a "Run as administrator" compatibility layer on the exe (which refuses the
+    // process below with os error 740).
+    #[cfg(target_os = "windows")]
+    if let Some(version) = installed_display_version() {
+        return Ok(version);
+    }
+
+    // The version resource is read without a process, but only a version whose suffix is ASCII is
+    // unambiguous there (see resource_version_is_unambiguous); a portable tree with a suffixed
+    // build still reads the version from the host process below.
     #[cfg(target_os = "windows")]
     if let Some(version) = crate::device_probe::file_version_string(&sunshine_exe)
-        .and_then(|text| crate::device_probe::plain_host_version(&text))
+        .filter(|text| resource_version_is_unambiguous(text))
     {
         return Ok(version);
     }
@@ -350,7 +420,7 @@ fn read_sunshine_version() -> Result<String, String> {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
-    let output = command.output().map_err(|e| e.to_string())?;
+    let output = command.output().map_err(|error| describe_host_spawn_error(&error))?;
 
     // stdout only: the version line is there, and the other stream carries log text (GBK on a Chinese system) that is not a version.
     let (stdout, _) = crate::text_encoding::decode_output(&output);
@@ -1753,8 +1823,8 @@ mod direct_read_tests {
         use std::os::windows::process::CommandExt;
         let exe = get_sunshine_path().join("sunshine.exe");
         let t = std::time::Instant::now();
-        let resource = crate::device_probe::file_version_string(&exe)
-            .and_then(|text| crate::device_probe::plain_host_version(&text));
+        let raw_resource = crate::device_probe::file_version_string(&exe);
+        let resource = raw_resource.clone().filter(|text| resource_version_is_unambiguous(text));
         let resource_ms = t.elapsed().as_secs_f64() * 1000.0;
         let t = std::time::Instant::now();
         let output = Command::new(&exe)
@@ -1769,10 +1839,62 @@ mod direct_read_tests {
             format!("{stdout}{stderr}").trim()
         );
         let printed = format!("{stdout}{stderr}");
-        let resource = resource.expect("the version resource is the plain form");
-        assert!(
-            printed.contains(&resource),
-            "--version prints {printed:?}, the resource says {resource}"
+        match resource {
+            Some(resource) => assert!(
+                printed.contains(&resource),
+                "--version prints {printed:?}, the resource says {resource}"
+            ),
+            None => println!(
+                "the resource text is ambiguous (non-ASCII suffix); the uninstall key or the host process supplies the version"
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod version_source_tests {
+    use super::*;
+
+    #[test]
+    fn ascii_suffixed_resource_versions_are_trusted_and_read_ones_are_not() {
+        for trusted in [
+            "2026.1112.165752",
+            "v2026.1112.165752",
+            "2026.1112.165752.970e0298b",
+            "2026.1103.155614.0",
+        ] {
+            assert!(resource_version_is_unambiguous(trusted), "{trusted}");
+        }
+        for ambiguous in [
+            "2026.1201.130617.鏉傞奔", // the UTF-8 bytes of 杂鱼 after the rc read the file as GBK
+            "2026.1201.130617.杂鱼", // correct text is just as ambiguous inside the resource
+            "2026.1112.025657.のうち",
+            "2026.1112.025657.970e0298b.杂鱼",
+            "",
+            "Unknown",
+            "2026.1112.x5752",
+            "2026.1112.165752.",
+        ] {
+            assert!(!resource_version_is_unambiguous(ambiguous), "{ambiguous}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod host_spawn_error_tests {
+    use super::*;
+
+    #[test]
+    fn an_elevation_refusal_names_the_compatibility_layer_and_other_errors_pass_through() {
+        let refused = describe_host_spawn_error(&std::io::Error::from_raw_os_error(740));
+        assert!(refused.contains("740"), "{refused}");
+        assert!(refused.contains("以管理员身份运行"), "{refused}");
+
+        let other = std::io::Error::from_raw_os_error(2);
+        assert_eq!(
+            describe_host_spawn_error(&other),
+            other.to_string(),
+            "an unrelated spawn error keeps its OS text"
         );
     }
 }
