@@ -62,6 +62,7 @@
   "stream.hostAudio",
   "stream.hostAudioDesc",
   "themeEditor.importFailed",
+  "toolActions.currentVersionElevationRequired",
   "toolActions.currentVersionUnknown",
   "toolActions.prereleaseUnavailable",
   "updateDialog.downloadNoSource",

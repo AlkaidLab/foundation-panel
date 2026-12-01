@@ -387,13 +387,17 @@ fn installed_display_version(host_dir: &Path) -> Option<String> {
     })
 }
 
+/// The reason code that follows CURRENT_VERSION_UNKNOWN_ERROR in the update check error when the host is set to run as
+/// administrator: the renderer classifies it (updateCheckError.js) to name the setting to turn off in the language of the UI.
+pub(crate) const HOST_ELEVATION_REQUIRED_ERROR: &str = "host_elevation_required";
+
 /// CreateProcess of the host fails before it starts when the exe carries a "Run as administrator"
 /// compatibility layer (the Program Compatibility Assistant stamps one after crashes): the bare OS
-/// message would reach the update check as an unexplained error, so name the layer and the switch
-/// to turn off instead.
+/// message would leave the update check with nothing to act on, so the reason code names the cause
+/// and the text after it says what happened for the log.
 fn describe_host_spawn_error(error: &std::io::Error) -> String {
     if error.raw_os_error() == Some(crate::sparxie_open::ERROR_ELEVATION_REQUIRED as i32) {
-        "请求的操作需要提升 (os error 740)：Sunshine.exe 带有「以管理员身份运行」兼容性标记，无法在非提权面板中启动。请在 Sunshine.exe 属性 → 兼容性中取消「以管理员身份运行」，或以管理员身份运行面板".to_string()
+        format!("{HOST_ELEVATION_REQUIRED_ERROR}: Sunshine.exe 带有「以管理员身份运行」兼容性标记，非提权面板无法启动它读取版本 (os error 740)")
     } else {
         error.to_string()
     }
@@ -1923,6 +1927,7 @@ mod host_spawn_error_tests {
     fn an_elevation_refusal_names_the_compatibility_layer_and_other_errors_pass_through() {
         let refused = describe_host_spawn_error(&std::io::Error::from_raw_os_error(740));
         assert!(refused.contains("740"), "{refused}");
+        assert!(refused.starts_with("host_elevation_required: "), "{refused}");
         assert!(refused.contains("以管理员身份运行"), "{refused}");
 
         let other = std::io::Error::from_raw_os_error(2);
