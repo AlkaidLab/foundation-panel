@@ -263,7 +263,11 @@ fn keep_fixed_size(window: &WebviewWindow) {
         // as "active" so the system never draws a non-client frame (installer-ms-wm-ncactivate).
         const WM_NCACTIVATE: u32 = 0x0086;
         if msg == WM_NCACTIVATE {
-            return unsafe { DefSubclassProc(hwnd, msg, WPARAM(1), lparam) };
+            // Answering as active through the default procedure still makes the
+            // legacy non-client frame paint over the transparent margins (the
+            // flicker on window switches). Claim the activation and paint
+            // nothing: the page already owns every pixel, including the caption.
+            return LRESULT(1);
         }
         // The page owns the entire surface, including its title bar. Keep tao/WebView2 from restoring any
         // system caption or frame after the window has been created.
