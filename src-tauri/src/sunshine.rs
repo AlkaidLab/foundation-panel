@@ -353,11 +353,20 @@ fn resource_version_is_unambiguous(text: &str) -> bool {
     seen == 3 || seen == 4
 }
 
+/// Windows paths are case-insensitive, and a directory is the same with or without its trailing separator.
+#[cfg(any(target_os = "windows", test))]
+fn is_same_directory(recorded: &str, host_dir: &Path) -> bool {
+    let normal = |text: &str| text.trim().replace('/', "\\").trim_end_matches('\\').to_ascii_lowercase();
+    normal(recorded) == normal(&host_dir.to_string_lossy())
+}
+
 /// The whole version the installer recorded in its Inno uninstall key ("DisplayVersion"): written
 /// as proper Unicode at install time, so no process is started and no compatibility layer on the
-/// exe can interfere. None for a portable tree or a key without a usable value.
+/// exe can interfere. Only a record whose InstallLocation is the given host directory answers: a
+/// panel bundled with one tree must not report the version of another installation on the machine.
+/// None for a portable tree or a record that does not match.
 #[cfg(target_os = "windows")]
-fn installed_display_version() -> Option<String> {
+fn installed_display_version(host_dir: &Path) -> Option<String> {
     use winreg::enums::*;
     use winreg::RegKey;
 
@@ -368,6 +377,10 @@ fn installed_display_version() -> Option<String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     registry_paths.iter().find_map(|registry_path| {
         let key = hklm.open_subkey(registry_path).ok()?;
+        let install_location: String = key.get_value("InstallLocation").ok()?;
+        if !is_same_directory(&install_location, host_dir) {
+            return None;
+        }
         let version: String = key.get_value("DisplayVersion").ok()?;
         let version = version.trim();
         is_plain_version_text(version).then(|| version.to_string())
@@ -397,7 +410,7 @@ fn read_sunshine_version() -> Result<String, String> {
     // independent of a "Run as administrator" compatibility layer on the exe (which refuses the
     // process below with os error 740).
     #[cfg(target_os = "windows")]
-    if let Some(version) = installed_display_version() {
+    if let Some(version) = installed_display_version(&get_sunshine_path()) {
         return Ok(version);
     }
 
@@ -1877,6 +1890,16 @@ mod version_source_tests {
         ] {
             assert!(!resource_version_is_unambiguous(ambiguous), "{ambiguous}");
         }
+    }
+
+    #[test]
+    fn an_uninstall_record_answers_only_for_its_own_directory() {
+        let host = Path::new(r"C:\Program Files\Sunshine");
+        assert!(is_same_directory(r"C:\Program Files\Sunshine\", host));
+        assert!(is_same_directory(r"c:\program files\sunshine", host));
+        assert!(is_same_directory("C:/Program Files/Sunshine/", host));
+        assert!(!is_same_directory(r"C:\Program Files\Sunshine (2)\", host));
+        assert!(!is_same_directory(r"D:\Portable\Sunshine", host));
     }
 }
 
