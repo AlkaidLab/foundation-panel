@@ -360,14 +360,17 @@ fn is_same_directory(recorded: &str, host_dir: &Path) -> bool {
     normal(recorded) == normal(&host_dir.to_string_lossy())
 }
 
-/// Whether an uninstall record describes the exe beside it: both carry the same date stamp. A host
-/// without a version resource leaves the directory match alone; a resource that is no version cannot
-/// confirm the record.
+/// Whether an uninstall record describes the exe beside it: both carry the same date stamp, and both
+/// must actually carry one (a record or resource that parses to no version cannot confirm the other).
+/// A host without a version resource leaves the directory match alone.
 #[cfg(any(target_os = "windows", test))]
 fn record_matches_exe(record: &str, resource: Option<&str>) -> bool {
     match resource {
         None => true,
-        Some(text) => crate::version_compare::version_key(record) == crate::version_compare::version_key(text),
+        Some(text) => matches!(
+            (crate::version_compare::version_key(record), crate::version_compare::version_key(text)),
+            (Some(record_stamp), Some(resource_stamp)) if record_stamp == resource_stamp
+        ),
     }
 }
 
@@ -1945,6 +1948,13 @@ mod version_source_tests {
         assert!(!record_matches_exe("2026.1201.130617.杂鱼", Some("Sunshine")));
         // a host without a version resource: the directory match stands
         assert!(record_matches_exe("2026.1201.130617.杂鱼", None));
+    }
+
+    #[test]
+    fn a_record_or_resource_without_a_date_version_confirms_nothing() {
+        assert!(!record_matches_exe("2026.12", Some("Sunshine")));
+        assert!(!record_matches_exe("2026.12", Some("2026.12")));
+        assert!(!record_matches_exe("Sunshine", Some("2026.1201.130617.杂鱼")));
     }
 }
 
