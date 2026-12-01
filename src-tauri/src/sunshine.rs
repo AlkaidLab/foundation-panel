@@ -360,6 +360,17 @@ fn is_same_directory(recorded: &str, host_dir: &Path) -> bool {
     normal(recorded) == normal(&host_dir.to_string_lossy())
 }
 
+/// Whether an uninstall record describes the exe beside it: both carry the same date stamp. A host
+/// without a version resource leaves the directory match alone; a resource that is no version cannot
+/// confirm the record.
+#[cfg(any(target_os = "windows", test))]
+fn record_matches_exe(record: &str, resource: Option<&str>) -> bool {
+    match resource {
+        None => true,
+        Some(text) => crate::version_compare::version_key(record) == crate::version_compare::version_key(text),
+    }
+}
+
 /// The whole version the installer recorded in its Inno uninstall key ("DisplayVersion"): written
 /// as proper Unicode at install time, so no process is started and no compatibility layer on the
 /// exe can interfere. Only a record whose InstallLocation is the given host directory answers: a
@@ -412,20 +423,25 @@ fn read_sunshine_version() -> Result<String, String> {
 
     // The installer records the whole version in its uninstall key: proper Unicode, no process, and
     // independent of a "Run as administrator" compatibility layer on the exe (which refuses the
-    // process below with os error 740).
     #[cfg(target_os = "windows")]
-    if let Some(version) = installed_display_version(&get_sunshine_path()) {
-        return Ok(version);
-    }
-
+    // process below with os error 740). The record is believed only while the exe carries the same date
+    // stamp: a host copied over the installed one by hand is newer than its record, and the date part of
+    // the version resource is ASCII whatever its suffix became.
+    //
     // The version resource is read without a process, but only a version whose suffix is ASCII is
-    // unambiguous there (see resource_version_is_unambiguous); a portable tree with a suffixed
-    // build still reads the version from the host process below.
+    // unambiguous there (see resource_version_is_unambiguous); a portable tree with a suffixed build
+    // still reads the version from the host process below.
     #[cfg(target_os = "windows")]
-    if let Some(version) = crate::device_probe::file_version_string(&sunshine_exe)
-        .filter(|text| resource_version_is_unambiguous(text))
     {
-        return Ok(version);
+        let resource = crate::device_probe::file_version_string(&sunshine_exe);
+        if let Some(version) = installed_display_version(&get_sunshine_path())
+            .filter(|version| record_matches_exe(version, resource.as_deref()))
+        {
+            return Ok(version);
+        }
+        if let Some(version) = resource.filter(|text| resource_version_is_unambiguous(text)) {
+            return Ok(version);
+        }
     }
 
     // `--version --json` is the build record (src/build_info.h): its `version` is PROJECT_VER whole, whatever follows the date (.杂鱼, a commit).
@@ -1916,6 +1932,19 @@ mod version_source_tests {
         assert!(is_same_directory("C:/Program Files/Sunshine/", host));
         assert!(!is_same_directory(r"C:\Program Files\Sunshine (2)\", host));
         assert!(!is_same_directory(r"D:\Portable\Sunshine", host));
+    }
+
+    #[test]
+    fn an_uninstall_record_is_believed_only_while_the_exe_carries_the_same_stamp() {
+        // the suffix of the resource may be misread; its date stamp is ASCII either way
+        assert!(record_matches_exe("2026.1201.130617.杂鱼", Some("2026.1201.130617.鏉傞奔")));
+        assert!(record_matches_exe("2026.1201.130617", Some("v2026.1201.130617")));
+        // a host copied over the installed one by hand is newer than its record
+        assert!(!record_matches_exe("2026.1201.130617.杂鱼", Some("2026.1201.152806.a509604c7.杂鱼")));
+        // a resource that is no version cannot confirm the record
+        assert!(!record_matches_exe("2026.1201.130617.杂鱼", Some("Sunshine")));
+        // a host without a version resource: the directory match stands
+        assert!(record_matches_exe("2026.1201.130617.杂鱼", None));
     }
 }
 
