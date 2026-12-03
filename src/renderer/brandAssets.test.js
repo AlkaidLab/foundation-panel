@@ -6,9 +6,12 @@ import { readFileSync } from 'node:fs'
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const registers = (path) => /import \{ registerViviAssets \} from 'foundation-ui\/brand-assets'/.test(read(path)) && /^registerViviAssets\(\)$/m.test(read(path))
 
-test('the desktop window and the installer page register 薇薇 and her wallpapers before they mount', () => {
-  for (const main of ['desktop/main.js', 'installer/main.js']) assert.ok(registers(main), main)
-  assert.ok(read('desktop/main.js').indexOf('registerViviAssets()') < read('desktop/main.js').indexOf('createApp(App)'))
+test('the main window, desktop and installer register 薇薇 and her wallpapers before creating the app', () => {
+  for (const main of ['sunshine-frame.js', 'desktop/main.js', 'installer/main.js']) {
+    assert.ok(registers(main), main)
+    const entry = read(main)
+    assert.ok(entry.indexOf('registerViviAssets()') < entry.indexOf('createApp('), main)
+  }
 })
 
 test('the small windows (menu, toolbar, pin, latency clock, launch splash, tool window, home) do not import the art', () => {
