@@ -78,7 +78,6 @@ const sidebarMenuRef = ref(null)
 // State
 let pollTimer = null
 let unlistenVddSettings = null
-let unlistenDragDrop = null
 let messageHandler = null
 let visibilityHandlerRef = null
 let proxyBase = '' // 代理服务器基础 URL，用于恢复 iframe 到正确页面
@@ -88,7 +87,6 @@ let localProxyVerified = false
 let requestedWebuiPath = ''
 
 // Constants
-const ALLOWED_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']
 const POLL_INTERVAL = 3000
 const LOADED_FRAME_REVEAL_DELAY = 300
 
@@ -128,11 +126,6 @@ const extractPathFromUrl = (url) => {
   } catch {
     return '/'
   }
-}
-
-const isImageFile = (path) => {
-  const ext = path.toLowerCase().slice(path.lastIndexOf('.'))
-  return ALLOWED_IMAGE_EXTENSIONS.includes(ext)
 }
 
 const setAnimationsPaused = (paused) => {
@@ -267,30 +260,6 @@ const handleRouteChange = ({ from, to }) => {
   }
 }
 
-// Background image handling
-const loadAndSetBackground = async (imagePath) => {
-  try {
-    const { invoke } = await import('@tauri-apps/api/core')
-    const dataUrl = await invoke('read_image_as_data_url', { path: imagePath })
-
-    sunshineIframe.value?.contentWindow?.postMessage(
-      {
-        type: 'set-background',
-        dataUrl,
-        filePath: imagePath,
-      },
-      '*'
-    )
-  } catch (error) {
-    console.error('❌ 读取背景图片失败:', error)
-  }
-}
-
-const handleTauriFileDrop = async (paths) => {
-  const imagePath = paths?.find(isImageFile)
-  if (imagePath) await loadAndSetBackground(imagePath)
-}
-
 // Message handling
 const frameLimiter = createReportLimiter({ perMinute: 30 })
 const createMessageHandler = () => {
@@ -355,7 +324,6 @@ const createMessageHandler = () => {
       const line = normalizeFrameReport(data)
       if (line) invoke('frontend_slow', line).catch(() => {})
     },
-    'restore-background': (data) => loadAndSetBackground(data.path),
     'show-message': (data) => {
       // 处理来自 Web UI 的消息显示请求
       if (data.source === 'sunshine-webui' && data.message) {
@@ -554,7 +522,6 @@ onUnmounted(() => {
   proxyGate.stop()
   proxyBlock.blocked = false
   unlistenVddSettings?.()
-  unlistenDragDrop?.()
 })
 
 onMounted(async () => {
@@ -596,12 +563,6 @@ onMounted(async () => {
 
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
     const currentWindow = getCurrentWebviewWindow()
-
-    unlistenDragDrop = await currentWindow.onDragDropEvent((event) => {
-      if (event.payload.type === 'drop') {
-        handleTauriFileDrop(event.payload.paths)
-      }
-    })
 
     await setupWindowStateMonitor(currentWindow)
 

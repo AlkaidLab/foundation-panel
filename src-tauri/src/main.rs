@@ -385,7 +385,6 @@ fn main() {
             usbip::usbip_detach,
             fs_utils::get_icc_file_list,
             fs_utils::read_directory,
-            fs_utils::read_image_as_data_url,
             fs_utils::copy_image_to_assets,
             fs_utils::cleanup_unused_covers,
             fs_utils::resolve_lnk_target,

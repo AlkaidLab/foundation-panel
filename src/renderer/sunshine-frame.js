@@ -1,5 +1,6 @@
 import '../../src-tauri/inject-traces.js'  // no trace of a browser: drag ghosts, browser keys and menus, zoom, selected chrome
 import { createApp } from 'vue'
+import { registerViviAssets } from 'foundation-ui/brand-assets'
 import SunshineFrame from './components/SunshineFrame.vue'
 import { invoke } from '@tauri-apps/api/core'
 import { followPanelSurface } from './composables/panelSurface.js'
@@ -24,6 +25,7 @@ setLocale(getDefaultLocale())
 // the GitHub flows of developer mode (sign-in, Issue 与 PR, feedback under the person's name) have their backend from here on
 applyDevBackend(configureDevBackend)
 
+registerViviAssets()
 const app = createApp(SunshineFrame)
 // the language of the window is read before the first view is drawn (a language other than English and Chinese is a file of its own)
 
