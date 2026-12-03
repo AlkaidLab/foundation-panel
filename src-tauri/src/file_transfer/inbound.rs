@@ -237,7 +237,7 @@ pub fn classify(status: u16, body: &[u8]) -> Failure {
 }
 
 pub async fn fetch_chunk(
-    client: &reqwest::Client,
+    client: &crate::sunshine::HostClient,
     offer: &ClientOffer,
     index: usize,
     offset: u64,

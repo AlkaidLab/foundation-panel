@@ -385,6 +385,10 @@ fn is_trusted_local_browser_url(value: &str) -> bool {
     }
 }
 
+fn is_mapping_management(path: &str) -> bool {
+    path == "/api/v1/file-mapping/mappings" || path.starts_with("/api/v1/file-mapping/mappings/")
+}
+
 fn single_header_value<'a>(
     headers: &'a axum::http::HeaderMap,
     name: axum::http::header::HeaderName,
@@ -1284,12 +1288,6 @@ async fn proxy_handler(req: Request) -> Response {
         }
     }
 
-    // 获取请求体
-    let body = match read_proxy_request_body(req).await {
-        Ok(bytes) => bytes,
-        Err(response) => return response,
-    };
-
     // 构建目标 URL
     let sunshine_base = get_sunshine_target();
 
@@ -1297,6 +1295,16 @@ async fn proxy_handler(req: Request) -> Response {
         format!("{}{}", sunshine_base, path)
     } else {
         format!("{}{}?{}", sunshine_base, path, query)
+    };
+
+    // Native Panel commands manage shared folders directly on the local host.
+    if url::Url::parse(&target_url).is_ok_and(|target| is_mapping_management(target.path())) {
+        return axum::http::StatusCode::FORBIDDEN.into_response();
+    }
+
+    let body = match read_proxy_request_body(req).await {
+        Ok(bytes) => bytes,
+        Err(response) => return response,
     };
 
     #[cfg(debug_assertions)]
@@ -1723,6 +1731,7 @@ fn get_streaming_http_client() -> &'static reqwest::Client {
             // forwarding headers the host treats as untrusted and can otherwise substitute its own
             // answers for the host's.
             .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
             .pool_max_idle_per_host(3)
             .connect_timeout(std::time::Duration::from_millis(PROXY_CONNECT_TIMEOUT_MS))
             .read_timeout(std::time::Duration::from_secs(
@@ -1741,6 +1750,7 @@ fn build_http_client(timeout_secs: u64) -> reqwest::Client {
     // Host traffic stays on this computer: an environment proxy in the path adds forwarding headers
     // the host treats as untrusted and can otherwise substitute its own answers for the host's.
     client_builder(timeout_secs)
+        .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
         .build()
         .expect("Failed to create HTTP client")
@@ -1820,6 +1830,15 @@ async fn send_request(
     req_builder.send().await
 }
 
+#[cfg(test)]
+tokio::task_local! { static TEST_CREDENTIAL_PORT: u16; }
+
+fn proxy_credential_port() -> Option<u16> {
+    #[cfg(test)]
+    if let Ok(port) = TEST_CREDENTIAL_PORT.try_with(|port| *port) { return Some(port); }
+    crate::sunshine::configured_web_ui_port()
+}
+
 async fn send_local_authenticated_request(
     client: &reqwest::Client,
     url: &str,
@@ -1828,6 +1847,11 @@ async fn send_local_authenticated_request(
     body: &Bytes,
     timeout: Option<std::time::Duration>,
 ) -> Result<reqwest::Response, Box<dyn std::error::Error + Send + Sync>> {
+    let target = url::Url::parse(url)?;
+    let port = proxy_credential_port();
+    if !crate::sunshine::is_local_host_endpoint(&target, port) {
+        return Ok(send_request(client, url, method, headers, body, timeout, None).await?);
+    }
     let token = read_local_auth_token()?;
     let response = send_request(client, url, method, headers, body, timeout, Some(&token)).await?;
     if response.status() != reqwest::StatusCode::UNAUTHORIZED {
@@ -2553,7 +2577,7 @@ mod tests {
             .header("X-Real-IP", "192.168.1.50")
             .body(Body::empty())
             .unwrap();
-        let response = proxy_handler(request).await;
+        let response = TEST_CREDENTIAL_PORT.scope(address.port(), proxy_handler(request)).await;
 
         *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = None;
         assert!(response.status().is_success(), "status: {}", response.status());
@@ -2582,7 +2606,7 @@ mod tests {
             .header("X-Forwarded-For", "203.0.113.7")
             .body(Body::empty())
             .unwrap();
-        let response = proxy_handler(request).await;
+        let response = TEST_CREDENTIAL_PORT.scope(address.port(), proxy_handler(request)).await;
 
         *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = None;
         assert!(response.status().is_success(), "status: {}", response.status());
@@ -2656,6 +2680,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn other_loopback_port_receives_no_host_credential() {
+        let (address, request_received) = spawn_request_capturing_host().await;
+        let url = format!("http://{address}/api/config");
+        let headers = axum::http::HeaderMap::from_iter([(axum::http::HeaderName::from_static("x-sunshine-local-token"), axum::http::HeaderValue::from_static("caller"))]);
+        let response = TEST_CREDENTIAL_PORT.scope(0, send_local_authenticated_request(get_http_client(), &url, &axum::http::Method::GET, &headers, &Bytes::new(), None)).await.unwrap();
+        assert!(response.status().is_success());
+        assert!(!request_received.await.unwrap().to_ascii_lowercase().contains("x-sunshine-local-token"));
+    }
+
+    #[tokio::test]
+    async fn web_proxy_rejects_folder_management_for_all_web_clients() {
+        use axum::http::Method;
+
+        let _guard = TEST_LOCK.lock().await;
+        let (address, mut upstream) = spawn_request_capturing_host().await;
+        set_sunshine_target(format!("http://{address}"));
+        reset_fast_fail();
+        for (method, path) in [
+            (Method::GET, "/api/v1/file-mapping/mappings?list=1"),
+            (Method::POST, "/api/v1/file-mapping/mappings"),
+            (Method::PATCH, "/api/v1/file-mapping/mappings/example"),
+            (Method::DELETE, "/api/v1/file-mapping/mappings/example"),
+        ] {
+            for embedded in [false, true] {
+                let mut request = axum::http::Request::builder().method(method.clone()).uri(path);
+                if embedded {
+                    request = request
+                        .header("Origin", get_proxy_url())
+                        .header("x-foundation-panel-frame", PROXY_HEALTH_TOKEN.as_str());
+                }
+                let response = proxy_handler(request.body(Body::empty()).unwrap()).await;
+                assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
+            }
+        }
+        assert!(matches!(upstream.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Empty)));
+    }
+
+    #[tokio::test]
     async fn local_request_retries_once_after_unauthorized() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
@@ -2673,14 +2735,16 @@ mod tests {
             }
         });
 
-        let response = send_local_authenticated_request(
+        let _guard = TEST_LOCK.lock().await;
+        *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = Some("local-token".into());
+        let response = TEST_CREDENTIAL_PORT.scope(address.port(), send_local_authenticated_request(
             &build_http_client(DEFAULT_PROXY_TIMEOUT_SECS),
             &format!("http://{address}/api/config"),
             &axum::http::Method::GET,
             &axum::http::HeaderMap::new(),
             &Bytes::new(),
             None,
-        )
+        ))
         .await
         .unwrap();
         assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);

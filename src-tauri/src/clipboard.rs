@@ -123,7 +123,7 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
-fn create_sse_client() -> Result<reqwest::Client, String> {
+fn create_sse_client() -> Result<crate::sunshine::HostClient, String> {
     create_sse_https_client().map_err(|e| format!("创建 SSE HTTP 客户端失败: {}", e))
 }
 

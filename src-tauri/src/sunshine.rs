@@ -524,7 +524,6 @@ pub async fn parse_sunshine_config() -> Result<SunshineConfig, String> {
     parse_sunshine_config_sync()
 }
 
-const DEFAULT_SUNSHINE_PORT: u16 = 47989;
 const DEFAULT_WEB_UI_PORT: u16 = 47990;
 
 #[tauri::command]
@@ -560,12 +559,17 @@ pub async fn get_local_sunshine_url() -> Result<String, String> {
 }
 
 fn local_sunshine_url_from_config(config: &SunshineConfig) -> String {
-    let port = config
+    let port = local_web_ui_port(config);
+    format!("https://127.0.0.1:{port}")
+}
+
+fn local_web_ui_port(config: &SunshineConfig) -> u16 {
+    config
         .port
         .as_deref()
         .and_then(|p| p.parse::<u16>().ok())
-        .unwrap_or(DEFAULT_SUNSHINE_PORT);
-    format!("https://127.0.0.1:{}", port + 1)
+        .and_then(|port| port.checked_add(1))
+        .unwrap_or(DEFAULT_WEB_UI_PORT)
 }
 
 async fn local_tray_endpoint(resource: &str) -> Result<String, String> {
@@ -1006,6 +1010,14 @@ mod tray_protocol_tests {
     }
 
     #[test]
+    fn native_credential_is_bound_to_the_installed_host() {
+        let client = HostClient { client: reqwest::Client::new(), port: Some(47990), credential: reqwest::header::HeaderValue::from_static("test-token") };
+        for (endpoint, allowed) in [("https://localhost:47990/api/config", true), ("https://[::1]:47990/", true), ("https://other.example:47990/", false), ("http://127.0.0.1:48081/", false)] {
+            assert_eq!(client.get(endpoint).build().unwrap().headers().contains_key("x-sunshine-local-token"), allowed);
+        }
+    }
+
+    #[test]
     fn local_tray_url_uses_the_configured_core_port() {
         let config = SunshineConfig {
             port: Some("48000".to_string()),
@@ -1357,27 +1369,96 @@ pub async fn post_client_fingerprint_rules(
     Ok(result)
 }
 
-pub fn create_https_client() -> Result<reqwest::Client, String> {
-    let token = read_local_auth_token()?;
-    let mut headers = reqwest::header::HeaderMap::new();
-    headers.insert(
-        "X-Sunshine-Local-Token",
-        reqwest::header::HeaderValue::from_str(&token)
-            .map_err(|error| format!("Invalid local host credential: {error}"))?,
-    );
-    reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        // Host traffic stays on this computer: an environment/system proxy in the path adds
-        // forwarding headers the host treats as untrusted, which would disable the local token.
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        // a loopback connect is accepted or refused at once; this long only a starved host (a VM that has just started) is waited for, where 500 ms made it a failed call
-        .connect_timeout(std::time::Duration::from_millis(3000))
-        .read_timeout(std::time::Duration::from_secs(10))
-        .timeout(std::time::Duration::from_secs(10))
-        .default_headers(headers)
-        .build()
-        .map_err(|e| format!("创建 HTTP 客户端失败: {}", e))
+pub(crate) fn configured_web_ui_port() -> Option<u16> {
+    parse_sunshine_config_sync()
+        .ok()
+        .map(|config| local_web_ui_port(&config))
+}
+
+/// The local credential belongs to the installed host, even while the main window displays a different target.
+pub(crate) fn is_local_host_endpoint(url: &url::Url, port: Option<u16>) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && port.is_some()
+        && url.port_or_known_default() == port
+        && url.username().is_empty()
+        && url.password().is_none()
+        && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+pub struct HostClient {
+    client: reqwest::Client,
+    port: Option<u16>,
+    credential: reqwest::header::HeaderValue,
+}
+
+impl HostClient {
+    fn new(builder: reqwest::ClientBuilder) -> Result<Self, String> {
+        let mut credential = reqwest::header::HeaderValue::from_str(&read_local_auth_token()?)
+            .map_err(|_| "Invalid local host credential".to_string())?;
+        credential.set_sensitive(true);
+        let client = builder
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            client,
+            port: configured_web_ui_port(),
+            credential,
+        })
+    }
+
+    fn request(
+        &self,
+        method: reqwest::Method,
+        endpoint: impl AsRef<str>,
+    ) -> reqwest::RequestBuilder {
+        let url = endpoint.as_ref();
+        let request = self.client.request(method, url);
+        if url::Url::parse(url).is_ok_and(|url| is_local_host_endpoint(&url, self.port)) {
+            request.header("X-Sunshine-Local-Token", self.credential.clone())
+        } else {
+            request
+        }
+    }
+
+    pub fn get(&self, endpoint: impl AsRef<str>) -> reqwest::RequestBuilder {
+        self.request(reqwest::Method::GET, endpoint)
+    }
+
+    pub fn post(&self, endpoint: impl AsRef<str>) -> reqwest::RequestBuilder {
+        self.request(reqwest::Method::POST, endpoint)
+    }
+
+    pub fn patch(&self, endpoint: impl AsRef<str>) -> reqwest::RequestBuilder {
+        self.request(reqwest::Method::PATCH, endpoint)
+    }
+
+    pub fn delete(&self, endpoint: impl AsRef<str>) -> reqwest::RequestBuilder {
+        self.request(reqwest::Method::DELETE, endpoint)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test() -> Self {
+        Self {
+            client: reqwest::Client::new(),
+            port: None,
+            credential: reqwest::header::HeaderValue::from_static("test"),
+        }
+    }
+}
+
+pub fn create_https_client() -> Result<HostClient, String> {
+    HostClient::new(
+        reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            // Host traffic stays on this computer: an environment/system proxy in the path adds
+            // forwarding headers the host treats as untrusted, which would disable the local token.
+            // a loopback connect is accepted or refused at once; this long only a starved host (a VM that has just started) is waited for, where 500 ms made it a failed call
+            .connect_timeout(std::time::Duration::from_millis(3000))
+            .read_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(10)),
+    )
 }
 
 /// How long the transfer client waits for the answer to start.
@@ -1387,40 +1468,22 @@ pub const TRANSFER_READ_TIMEOUT: std::time::Duration = std::time::Duration::from
 /// client has sent the chunk, which can take up to its ticket deadline (46 s
 /// for a 1 MiB chunk, see file_transfer::inbound::CHUNK), with nothing on
 /// the wire meanwhile.
-pub fn create_transfer_https_client() -> Result<reqwest::Client, String> {
-    let token = read_local_auth_token()?;
-    let mut headers = reqwest::header::HeaderMap::new();
-    headers.insert(
-        "X-Sunshine-Local-Token",
-        reqwest::header::HeaderValue::from_str(&token)
-            .map_err(|error| format!("Invalid local host credential: {error}"))?,
-    );
-    reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(std::time::Duration::from_millis(3000))
-        .read_timeout(TRANSFER_READ_TIMEOUT)
-        .timeout(std::time::Duration::from_secs(90))
-        .default_headers(headers)
-        .build()
-        .map_err(|e| format!("创建 HTTP 客户端失败: {}", e))
+pub fn create_transfer_https_client() -> Result<HostClient, String> {
+    HostClient::new(
+        reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .connect_timeout(std::time::Duration::from_millis(3000))
+            .read_timeout(TRANSFER_READ_TIMEOUT)
+            .timeout(std::time::Duration::from_secs(90)),
+    )
 }
 
-pub fn create_sse_https_client() -> Result<reqwest::Client, String> {
-    let token = read_local_auth_token()?;
-    let mut headers = reqwest::header::HeaderMap::new();
-    headers.insert(
-        "X-Sunshine-Local-Token",
-        reqwest::header::HeaderValue::from_str(&token)
-            .map_err(|error| format!("Invalid local host credential: {error}"))?,
-    );
-    reqwest::Client::builder()
-        .danger_accept_invalid_certs(true)
-        .connect_timeout(std::time::Duration::from_secs(10))
-        .default_headers(headers)
-        .build()
-        .map_err(|e| format!("Create Sunshine event client failed: {}", e))
+pub fn create_sse_https_client() -> Result<HostClient, String> {
+    HostClient::new(
+        reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .connect_timeout(std::time::Duration::from_secs(10)),
+    )
 }
 
 fn read_local_auth_token() -> Result<String, String> {
