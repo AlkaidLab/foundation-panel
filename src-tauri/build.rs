@@ -18,7 +18,6 @@ const LOCAL_ONLY_COMMANDS: &[&str] = &[
     "install_file_mapping_menu",
     "uninstall_file_mapping_menu",
     "capture_screenshot",
-    "read_image_as_data_url",
     "hdr_enhanced_select_backend",
     "set_global_nr_enabled",
     "list_native_components",

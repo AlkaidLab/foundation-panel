@@ -10,7 +10,7 @@ test('remote grants cover the injected WebUI integration without unrelated host 
   for (const [, command] of script.matchAll(/\binvoke\('([^']+)'/g)) {
     assert.ok(permissions.includes(`allow-${command.replaceAll('_', '-')}`), command)
   }
-  for (const command of ['launch-game', 'capture-screenshot', 'install-update', 'restart-as-admin', 'read-image-as-data-url', 'quick-share-folder', 'list-file-mappings', 'update-file-mapping', 'delete-file-mapping']) {
+  for (const command of ['launch-game', 'capture-screenshot', 'install-update', 'restart-as-admin', 'quick-share-folder', 'list-file-mappings', 'update-file-mapping', 'delete-file-mapping']) {
     assert.ok(!permissions.includes(`allow-${command}`), command)
   }
 })

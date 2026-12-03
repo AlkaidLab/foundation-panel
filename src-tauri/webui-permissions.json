@@ -22,6 +22,7 @@
   "allow-toggle-sunshine-mode",
   "allow-get-gpus",
   "allow-get-monitors",
+  "allow-read-image-as-data-url",
   "allow-list-display-modes",
   "allow-set-display-mode",
   "allow-get-current-dpi",

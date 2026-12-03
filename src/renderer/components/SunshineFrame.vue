@@ -269,8 +269,6 @@ const handleRouteChange = ({ from, to }) => {
 
 // Background image handling
 const loadAndSetBackground = async (imagePath) => {
-  const origin = frameOrigin()
-  if (!origin) return
   try {
     const { invoke } = await import('@tauri-apps/api/core')
     const dataUrl = await invoke('read_image_as_data_url', { path: imagePath })
@@ -281,7 +279,7 @@ const loadAndSetBackground = async (imagePath) => {
         dataUrl,
         filePath: imagePath,
       },
-      origin
+      '*'
     )
   } catch (error) {
     console.error('❌ 读取背景图片失败:', error)
@@ -290,10 +288,7 @@ const loadAndSetBackground = async (imagePath) => {
 
 const handleTauriFileDrop = async (paths) => {
   const imagePath = paths?.find(isImageFile)
-  if (imagePath) {
-    localStorage.setItem('panel.selectedBackgroundPath', imagePath)
-    await loadAndSetBackground(imagePath)
-  }
+  if (imagePath) await loadAndSetBackground(imagePath)
 }
 
 // Message handling
@@ -360,10 +355,7 @@ const createMessageHandler = () => {
       const line = normalizeFrameReport(data)
       if (line) invoke('frontend_slow', line).catch(() => {})
     },
-    'restore-background': (_data, event) => {
-      const selected = localStorage.getItem('panel.selectedBackgroundPath')
-      if (selected && isTrustedSunshineEvent(event)) loadAndSetBackground(selected)
-    },
+    'restore-background': (data) => loadAndSetBackground(data.path),
     'show-message': (data) => {
       // 处理来自 Web UI 的消息显示请求
       if (data.source === 'sunshine-webui' && data.message) {

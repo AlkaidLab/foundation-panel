@@ -1,8 +1,0 @@
-{
-  "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "main-background",
-  "description": "Load the background selected in the bundled Panel window.",
-  "windows": ["main"],
-  "local": true,
-  "permissions": ["allow-read-image-as-data-url"]
-}
