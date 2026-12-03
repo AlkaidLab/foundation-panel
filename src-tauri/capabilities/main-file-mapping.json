@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-file-mapping",
+  "description": "Manage shared folders from the bundled Control Panel window.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": [
+    "allow-quick-share-folder",
+    "allow-list-file-mappings",
+    "allow-delete-file-mapping",
+    "allow-update-file-mapping",
+    "allow-install-file-mapping-menu",
+    "allow-uninstall-file-mapping-menu"
+  ]
+}

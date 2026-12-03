@@ -961,6 +961,42 @@ fn navigate_to_url<R: Runtime>(window: &WebviewWindow<R>, url: &str) {
     debug!("✅ 已发送导航命令");
 }
 
+#[cfg(target_os = "windows")]
+fn install_mapping_frame_header(
+    core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+) -> wv2_windows_core::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+        COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT, ICoreWebView2_22,
+    };
+    use webview2_com::{WebResourceRequestedEventHandler, take_pwstr};
+    use wv2_windows_core::{HSTRING, Interface, PWSTR};
+
+    unsafe {
+        core.cast::<ICoreWebView2_22>()?
+            .AddWebResourceRequestedFilterWithRequestSourceKinds(
+                &HSTRING::from("http://127.0.0.1:*/api/v1/file-mapping/mappings*"),
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT,
+            )?;
+        let handler = WebResourceRequestedEventHandler::create(Box::new(|_, args| {
+            if let Some(args) = args {
+                let request = args.Request()?;
+                let mut uri = PWSTR::null();
+                request.Uri(&mut uri)?;
+                if let Some((name, value)) = proxy_server::mapping_frame_header(&take_pwstr(uri)) {
+                    request
+                        .Headers()?
+                        .SetHeader(&HSTRING::from(name), &HSTRING::from(value))?;
+                }
+            }
+            Ok(())
+        }));
+        let mut cookie = 0;
+        core.add_WebResourceRequested(&handler, &mut cookie)
+    }
+}
+
 /// 配置 WebView2 安全设置（禁用浏览器自动填充和密码自动保存）
 ///
 /// WebView2 默认会弹出自动填充/密码保存提示，在嵌入式管理面板中会干扰用户操作。
@@ -981,6 +1017,11 @@ pub(crate) fn configure_webview_security<R: Runtime>(window: &WebviewWindow<R>) 
                 log::warn!("⚠️ 无法获取 ICoreWebView2 [{}]", label);
                 return;
             };
+            if label == MAIN_WINDOW_ID {
+                if let Err(error) = install_mapping_frame_header(&core_webview) {
+                    warn!("Could not enable embedded folder sharing: {error}");
+                }
+            }
             // Main/desktop are configured once, at creation. Accept a self-signed
             // certificate only for the configured Core, never for external assets.
             if matches!(label.as_str(), MAIN_WINDOW_ID | DESKTOP_WINDOW_ID) {

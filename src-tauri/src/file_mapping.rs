@@ -1,4 +1,4 @@
-use crate::sunshine::{create_https_client, get_sunshine_url};
+use crate::sunshine::{create_https_client, get_local_sunshine_url};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -168,7 +168,7 @@ fn canonicalize_directory(path: &str) -> Result<PathBuf, String> {
 }
 
 async fn create_quick_share(path: &PathBuf) -> Result<FileMappingInfo, String> {
-    let url = get_sunshine_url().await?;
+    let url = get_local_sunshine_url().await?;
     let endpoint = format!("{}/api/v1/file-mapping/mappings", url.trim_end_matches('/'));
     let client = create_https_client()?;
     let body = serde_json::json!({
@@ -270,7 +270,7 @@ mod tests {
 }
 
 async fn list_mappings() -> Result<Vec<FileMappingInfo>, String> {
-    let url = get_sunshine_url().await?;
+    let url = get_local_sunshine_url().await?;
     let endpoint = format!("{}/api/v1/file-mapping/mappings", url.trim_end_matches('/'));
     let client = create_https_client()?;
 
@@ -298,7 +298,7 @@ async fn list_mappings() -> Result<Vec<FileMappingInfo>, String> {
 }
 
 async fn delete_mapping(id: &str) -> Result<(), String> {
-    let url = get_sunshine_url().await?;
+    let url = get_local_sunshine_url().await?;
     let endpoint = format!(
         "{}/api/v1/file-mapping/mappings/{}",
         url.trim_end_matches('/'),
@@ -330,7 +330,7 @@ async fn delete_mapping(id: &str) -> Result<(), String> {
 }
 
 async fn update_mapping(id: &str, patch: serde_json::Value) -> Result<FileMappingInfo, String> {
-    let url = get_sunshine_url().await?;
+    let url = get_local_sunshine_url().await?;
     let endpoint = format!(
         "{}/api/v1/file-mapping/mappings/{}",
         url.trim_end_matches('/'),

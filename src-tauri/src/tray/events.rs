@@ -131,7 +131,7 @@ async fn connect_event_stream(endpoint: &str) -> Result<reqwest::Response, Strin
 }
 
 async fn send_event_stream_request(
-    client: &reqwest::Client,
+    client: &crate::sunshine::HostClient,
     endpoint: &str,
 ) -> Result<reqwest::Response, String> {
     let request = client
@@ -348,7 +348,7 @@ mod tests {
         });
         let result = tokio::time::timeout(
             sunshine::TRAY_STATE_TIMEOUT + Duration::from_secs(2),
-            send_event_stream_request(&reqwest::Client::new(), &endpoint),
+            send_event_stream_request(&crate::sunshine::HostClient::for_test(), &endpoint),
         )
         .await;
         server.abort();

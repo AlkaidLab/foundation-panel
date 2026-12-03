@@ -385,6 +385,31 @@ fn is_trusted_local_browser_url(value: &str) -> bool {
     }
 }
 
+const PANEL_FRAME_HEADER: &str = "x-foundation-panel-frame";
+
+fn is_proxy_origin(value: &str) -> bool {
+    url::Url::parse(value).is_ok_and(|url| {
+        url.scheme() == "http"
+            && url.host_str() == Some("127.0.0.1")
+            && url.port() == Some(get_proxy_port())
+    })
+}
+
+fn is_mapping_management(path: &str) -> bool {
+    path == "/api/v1/file-mapping/mappings" || path.starts_with("/api/v1/file-mapping/mappings/")
+}
+
+/// Only the native main WebView receives this process challenge on mapping requests to our bound listener.
+pub(crate) fn mapping_frame_header(uri: &str) -> Option<(&'static str, &'static str)> {
+    let uri = url::Url::parse(uri).ok()?;
+    (PROXY_READY.load(Ordering::Acquire)
+        && uri.scheme() == "http"
+        && uri.host_str() == Some("127.0.0.1")
+        && uri.port() == Some(get_proxy_port())
+        && is_mapping_management(uri.path()))
+    .then(|| (PANEL_FRAME_HEADER, PROXY_HEALTH_TOKEN.as_str()))
+}
+
 fn single_header_value<'a>(
     headers: &'a axum::http::HeaderMap,
     name: axum::http::header::HeaderName,
@@ -1723,6 +1748,7 @@ fn get_streaming_http_client() -> &'static reqwest::Client {
             // forwarding headers the host treats as untrusted and can otherwise substitute its own
             // answers for the host's.
             .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
             .pool_max_idle_per_host(3)
             .connect_timeout(std::time::Duration::from_millis(PROXY_CONNECT_TIMEOUT_MS))
             .read_timeout(std::time::Duration::from_secs(
@@ -1741,6 +1767,7 @@ fn build_http_client(timeout_secs: u64) -> reqwest::Client {
     // Host traffic stays on this computer: an environment proxy in the path adds forwarding headers
     // the host treats as untrusted and can otherwise substitute its own answers for the host's.
     client_builder(timeout_secs)
+        .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
         .build()
         .expect("Failed to create HTTP client")
@@ -1798,6 +1825,7 @@ async fn send_request(
                 | "connection"
                 | "content-length"
                 | "transfer-encoding"
+                | PANEL_FRAME_HEADER
                 | "x-sunshine-local-token"
                 | "accept-encoding"
         ) {
@@ -1820,6 +1848,15 @@ async fn send_request(
     req_builder.send().await
 }
 
+#[cfg(test)]
+tokio::task_local! { static TEST_CREDENTIAL_PORT: u16; }
+
+fn proxy_credential_port() -> Option<u16> {
+    #[cfg(test)]
+    if let Ok(port) = TEST_CREDENTIAL_PORT.try_with(|port| *port) { return Some(port); }
+    crate::sunshine::configured_web_ui_port()
+}
+
 async fn send_local_authenticated_request(
     client: &reqwest::Client,
     url: &str,
@@ -1828,6 +1865,33 @@ async fn send_local_authenticated_request(
     body: &Bytes,
     timeout: Option<std::time::Duration>,
 ) -> Result<reqwest::Response, Box<dyn std::error::Error + Send + Sync>> {
+    let target = url::Url::parse(url)?;
+    let frame_proof = single_header_value(
+        headers,
+        axum::http::HeaderName::from_static(PANEL_FRAME_HEADER),
+    )
+    .ok()
+    .flatten()
+    .and_then(|value| value.to_str().ok());
+    if is_mapping_management(target.path()) {
+        let frame_origin_allowed = [axum::http::header::ORIGIN, axum::http::header::REFERER]
+            .into_iter()
+            .all(|name| {
+                single_header_value(headers, name)
+                    .is_ok_and(|value| value.is_none_or(|v| v.to_str().is_ok_and(is_proxy_origin)))
+            });
+        if !frame_origin_allowed || frame_proof != Some(PROXY_HEALTH_TOKEN.as_str()) {
+            // The listener is reachable by other local browsers. Never lend them the Panel credential.
+            return Ok(axum::http::Response::builder()
+                .status(403)
+                .body(Vec::<u8>::new())?
+                .into());
+        }
+    }
+    let port = proxy_credential_port();
+    if !crate::sunshine::is_local_host_endpoint(&target, port) {
+        return Ok(send_request(client, url, method, headers, body, timeout, None).await?);
+    }
     let token = read_local_auth_token()?;
     let response = send_request(client, url, method, headers, body, timeout, Some(&token)).await?;
     if response.status() != reqwest::StatusCode::UNAUTHORIZED {
@@ -2545,7 +2609,8 @@ mod tests {
 
         let request = axum::http::Request::builder()
             .method(axum::http::Method::GET)
-            .uri("/api/config")
+            .uri("/api/v1/file-mapping/mappings")
+            .header(PANEL_FRAME_HEADER, PROXY_HEALTH_TOKEN.as_str())
             .header("Sec-Fetch-Site", "same-origin")
             .header("Referer", "http://127.0.0.1:48081/")
             .header("X-Forwarded-For", "192.168.1.50")
@@ -2553,13 +2618,14 @@ mod tests {
             .header("X-Real-IP", "192.168.1.50")
             .body(Body::empty())
             .unwrap();
-        let response = proxy_handler(request).await;
+        let response = TEST_CREDENTIAL_PORT.scope(address.port(), proxy_handler(request)).await;
 
         *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = None;
         assert!(response.status().is_success(), "status: {}", response.status());
         let request = request_received.await.unwrap().to_ascii_lowercase();
         assert!(request.contains("x-sunshine-local-token: test-token"));
         assert!(request.contains("referer: http://127.0.0.1:48081/"));
+        assert!(!request.contains(PANEL_FRAME_HEADER));
         assert!(!request.contains("x-forwarded-for"));
         assert!(!request.contains("forwarded:"));
         assert!(!request.contains("x-real-ip"));
@@ -2582,7 +2648,7 @@ mod tests {
             .header("X-Forwarded-For", "203.0.113.7")
             .body(Body::empty())
             .unwrap();
-        let response = proxy_handler(request).await;
+        let response = TEST_CREDENTIAL_PORT.scope(address.port(), proxy_handler(request)).await;
 
         *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = None;
         assert!(response.status().is_success(), "status: {}", response.status());
@@ -2656,6 +2722,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn other_loopback_port_receives_no_host_credential() {
+        let (address, request_received) = spawn_request_capturing_host().await;
+        let url = format!("http://{address}/api/config");
+        let headers = axum::http::HeaderMap::from_iter([(axum::http::HeaderName::from_static("x-sunshine-local-token"), axum::http::HeaderValue::from_static("caller"))]);
+        let response = TEST_CREDENTIAL_PORT.scope(0, send_local_authenticated_request(get_http_client(), &url, &axum::http::Method::GET, &headers, &Bytes::new(), None)).await.unwrap();
+        assert!(response.status().is_success());
+        assert!(!request_received.await.unwrap().to_ascii_lowercase().contains("x-sunshine-local-token"));
+    }
+
+    #[tokio::test]
+    async fn ordinary_loopback_browser_cannot_borrow_the_mapping_credential() {
+        let headers = axum::http::HeaderMap::new();
+        let response = send_local_authenticated_request(get_http_client(), "http://127.0.0.1:48081/api/v1/file-mapping/mappings", &axum::http::Method::GET, &headers, &Bytes::new(), None).await.unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
     async fn local_request_retries_once_after_unauthorized() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
@@ -2673,14 +2756,16 @@ mod tests {
             }
         });
 
-        let response = send_local_authenticated_request(
+        let _guard = TEST_LOCK.lock().await;
+        *TEST_LOCAL_AUTH_TOKEN.lock().unwrap() = Some("local-token".into());
+        let response = TEST_CREDENTIAL_PORT.scope(address.port(), send_local_authenticated_request(
             &build_http_client(DEFAULT_PROXY_TIMEOUT_SECS),
             &format!("http://{address}/api/config"),
             &axum::http::Method::GET,
             &axum::http::HeaderMap::new(),
             &Bytes::new(),
             None,
-        )
+        ))
         .await
         .unwrap();
         assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);

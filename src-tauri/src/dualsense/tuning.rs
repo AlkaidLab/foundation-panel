@@ -151,7 +151,7 @@ async fn read_body(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
 
 /// Reads the tuning table from `base_url`.
 pub(crate) async fn fetch_snapshot(
-    client: &reqwest::Client,
+    client: &crate::sunshine::HostClient,
     base_url: &str,
 ) -> Result<TuningSnapshot, String> {
     let response = client
@@ -223,7 +223,7 @@ pub(crate) fn parse_save_response(status: u16, bytes: &[u8]) -> Result<TuningSav
 
 /// Sends changed values to the host.
 pub(crate) async fn save_values(
-    client: &reqwest::Client,
+    client: &crate::sunshine::HostClient,
     base_url: &str,
     values: Map<String, Value>,
 ) -> Result<TuningSaveResult, String> {
@@ -378,11 +378,11 @@ mod tests {
     #[tokio::test]
     async fn an_older_host_without_the_route_is_reported_as_unsupported() {
         let base = serve(axum::Router::new()).await;
-        let error = fetch_snapshot(&reqwest::Client::new(), &base).await.unwrap_err();
+        let error = fetch_snapshot(&crate::sunshine::HostClient::for_test(), &base).await.unwrap_err();
         assert!(error.starts_with("DS5-HOST-002"), "{error}");
         let mut values = Map::new();
         values.insert("ds5.haptics.hd.gain".into(), json!(1.0));
-        let error = save_values(&reqwest::Client::new(), &base, values).await.unwrap_err();
+        let error = save_values(&crate::sunshine::HostClient::for_test(), &base, values).await.unwrap_err();
         assert!(error.starts_with("DS5-HOST-002"), "{error}");
     }
 
@@ -402,7 +402,7 @@ mod tests {
             }),
         );
         let base = serve(router).await;
-        let client = reqwest::Client::new();
+        let client = crate::sunshine::HostClient::for_test();
         assert_eq!(fetch_snapshot(&client, &base).await.unwrap().revision, 3);
         let mut values = Map::new();
         values.insert("ds5.haptics.hd.gain".into(), json!(1.4));
@@ -415,7 +415,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         drop(listener);
-        let error = fetch_snapshot(&reqwest::Client::new(), &format!("http://127.0.0.1:{port}"))
+        let error = fetch_snapshot(&crate::sunshine::HostClient::for_test(), &format!("http://127.0.0.1:{port}"))
             .await
             .unwrap_err();
         assert!(error.starts_with("DS5-HOST-001"), "{error}");
