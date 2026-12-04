@@ -334,6 +334,9 @@ export const ja = {
     resetSuccess: "設定がデフォルトにリセットされる"
   },
   fileSharing: {
+    folderMissing: "フォルダーが見つかりません",
+    folderIsFile: "フォルダーがファイルに置き換わりました",
+    confirmFolder: "共有を許可するにはこのフォルダーを再選択してください",
     menuStateUnknown: "エクスプローラーのコンテキストメニューの状態を確認できません。",
     title: "フォルダーの共有",
     status: "共有ステータス",

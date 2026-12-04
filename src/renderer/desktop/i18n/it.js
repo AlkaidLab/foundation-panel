@@ -334,6 +334,9 @@ export const it = {
     resetSuccess: "Le impostazioni vengono ripristinate ai valori predefiniti"
   },
   fileSharing: {
+    folderMissing: "Cartella mancante",
+    folderIsFile: "La cartella è stata sostituita da un file",
+    confirmFolder: "Seleziona di nuovo la cartella per autorizzarne la condivisione",
     menuStateUnknown: "Impossibile verificare lo stato del menu contestuale di Esplora file.",
     title: "Condivisione cartelle",
     status: "Stato di condivisione",

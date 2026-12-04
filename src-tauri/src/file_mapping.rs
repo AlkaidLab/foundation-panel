@@ -9,6 +9,8 @@ pub struct FileMappingInfo {
     pub name: String,
     pub path: String,
     pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
     pub allow_delete: bool,
     pub allow_execute: bool,
     pub follow_reparse_points: bool,

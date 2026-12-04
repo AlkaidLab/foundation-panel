@@ -8,6 +8,7 @@ import { useLaunchHelpers } from '../../desktop/composables/useLaunchHelpers.js'
 import { useDesktopPet } from '../../composables/useDesktopPet.js'
 import { INTERVAL_PRESETS, JITTER_PRESETS, VISION_INTERVAL_PRESETS, usePetSpeech } from '../../composables/usePetSpeech.js'
 import { usePanelPart } from '../../composables/panelParts.js'
+import { sharedFolders as mappings, sharedFolderListError, refreshSharedFolders, forgetSharedFolder, folderProblem } from '../../composables/sharedFolderHealth.js'
 import { isTauriRuntime } from '../../desktop/composables/useTauri.js'
 import { openBigScreenWithNotice } from '../../composables/openBigScreen.js'
 import { fillHint } from '../../desktop/composables/padGlyphs.js'
@@ -106,17 +107,16 @@ const browseTool = (id) => async () => {
 
 // ---- shared folders ----
 const fs = computed(() => t.value.fileSharing)
-const mappings = ref([])
-const listError = ref('')
+const activeShares = computed(() => mappings.value.filter(row => !folderProblem(row, fs.value)).length)
+const listError = computed(() => sharedFolderListError.value == null ? '' : friendly(sharedFolderListError.value))
 const menuError = ref('')
 const registered = computed(() => desktopSettingsStatus.value?.fileMappingMenuRegistered)
 const sharing = ref({ loading: false, busy: false, error: '' })
 const friendly = (e) => String(e?.message || e || fs.value.operationFailed)
 async function loadMappings() {
-  if (!hasTauri.value) { mappings.value = []; return }
+  if (!hasTauri.value) return
   sharing.value.loading = true
-  listError.value = ''
-  try { mappings.value = await fileMapping.list() } catch (e) { mappings.value = []; listError.value = friendly(e) } finally { sharing.value.loading = false }
+  try { await refreshSharedFolders() } finally { sharing.value.loading = false }
 }
 async function addFolder() {
   sharing.value.busy = true; sharing.value.error = ''
@@ -134,7 +134,7 @@ async function revoke() {
   const m = revoking.value; revoking.value = null
   if (!m?.id) return
   sharing.value.busy = true
-  try { await fileMapping.remove(m.id); mappings.value = mappings.value.filter((x) => x.id !== m.id); notice.value = fs.value.revokedSuccess.replace('{name}', m.name || m.id) } catch (e) { sharing.value.error = friendly(e) } finally { sharing.value.busy = false }
+  try { await fileMapping.remove(m.id); forgetSharedFolder(m.id); notice.value = fs.value.revokedSuccess.replace('{name}', m.name || m.id) } catch (e) { sharing.value.error = friendly(e) } finally { sharing.value.busy = false }
 }
 async function menu(on) {
   if (sharing.value.busy) return
@@ -291,11 +291,11 @@ const resetAll = async () => {
 
   <MSheet :model-value="sheet === 'sharing'" :title="fs.title" side="end" :close-label="fs.close" @update:model-value="closeSheet">
     <MGroup>
-      <MItem icon="info" :title="fs.status" :text="!hasTauri ? fs.desktopOnly : sharing.loading ? fs.syncing : listError ? fs.operationFailed : mappings.length ? fs.shareCount.replace('{count}', mappings.length) : fs.notShared">
+      <MItem icon="info" :title="fs.status" :text="!hasTauri ? fs.desktopOnly : sharing.loading ? fs.syncing : listError ? fs.operationFailed : mappings.length ? fs.shareCount.replace('{count}', activeShares) : fs.notShared">
         <template #trail><MIconButton icon="refresh" :label="fs.refresh" :disabled="sharing.loading || sharing.busy || !hasTauri" @click="loadMappings" /></template>
       </MItem>
       <p v-if="listError" class="m-panel-opt__error" role="alert">{{ listError }}</p>
-      <MItem v-for="m in mappings" :key="m.id" icon="folder" :title="m.name || m.id" :text="m.path">
+      <MItem v-for="m in mappings" :key="m.id" :icon="folderProblem(m, fs) ? 'warning' : 'folder'" :title="m.name || m.id" :text="[m.path, folderProblem(m, fs)].filter(Boolean).join(' · ')">
         <template #trail><span class="m-item__count">{{ m.mode === 'readwrite' ? fs.readWrite : fs.readOnly }}</span><MIconButton icon="delete" :label="fs.revoke" :disabled="sharing.busy || sharing.loading" @click="revoking = m" /></template>
       </MItem>
       <MItem action icon="add" :title="fs.sharedFolders" :text="fs.sharedFoldersDesc" :disabled="sharing.busy || sharing.loading || !hasTauri" data-panel-option="sharedFolders" @click="addFolder" />

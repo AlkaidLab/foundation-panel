@@ -334,6 +334,9 @@ export const pt_BR = {
     resetSuccess: "Configurações redefinidas para os padrões"
   },
   fileSharing: {
+    folderMissing: "Pasta não encontrada",
+    folderIsFile: "Um arquivo substituiu esta pasta",
+    confirmFolder: "Selecione a pasta novamente para autorizar o compartilhamento",
     menuStateUnknown: "Não foi possível confirmar o estado do menu de contexto do Explorador de Arquivos.",
     title: "Compartilhamento de pastas",
     status: "Status de compartilhamento",

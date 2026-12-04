@@ -334,6 +334,9 @@ export const de = {
     resetSuccess: "Einstellungen auf Standardwerte zurückgesetzt"
   },
   fileSharing: {
+    folderMissing: "Ordner fehlt",
+    folderIsFile: "Der Ordner wurde durch eine Datei ersetzt",
+    confirmFolder: "Ordner erneut auswählen, um die Freigabe zu bestätigen",
     menuStateUnknown: "Der Status des Explorer-Kontextmenüs konnte nicht bestätigt werden.",
     title: "Ordnerfreigabe",
     status: "Freigabestatus",

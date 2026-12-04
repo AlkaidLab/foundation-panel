@@ -334,6 +334,9 @@ export const fr = {
     resetSuccess: "Paramètres réinitialisés aux valeurs par défaut"
   },
   fileSharing: {
+    folderMissing: "Dossier introuvable",
+    folderIsFile: "Un fichier a remplacé ce dossier",
+    confirmFolder: "Sélectionnez à nouveau ce dossier pour autoriser le partage",
     menuStateUnknown: "Impossible de confirmer l’état du menu contextuel de l’Explorateur.",
     title: "Partage de dossiers",
     status: "Statut de partage",

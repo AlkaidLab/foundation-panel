@@ -334,6 +334,9 @@ export const es = {
     resetSuccess: "Configuración restablecida a los valores predeterminados"
   },
   fileSharing: {
+    folderMissing: "No se encuentra la carpeta",
+    folderIsFile: "Un archivo ha reemplazado esta carpeta",
+    confirmFolder: "Vuelve a seleccionar esta carpeta para autorizar su uso compartido",
     menuStateUnknown: "No se pudo confirmar el estado del menú contextual del Explorador.",
     title: "Compartir carpetas",
     status: "Estado compartido",

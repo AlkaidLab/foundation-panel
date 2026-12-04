@@ -334,6 +334,9 @@ export const ko = {
     resetSuccess: "설정이 기본값으로 재설정됨"
   },
   fileSharing: {
+    folderMissing: "폴더를 찾을 수 없습니다",
+    folderIsFile: "폴더가 파일로 바뀌었습니다",
+    confirmFolder: "공유를 허용하려면 이 폴더를 다시 선택하세요",
     menuStateUnknown: "파일 탐색기 상황에 맞는 메뉴의 상태를 확인할 수 없습니다.",
     title: "폴더 공유",
     status: "공유현황",

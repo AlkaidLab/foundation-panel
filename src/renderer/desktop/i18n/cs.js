@@ -334,6 +334,9 @@ export const cs = {
     resetSuccess: "Nastavení se resetuje na výchozí"
   },
   fileSharing: {
+    folderMissing: "Složka nebyla nalezena",
+    folderIsFile: "Složka byla nahrazena souborem",
+    confirmFolder: "Chcete-li povolit sdílení, vyberte složku znovu",
     menuStateUnknown: "Stav místní nabídky Průzkumníka se nepodařilo ověřit.",
     title: "Sdílení složek",
     status: "Stav sdílení",

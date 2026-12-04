@@ -334,6 +334,9 @@ export const tr = {
     resetSuccess: "Ayarlar varsayılanlara sıfırlandı"
   },
   fileSharing: {
+    folderMissing: "Klasör bulunamadı",
+    folderIsFile: "Klasörün yerinde bir dosya var",
+    confirmFolder: "Paylaşıma izin vermek için klasörü yeniden seçin",
     menuStateUnknown: "Dosya Gezgini bağlam menüsünün durumu doğrulanamadı.",
     title: "Klasör Paylaşımı",
     status: "Paylaşım Durumu",
