@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SPONSORS as ABOUT } from 'foundation-ui/about'
+import { BILIBILI, SPONSORS as ABOUT } from 'foundation-ui/about'
 import { SPONSORS, sponsorUrl } from './sponsors.js'
 
 test('sponsor targets are the team\'s own 爱发电 pages in team order, the same list as the about page', () => {
@@ -17,7 +17,7 @@ test('the tray menu opens the sponsor pages of this list, in the same order, and
   assert.deepEqual(SUPPORT_ROW.sponsors, SPONSORS.map((s) => `sponsor_${s.id}`))
   assert.deepEqual(SUPPORT_ROW.sponsors.map((id) => ITEMS[id].label), SPONSORS.map((s) => s.label))
   for (const s of SPONSORS.filter((entry) => entry.id !== 'wechat')) assert.match(rust, new RegExp(`"sponsor_${s.id}" => utils::open_url_in_browser\\("${s.url.replace(/[.\/]/g, '\\$&')}"\\)`), s.id)
-  assert.match(rust, /BILIBILI_URL: &str = "https:\/\/space\.bilibili\.com\/3690974838524514"/)
+  assert.equal(rust.match(/const BILIBILI_URL: &str = "([^"]+)"/)?.[1], BILIBILI.url)
   assert.match(rust, /STAR_URL: &str = "https:\/\/github\.com\/AlkaidLab\/foundation-sunshine"/)
   assert.match(rust, /"https:\/\/www\.alkaidlab\.cn\/"[\s\S]*"https:\/\/www\.alkaidlab\.com\/"/)
   assert.match(rust, /"sponsor_wechat" => utils::open_url_in_browser\(sponsor_site_url\(&get_current_locale\(\)\)\)/)

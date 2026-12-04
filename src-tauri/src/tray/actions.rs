@@ -5,7 +5,7 @@ const RECOVERY_TIMEOUT: Duration = Duration::from_secs(30);
 
 // The addresses of the support line (help page of the popup menu and the native menu's 帮助 submenu). The website follows the menu language (.cn for Chinese); the Bilibili channel is one address;
 // the sponsor pages are the 爱发电 pages of config/sponsors.js (a Panel test compares them).
-const BILIBILI_URL: &str = "https://space.bilibili.com/3690974838524514";
+const BILIBILI_URL: &str = "https://space.bilibili.com/3747591091129910";
 const STAR_URL: &str = "https://github.com/AlkaidLab/foundation-sunshine";
 
 fn site_url(locale: &str) -> &'static str {
