@@ -221,6 +221,7 @@ import { rtssInstalled, readRtssInstall } from '../composables/rtssInstall.js'
 import { rowKeywords, parseSettingsHash } from 'foundation-ui/settings/index.js'
 import { hasUpdate } from '../composables/updateCheckError.js'
 import { useI18n } from '../desktop/i18n/index.js'
+import { DESKTOP_LOCALES, LOCALE_NAMES } from '../desktop/i18n/merge.js'
 import { PRODUCT_NAME } from '../config/brand.js'
 import { useDualSenseStatus } from '../composables/useDualSenseStatus.js'
 import { useDualSenseText } from '../composables/useDualSenseText.js'
@@ -560,7 +561,11 @@ const currentRow = computed(() => {
   return route
 })
 // the settings of the display and audio rails are not under 主机设置: their path starts with the rail's own name (the category of the entry)
-const settingsPlace = (e) => (e.params?.tab === 'display' || e.params?.tab === 'audio' || e.params?.tab === 'input' ? '' : railLabel('config'))
+const settingsPlace = (e) => (e.route === ROUTES.PANEL_SETTINGS || e.params?.tab === 'display' || e.params?.tab === 'audio' || e.params?.tab === 'input' ? '' : railLabel('config'))
+const localeKeywords = [...new Set([
+  'locale', 'interface language', '界面语言', '中文', '英文', '英语', '英語',
+  ...DESKTOP_LOCALES.flatMap(code => [LOCALE_NAMES[code], guideTexts(code).language]),
+])].join(' ')
 const searchItems = computed(() => [
   ...Object.keys(PAGES)
     // 恢复默认设置 is found as an action (resetSettings): the page is not a second result of the same name
@@ -575,7 +580,8 @@ const searchItems = computed(() => [
   { id: ROUTES.WELCOME, title: guideTexts(locale.value).guide, path: railLabel('help'), icon: 'rocket_launch', route: ROUTES.WELCOME, keywords: 'guide welcome wizard first run setup 向导 引导 首次 新手' },
   // the rail of the window itself (音频, 显示与视频 ...): found by its name; the ones that are pages of their own (米塔 AI, 设置, 帮助) are listed above
   ...rail.value.filter((r) => ['overview', 'stream', 'config', 'input', 'audio', 'display', 'system'].includes(r.id)).map((r) => ({ id: `rail-${r.id}`, title: r.label, path: '', icon: r.icon, route: `rail-${r.id}`, railId: r.id, keywords: '' })),
-  ...settingsList.searchItems.value,
+  { id: 'locale', keyName: 'locale', title: t.value.sidebar.language, path: t.value.sidebar.panelSettings, icon: 'language', route: ROUTES.PANEL_SETTINGS, keywords: localeKeywords },
+  ...settingsList.searchItems.value.filter(item => item.keyName !== 'locale'),
 ])
 // ---- the unified search: one entry in the caption bar (an icon and a full-screen view on a narrow window) over everything a person can look for ----
 const compactSearch = ref(typeof window !== 'undefined' && window.innerWidth < 600)
@@ -780,6 +786,7 @@ const openConfig = (params = { tab: 'general' }) => {
   router.navigate(ROUTES.WEB_CONFIG, params)
 }
 const openSettingsRoute = (item) => {
+  if (item.keyName === 'locale') { router.navigate(ROUTES.PANEL_SETTINGS); return }
   if (item.route === 'appearance' || (item.route === 'config' && item.params?.tab === 'appearance')) router.navigate(ROUTES.CFG_APPEARANCE)
   else if (item.route === 'config') openConfig(item.params)
   else if (item.route === 'password') openRoute(ROUTES.WEB_PASSWORD)
