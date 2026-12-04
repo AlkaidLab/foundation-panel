@@ -640,6 +640,7 @@ jobs:
       contents: write
     env:
       SUNSHINE_PIN_MARKER: " [Sunshine pin]"
+      SUNSHINE_PIN_URL: https://raw.githubusercontent.com/AlkaidLab/foundation-sunshine/master/scripts/installer-inputs.json
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -652,8 +653,7 @@ jobs:
         if: github.repository == 'AlkaidLab/foundation-panel'
         run: |
           set -euo pipefail
-          manifest_url=https://raw.githubusercontent.com/AlkaidLab/foundation-sunshine/master/scripts/installer-inputs.json
-          if ! pin="$(curl -fsSL --retry 2 --max-time 15 "$manifest_url" \
+          if ! pin="$(curl -fsSL --retry 2 --max-time 15 "$SUNSHINE_PIN_URL" \
             | jq -er --arg repo "$GITHUB_REPOSITORY" \
               '.gui | select(.repository == $repo) | .tag | strings | select(test("^v[0-9][A-Za-z0-9._-]*$"))')"; then
             echo "::warning::Skipping pre-release cleanup and replacement because Sunshine's Panel pin could not be read"
@@ -703,7 +703,8 @@ jobs:
               exit 0
             fi
             pinned_title="$(jq -r '.name // .tag_name' <<< "$pinned_release")"
-            # Apply this suffix to a new pre-release before bumping Sunshine's pin.
+            # When bumping a pin, apply the suffix and wait for any running cleanup to
+            # finish. Verify the pinned asset is downloadable before merging the bump.
             # Recording it on the release keeps earlier pins protected after later bumps.
             if jq -e '.prerelease' <<< "$pinned_release" >/dev/null \
               && [[ "$pinned_title" != *"$SUNSHINE_PIN_MARKER" ]]; then
@@ -719,8 +720,22 @@ jobs:
           ' <<< "$releases")"
           if [ -n "$deletions" ]; then
             while IFS= read -r tag; do
-              gh release delete --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag -- "$tag"
-              echo "Deleted old pre-release $tag"
+              if [ -n "$SUNSHINE_PIN" ] && ! curl -fsSL --retry 2 --max-time 15 "$SUNSHINE_PIN_URL" \
+                | jq -e --arg repo "$GITHUB_REPOSITORY" --arg pin "$SUNSHINE_PIN" \
+                  '.gui | .repository == $repo and .tag == $pin' >/dev/null; then
+                echo "::warning::Stopping pre-release cleanup because Sunshine's Panel pin changed or could not be read"
+                exit 0
+              fi
+              if ! candidate="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json name,isPrerelease,isDraft)"; then
+                echo "::warning::Stopping pre-release cleanup because $tag could not be rechecked"
+                exit 0
+              fi
+              if jq -e --arg marker "$SUNSHINE_PIN_MARKER" \
+                '.isDraft == false and .isPrerelease == true and ((.name // "") | endswith($marker) | not)' \
+                >/dev/null <<< "$candidate"; then
+                gh release delete --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag -- "$tag"
+                echo "Deleted old pre-release $tag"
+              fi
             done <<< "$deletions"
           fi
 
