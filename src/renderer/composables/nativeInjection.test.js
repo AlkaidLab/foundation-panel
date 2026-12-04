@@ -15,7 +15,7 @@ test('remote grants cover the injected WebUI integration without unrelated host 
   }
 })
 
-function createHarness({ pathname = '/config', hash = '', embedded = true } = {}) {
+function createHarness({ pathname = '/config', hash = '', embedded = true, storage = new Map() } = {}) {
   const messages = []
   const listeners = {}
   const tabs = []
@@ -51,6 +51,7 @@ function createHarness({ pathname = '/config', hash = '', embedded = true } = {}
     location,
     history,
     URL,
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     MutationObserver: class {
       constructor(callback) {
         mutations = callback
@@ -97,6 +98,26 @@ test('only the trusted native parent enables embedded navigation', () => {
   )
   standalone.sendContext()
   assert.equal(standalone.document.documentElement.dataset.sunshineNavigation, undefined)
+})
+
+test('an embedded page follows the full panel locale and a reload does not trigger another reload', () => {
+  const key = 'foundation-ui.locale'
+  const storage = new Map([[key, 'en']])
+  for (const locale of ['fr', 'zh_TW', 'pt_BR']) {
+    const data = { type: 'locale-sync', locale }
+    const frame = createHarness({ storage })
+    let reloads = 0
+    frame.location.reload = () => { reloads++ }
+    frame.sendContext({ data, source: {} })
+    frame.sendContext({ data, origin: 'https://example.org' })
+    assert.equal(reloads, 0)
+    frame.sendContext({ data })
+    assert.equal(storage.get(key), locale)
+    assert.equal(reloads, 1)
+    const reopened = createHarness({ storage })
+    reopened.location.reload = () => assert.fail('the language already matches')
+    reopened.sendContext({ data })
+  }
 })
 
 test('the Panel no longer drives the WebUI log out: #logout opens nothing and leaves the address alone', () => {

@@ -71,15 +71,22 @@
       document.documentElement.setAttribute('data-bs-theme', theme)
       localStorage.setItem('theme', theme)
     },
-    'locale-sync': () => {
-      // 面板语言变化：语言 cookie 已由代理更新，重载页面按新语言初始化
-      location.reload()
-    },
   }
 
   // 消息监听器
   window.addEventListener('message', (event) => {
     const { data } = event
+    if (data?.type === 'locale-sync') {
+      if (!parentOrigin || window.parent === window || event.source !== window.parent || event.origin !== parentOrigin) return
+      if (typeof data.locale !== 'string' || !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(data.locale)) return
+      try {
+        // WebUI reads this preference before the host locale. A newly loaded frame asks again.
+        if (localStorage.getItem('foundation-ui.locale') === data.locale) return
+        localStorage.setItem('foundation-ui.locale', data.locale)
+      } catch { return }
+      location.reload()
+      return
+    }
     if (data?.type === 'native-navigation-context') {
       handleNavigationContext(event)
       return

@@ -1381,7 +1381,7 @@ fn init_sunshine_user_mode_state<R: Runtime + 'static>(app: &AppHandle<R>) {
     });
 }
 
-fn apply_next_tray_locale<R: Runtime>(app: &AppHandle<R>, locale: &str) -> (u64, String) {
+fn apply_next_tray_locale<R: Runtime>(app: &AppHandle<R>, locale: &str) -> u64 {
     let normalized = normalize_tray_locale(locale);
     let (revision, changed) = {
         let mut current_locale = CURRENT_LOCALE.lock().unwrap();
@@ -1400,14 +1400,14 @@ fn apply_next_tray_locale<R: Runtime>(app: &AppHandle<R>, locale: &str) -> (u64,
         rebuild_tray_menu(app);
     }
 
-    (revision, normalized.to_string())
+    revision
 }
 
 /// 从托盘菜单切换语言
 fn switch_tray_locale<R: Runtime>(app: &AppHandle<R>, locale: &str) {
     info!("🌍 托盘菜单：切换语言为 {}", locale);
-    let (revision, locale) = apply_next_tray_locale(app, locale);
-    let locale_to_persist = locale.clone();
+    let revision = apply_next_tray_locale(app, locale);
+    let locale_to_persist = locale.to_owned();
     tauri::async_runtime::spawn(async move {
         if let Err(error) = persist_latest_locale(revision, locale_to_persist.clone()).await {
             warn!(
@@ -1418,7 +1418,7 @@ fn switch_tray_locale<R: Runtime>(app: &AppHandle<R>, locale: &str) {
     });
     // 所有已打开的 webview 都维护独立的 Vue 状态，需要一起同步。
     let payload = TrayLocaleChangedPayload {
-        locale,
+        locale: locale.to_owned(),
         source: "tray",
         request_id: None,
         revision,
@@ -1565,7 +1565,7 @@ pub async fn set_locale_preferences(
     request_id: Option<String>,
 ) -> Result<(), String> {
     info!("🌍 前端同步 UI 与托盘语言: {}", locale);
-    let (revision, locale) = apply_next_tray_locale(&app, &locale);
+    let revision = apply_next_tray_locale(&app, &locale);
     if !persist_latest_locale(revision, locale.clone()).await? {
         return Ok(());
     }
