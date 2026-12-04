@@ -334,6 +334,7 @@ export const tr = {
     resetSuccess: "Ayarlar varsayılanlara sıfırlandı"
   },
   fileSharing: {
+    menuStateUnknown: "Dosya Gezgini bağlam menüsünün durumu doğrulanamadı.",
     title: "Klasör Paylaşımı",
     status: "Paylaşım Durumu",
     statusDesc: "Explorer paylaşımı salt okunur erişimi kullanır ve yalnızca eşleştirilmiş cihazlara izin verir",

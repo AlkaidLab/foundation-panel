@@ -334,6 +334,7 @@ export const ko = {
     resetSuccess: "설정이 기본값으로 재설정됨"
   },
   fileSharing: {
+    menuStateUnknown: "파일 탐색기 상황에 맞는 메뉴의 상태를 확인할 수 없습니다.",
     title: "폴더 공유",
     status: "공유현황",
     statusDesc: "Explorer 공유는 읽기 전용 액세스를 사용하며 페어링된 장치만 허용합니다.",

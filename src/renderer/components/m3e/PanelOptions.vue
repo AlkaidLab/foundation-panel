@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, unref, watch } from 'vue'
 import { useNotify, MButton, MChoiceItem, MDialog, MExpertItem, MFooter, MGroup, MIcon, MIconButton, MItem, MPathItem, MSection, MSeg, MSheet, MSnackbar, MSwitchItem, MSwitch, useAppearance } from 'foundation-ui/vue'
 import { useI18n } from '../../desktop/i18n/index.js'
-import { defaultDesktopSettings, desktopSettings, failureReason, loadDesktopSettings, saveDesktopSettings } from '../../desktop/composables/useDesktopSettings.js'
+import { defaultDesktopSettings, desktopSettings, desktopSettingsStatus, failureReason, loadDesktopSettings, saveDesktopSettings } from '../../desktop/composables/useDesktopSettings.js'
 import { bigScreenSettings, defaultBigScreenSettings, setBigScreenSetting } from '../../desktop/composables/useBigScreenSettings.js'
 import { useLaunchHelpers } from '../../desktop/composables/useLaunchHelpers.js'
 import { useDesktopPet } from '../../composables/useDesktopPet.js'
@@ -56,7 +56,6 @@ onMounted(async () => {
   void pinPromptStore.read().then((value) => { pinPrompt.value = value })
   loadDesktopLaunch()
   await loadDesktopSettings()
-  if (sheet.value === 'sharing') loadMappings()
 })
 
 async function set(key, value) {
@@ -108,12 +107,16 @@ const browseTool = (id) => async () => {
 // ---- shared folders ----
 const fs = computed(() => t.value.fileSharing)
 const mappings = ref([])
+const listError = ref('')
+const menuError = ref('')
+const registered = computed(() => desktopSettingsStatus.value?.fileMappingMenuRegistered)
 const sharing = ref({ loading: false, busy: false, error: '' })
 const friendly = (e) => String(e?.message || e || fs.value.operationFailed)
 async function loadMappings() {
   if (!hasTauri.value) { mappings.value = []; return }
-  sharing.value.loading = true; sharing.value.error = ''
-  try { mappings.value = await fileMapping.list() } catch (e) { mappings.value = []; sharing.value.error = friendly(e) } finally { sharing.value.loading = false }
+  sharing.value.loading = true
+  listError.value = ''
+  try { mappings.value = await fileMapping.list() } catch (e) { mappings.value = []; listError.value = friendly(e) } finally { sharing.value.loading = false }
 }
 async function addFolder() {
   sharing.value.busy = true; sharing.value.error = ''
@@ -134,10 +137,27 @@ async function revoke() {
   try { await fileMapping.remove(m.id); mappings.value = mappings.value.filter((x) => x.id !== m.id); notice.value = fs.value.revokedSuccess.replace('{name}', m.name || m.id) } catch (e) { sharing.value.error = friendly(e) } finally { sharing.value.busy = false }
 }
 async function menu(on) {
+  if (sharing.value.busy) return
   sharing.value.busy = true
-  try { on ? await fileMapping.installMenu() : await fileMapping.uninstallMenu(); notice.value = on ? fs.value.menuInstalled : fs.value.menuRemoved } catch (e) { sharing.value.error = friendly(e) } finally { sharing.value.busy = false }
+  menuError.value = ''
+  try {
+    if (on) await fileMapping.installMenu()
+    else await fileMapping.uninstallMenu()
+    await loadDesktopSettings()
+    if (registered.value === on) notice.value = on ? fs.value.menuInstalled : fs.value.menuRemoved
+    else if (registered.value != null) menuError.value = fs.value.operationFailed
+  } catch (e) {
+    menuError.value = friendly(e)
+    await loadDesktopSettings()
+  } finally { sharing.value.busy = false }
 }
-const openSharing = () => { open('sharing'); loadMappings() }
+const openSharing = () => open('sharing')
+watch([sheet, hasTauri], ([current, ready]) => {
+  if (current !== 'sharing' || !ready) return
+  menuError.value = ''
+  void loadDesktopSettings()
+  if (!sharing.value.loading && !sharing.value.busy) void loadMappings()
+})
 
 // ---- desktop pet ----
 const { petEnabled, isObserving, observeInterval, pokeFailed, startObserving, stopObserving, setIntervalSeconds, poke } = useDesktopPet()
@@ -207,7 +227,13 @@ const X = computed(() => EXPERT[expertCode(props.locale)] || EXPERT.en)
 const logOptions = computed(() => ['error', 'warn', 'info', 'debug'].map((value) => ({ value, label: value.toUpperCase() })))
 const reset = (key) => set(key, defaultDesktopSettings[key])
 const resetAll = async () => {
-  try { await saveDesktopSettings({ ...defaultDesktopSettings }) } catch { /* the notice below */ }
+  try {
+    const result = await saveDesktopSettings({ ...defaultDesktopSettings })
+    if (result.status?.fileMappingMenuRegistered !== undefined && !result.settings.fileMappingMenuEnabled) {
+      await fileMapping.installMenu()
+      await loadDesktopSettings()
+    }
+  } catch (e) { notice.value = friendly(e); return }
   for (const [k, v] of Object.entries(defaultBigScreenSettings)) setBigScreenSetting(k, v)
   notice.value = st.value.resetSuccess
 }
@@ -265,18 +291,26 @@ const resetAll = async () => {
 
   <MSheet :model-value="sheet === 'sharing'" :title="fs.title" side="end" :close-label="fs.close" @update:model-value="closeSheet">
     <MGroup>
-      <MItem icon="info" :title="fs.status" :text="!hasTauri ? fs.desktopOnly : sharing.loading ? fs.syncing : mappings.length ? fs.shareCount.replace('{count}', mappings.length) : fs.notShared">
-        <template #trail><MIconButton icon="refresh" :label="fs.refresh" :disabled="sharing.loading || !hasTauri" @click="loadMappings" /></template>
+      <MItem icon="info" :title="fs.status" :text="!hasTauri ? fs.desktopOnly : sharing.loading ? fs.syncing : listError ? fs.operationFailed : mappings.length ? fs.shareCount.replace('{count}', mappings.length) : fs.notShared">
+        <template #trail><MIconButton icon="refresh" :label="fs.refresh" :disabled="sharing.loading || sharing.busy || !hasTauri" @click="loadMappings" /></template>
       </MItem>
+      <p v-if="listError" class="m-panel-opt__error" role="alert">{{ listError }}</p>
       <MItem v-for="m in mappings" :key="m.id" icon="folder" :title="m.name || m.id" :text="m.path">
-        <template #trail><span class="m-item__count">{{ m.mode === 'readwrite' ? fs.readWrite : fs.readOnly }}</span><MIconButton icon="delete" :label="fs.revoke" :disabled="sharing.busy" @click="revoking = m" /></template>
+        <template #trail><span class="m-item__count">{{ m.mode === 'readwrite' ? fs.readWrite : fs.readOnly }}</span><MIconButton icon="delete" :label="fs.revoke" :disabled="sharing.busy || sharing.loading" @click="revoking = m" /></template>
       </MItem>
-      <MItem action icon="add" :title="fs.sharedFolders" :text="fs.sharedFoldersDesc" :disabled="sharing.busy || !hasTauri" data-panel-option="sharedFolders" @click="addFolder" />
+      <MItem action icon="add" :title="fs.sharedFolders" :text="fs.sharedFoldersDesc" :disabled="sharing.busy || sharing.loading || !hasTauri" data-panel-option="sharedFolders" @click="addFolder" />
+      <p v-if="sharing.error" class="m-panel-opt__error" role="alert">{{ sharing.error }}</p>
       <MItem icon="link" :title="fs.explorerMenu" :text="fs.explorerMenuDesc" data-panel-option="explorerMenu">
-        <template #trail><MButton variant="tonal" size="sm" :disabled="sharing.busy || !hasTauri" @click="menu(true)">{{ fs.enable }}</MButton><MButton variant="text" size="sm" :disabled="sharing.busy || !hasTauri" @click="menu(false)">{{ fs.disable }}</MButton></template>
+        <template #trail>
+          <MButton :variant="registered === true ? 'tonal' : 'text'" :aria-pressed="registered === true" size="sm" :disabled="sharing.busy || !hasTauri" @click="menu(true)">{{ fs.enable }}</MButton>
+          <MButton :variant="registered === false ? 'tonal' : 'text'" :aria-pressed="registered === false" size="sm" :disabled="sharing.busy || !hasTauri" @click="menu(false)">{{ fs.disable }}</MButton>
+        </template>
+      </MItem>
+      <MItem v-if="hasTauri && registered == null" :title="fs.menuStateUnknown">
+        <template #trail><MIconButton icon="refresh" :label="fs.refresh" :disabled="sharing.busy" @click="loadDesktopSettings" /></template>
       </MItem>
     </MGroup>
-    <p v-if="sharing.error" class="m-panel-opt__error" role="alert">{{ sharing.error }}</p>
+    <p v-if="menuError" class="m-panel-opt__error" role="alert">{{ menuError }}</p>
     <MFooter>{{ fs.readOnly }} · {{ fs.pairedOnly }} · {{ fs.blockLinks }}</MFooter>
   </MSheet>
 

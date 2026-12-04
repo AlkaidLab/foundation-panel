@@ -63,6 +63,7 @@ export async function loadDesktopSettings() {
     persistLocal(desktopSettings.value)
   } catch {
     desktopSettings.value = loadLocal()
+    desktopSettingsStatus.value = null
   }
   return desktopSettings.value
 }
