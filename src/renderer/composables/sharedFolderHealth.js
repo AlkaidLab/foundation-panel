@@ -2,12 +2,19 @@ import { ref } from 'vue'
 import { fileMapping } from '../tauri-adapter.js'
 
 export const sharedFolders = ref([])
+export const sharedFolderListError = ref(null)
 let generation = 0
 
 export async function refreshSharedFolders() {
   const request = ++generation
-  const rows = await fileMapping.list()
-  if (request === generation) sharedFolders.value = rows
+  try {
+    const rows = await fileMapping.list()
+    if (request !== generation) return
+    sharedFolders.value = rows
+    sharedFolderListError.value = null
+  } catch (error) {
+    if (request === generation) sharedFolderListError.value = error ?? new Error()
+  }
 }
 
 export function forgetSharedFolder(id) {

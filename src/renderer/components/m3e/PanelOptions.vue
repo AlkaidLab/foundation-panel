@@ -8,7 +8,7 @@ import { useLaunchHelpers } from '../../desktop/composables/useLaunchHelpers.js'
 import { useDesktopPet } from '../../composables/useDesktopPet.js'
 import { INTERVAL_PRESETS, JITTER_PRESETS, VISION_INTERVAL_PRESETS, usePetSpeech } from '../../composables/usePetSpeech.js'
 import { usePanelPart } from '../../composables/panelParts.js'
-import { sharedFolders as mappings, refreshSharedFolders, forgetSharedFolder, folderProblem } from '../../composables/sharedFolderHealth.js'
+import { sharedFolders as mappings, sharedFolderListError, refreshSharedFolders, forgetSharedFolder, folderProblem } from '../../composables/sharedFolderHealth.js'
 import { isTauriRuntime } from '../../desktop/composables/useTauri.js'
 import { openBigScreenWithNotice } from '../../composables/openBigScreen.js'
 import { fillHint } from '../../desktop/composables/padGlyphs.js'
@@ -108,7 +108,7 @@ const browseTool = (id) => async () => {
 // ---- shared folders ----
 const fs = computed(() => t.value.fileSharing)
 const activeShares = computed(() => mappings.value.filter(row => !folderProblem(row, fs.value)).length)
-const listError = ref('')
+const listError = computed(() => sharedFolderListError.value == null ? '' : friendly(sharedFolderListError.value))
 const menuError = ref('')
 const registered = computed(() => desktopSettingsStatus.value?.fileMappingMenuRegistered)
 const sharing = ref({ loading: false, busy: false, error: '' })
@@ -116,8 +116,7 @@ const friendly = (e) => String(e?.message || e || fs.value.operationFailed)
 async function loadMappings() {
   if (!hasTauri.value) return
   sharing.value.loading = true
-  listError.value = ''
-  try { await refreshSharedFolders() } catch (e) { listError.value = friendly(e) } finally { sharing.value.loading = false }
+  try { await refreshSharedFolders() } finally { sharing.value.loading = false }
 }
 async function addFolder() {
   sharing.value.busy = true; sharing.value.error = ''
@@ -292,7 +291,7 @@ const resetAll = async () => {
 
   <MSheet :model-value="sheet === 'sharing'" :title="fs.title" side="end" :close-label="fs.close" @update:model-value="closeSheet">
     <MGroup>
-      <MItem icon="info" :title="fs.status" :text="!hasTauri ? fs.desktopOnly : sharing.loading ? fs.syncing : listError ? fs.operationFailed : activeShares ? fs.shareCount.replace('{count}', activeShares) : fs.notShared">
+      <MItem icon="info" :title="fs.status" :text="!hasTauri ? fs.desktopOnly : sharing.loading ? fs.syncing : listError ? fs.operationFailed : mappings.length ? fs.shareCount.replace('{count}', activeShares) : fs.notShared">
         <template #trail><MIconButton icon="refresh" :label="fs.refresh" :disabled="sharing.loading || sharing.busy || !hasTauri" @click="loadMappings" /></template>
       </MItem>
       <p v-if="listError" class="m-panel-opt__error" role="alert">{{ listError }}</p>

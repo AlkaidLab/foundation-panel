@@ -946,7 +946,7 @@ let checkingFolders = false
 async function checkSharedFolders() {
   if (document.hidden || hostUnusable.value || checkingFolders) return
   checkingFolders = true
-  try { await refreshSharedFolders() } catch { /* keep the last confirmed state while the host is unavailable */ }
+  try { await refreshSharedFolders() }
   finally { checkingFolders = false }
 }
 let folderTimer
