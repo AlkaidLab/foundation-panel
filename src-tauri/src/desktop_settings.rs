@@ -144,12 +144,16 @@ fn save_desktop_settings_to_disk(settings: &DesktopSettings) -> Result<(), Strin
 pub fn set_file_mapping_menu_enabled(enabled: bool) -> Result<(), String> {
     let _settings_guard = lock_desktop_settings();
     let mut settings = load_desktop_settings_from_disk();
-    crate::shell_context_menu::apply_file_mapping_menu(enabled)?;
     let previous = settings.file_mapping_menu_enabled;
     settings.file_mapping_menu_enabled = enabled;
-    if let Err(error) = save_desktop_settings_to_disk(&settings) {
-        if let Err(rollback) = crate::shell_context_menu::apply_file_mapping_menu(previous) {
-            log::warn!("Failed to restore Explorer folder menu: {rollback}");
+    // Persist first: a failed settings write must leave even a partially registered menu intact.
+    save_desktop_settings_to_disk(&settings)?;
+    if let Err(error) = crate::shell_context_menu::apply_file_mapping_menu(enabled) {
+        if previous != enabled {
+            settings.file_mapping_menu_enabled = previous;
+            if let Err(rollback) = save_desktop_settings_to_disk(&settings) {
+                return Err(format!("{error}; failed to restore menu preference: {rollback}"));
+            }
         }
         return Err(error);
     }

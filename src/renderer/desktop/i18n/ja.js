@@ -334,6 +334,7 @@ export const ja = {
     resetSuccess: "設定がデフォルトにリセットされる"
   },
   fileSharing: {
+    menuStateUnknown: "エクスプローラーのコンテキストメニューの状態を確認できません。",
     title: "フォルダーの共有",
     status: "共有ステータス",
     statusDesc: "Explorer の共有では読み取り専用アクセスが使用され、ペアリングされたデバイスのみが許可されます",

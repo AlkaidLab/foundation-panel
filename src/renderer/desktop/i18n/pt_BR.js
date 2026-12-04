@@ -334,6 +334,7 @@ export const pt_BR = {
     resetSuccess: "Configurações redefinidas para os padrões"
   },
   fileSharing: {
+    menuStateUnknown: "Não foi possível confirmar o estado do menu de contexto do Explorador de Arquivos.",
     title: "Compartilhamento de pastas",
     status: "Status de compartilhamento",
     statusDesc: "O compartilhamento do Explorer usa acesso somente leitura e permite apenas dispositivos emparelhados",

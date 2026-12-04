@@ -334,6 +334,7 @@ export const cs = {
     resetSuccess: "Nastavení se resetuje na výchozí"
   },
   fileSharing: {
+    menuStateUnknown: "Stav místní nabídky Průzkumníka se nepodařilo ověřit.",
     title: "Sdílení složek",
     status: "Stav sdílení",
     statusDesc: "Sdílení Průzkumníka využívá přístup pouze pro čtení a umožňuje pouze spárovaná zařízení",

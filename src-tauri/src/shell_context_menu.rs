@@ -66,7 +66,12 @@ fn folder_menu_state(root: &winreg::RegKey) -> std::io::Result<Option<bool>> {
     let mut registered = 0;
     for (key, _) in FOLDER_VERBS {
         match root.open_subkey(key) {
-            Ok(_) => registered += 1,
+            Ok(verb) => match verb.open_subkey("command").and_then(|key| key.get_value::<String, _>("")) {
+                Ok(command) if !command.trim().is_empty() => registered += 1,
+                Ok(_) => return Ok(None),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(e) => return Err(e),
+            },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(e),
         }
@@ -169,8 +174,17 @@ mod tests {
         let path = format!(r"Software\SunshineGuiMenuTest-{}", uuid::Uuid::new_v4());
         let (root, _) = hkcu.create_subkey(&path).unwrap();
         assert_eq!(folder_menu_state(&root).unwrap(), Some(false));
-        for (index, (key, _)) in FOLDER_VERBS.iter().enumerate() {
+        for (key, _) in FOLDER_VERBS {
             root.create_subkey(key).unwrap();
+        }
+        assert_eq!(folder_menu_state(&root).unwrap(), None);
+        for (index, (key, _)) in FOLDER_VERBS.iter().enumerate() {
+            let verb = root.open_subkey_with_flags(key, winreg::enums::KEY_WRITE).unwrap();
+            let (cmd, _) = verb.create_subkey("command").unwrap();
+            assert_eq!(folder_menu_state(&root).unwrap(), None);
+            cmd.set_value("", &"  ").unwrap();
+            assert_eq!(folder_menu_state(&root).unwrap(), None);
+            cmd.set_value("", &"test-command").unwrap();
             assert_eq!(folder_menu_state(&root).unwrap(), (index == 1).then_some(true));
         }
         for (key, _) in FOLDER_VERBS {

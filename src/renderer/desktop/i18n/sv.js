@@ -334,6 +334,7 @@ export const sv = {
     resetSuccess: "Inställningarna återställs till standardinställningarna"
   },
   fileSharing: {
+    menuStateUnknown: "Det gick inte att bekräfta statusen för Utforskarens snabbmeny.",
     title: "Mappdelning",
     status: "Delningsstatus",
     statusDesc: "Utforskardelning använder skrivskyddad åtkomst och tillåter endast ihopparade enheter",

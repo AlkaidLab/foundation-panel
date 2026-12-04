@@ -145,7 +145,7 @@ async function menu(on) {
     else await fileMapping.uninstallMenu()
     await loadDesktopSettings()
     if (registered.value === on) notice.value = on ? fs.value.menuInstalled : fs.value.menuRemoved
-    else menuError.value = fs.value.operationFailed
+    else if (registered.value != null) menuError.value = fs.value.operationFailed
   } catch (e) {
     menuError.value = friendly(e)
     await loadDesktopSettings()
@@ -305,6 +305,9 @@ const resetAll = async () => {
           <MButton :variant="registered === true ? 'tonal' : 'text'" :aria-pressed="registered === true" size="sm" :disabled="sharing.busy || !hasTauri" @click="menu(true)">{{ fs.enable }}</MButton>
           <MButton :variant="registered === false ? 'tonal' : 'text'" :aria-pressed="registered === false" size="sm" :disabled="sharing.busy || !hasTauri" @click="menu(false)">{{ fs.disable }}</MButton>
         </template>
+      </MItem>
+      <MItem v-if="hasTauri && registered == null" :title="fs.menuStateUnknown">
+        <template #trail><MIconButton icon="refresh" :label="fs.refresh" :disabled="sharing.busy" @click="loadDesktopSettings" /></template>
       </MItem>
     </MGroup>
     <p v-if="menuError" class="m-panel-opt__error" role="alert">{{ menuError }}</p>

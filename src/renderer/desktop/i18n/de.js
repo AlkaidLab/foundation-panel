@@ -334,6 +334,7 @@ export const de = {
     resetSuccess: "Einstellungen auf Standardwerte zurückgesetzt"
   },
   fileSharing: {
+    menuStateUnknown: "Der Status des Explorer-Kontextmenüs konnte nicht bestätigt werden.",
     title: "Ordnerfreigabe",
     status: "Freigabestatus",
     statusDesc: "Die Explorer-Freigabe verwendet schreibgeschützten Zugriff und lässt nur gekoppelte Geräte zu",

@@ -348,6 +348,7 @@ export const en = {
 
   // === File Sharing ===
   fileSharing: {
+    menuStateUnknown: "Could not confirm the Explorer context menu state.",
     title: 'Folder Sharing',
     status: 'Sharing Status',
     statusDesc: 'Explorer sharing uses read-only access and only allows paired devices',

@@ -345,6 +345,7 @@ export const zh_TW = {
 
   // === 資料夾共享 ===
   fileSharing: {
+    menuStateUnknown: "無法確認檔案總管快顯功能表的狀態。",
     title: '資料夾共享',
     status: '共享狀態',
     statusDesc: '右鍵共享使用只讀許可權，僅允許已配對裝置訪問',

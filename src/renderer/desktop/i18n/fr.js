@@ -334,6 +334,7 @@ export const fr = {
     resetSuccess: "Paramètres réinitialisés aux valeurs par défaut"
   },
   fileSharing: {
+    menuStateUnknown: "Impossible de confirmer l’état du menu contextuel de l’Explorateur.",
     title: "Partage de dossiers",
     status: "Statut de partage",
     statusDesc: "Le partage de l'Explorateur utilise un accès en lecture seule et autorise uniquement les appareils couplés",

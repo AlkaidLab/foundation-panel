@@ -334,6 +334,7 @@ export const es = {
     resetSuccess: "Configuración restablecida a los valores predeterminados"
   },
   fileSharing: {
+    menuStateUnknown: "No se pudo confirmar el estado del menú contextual del Explorador.",
     title: "Compartir carpetas",
     status: "Estado compartido",
     statusDesc: "Compartir Explorer utiliza acceso de solo lectura y solo permite dispositivos emparejados",

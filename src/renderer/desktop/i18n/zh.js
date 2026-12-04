@@ -348,6 +348,7 @@ export const zh = {
 
   // === 文件夹共享 ===
   fileSharing: {
+    menuStateUnknown: "无法确认资源管理器右键菜单的状态。",
     title: '文件夹共享',
     status: '共享状态',
     statusDesc: '右键共享使用只读权限，仅允许已配对设备访问',

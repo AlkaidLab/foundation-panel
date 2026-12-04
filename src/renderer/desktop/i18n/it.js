@@ -334,6 +334,7 @@ export const it = {
     resetSuccess: "Le impostazioni vengono ripristinate ai valori predefiniti"
   },
   fileSharing: {
+    menuStateUnknown: "Impossibile verificare lo stato del menu contestuale di Esplora file.",
     title: "Condivisione cartelle",
     status: "Stato di condivisione",
     statusDesc: "La condivisione di Explorer utilizza l'accesso di sola lettura e consente solo i dispositivi associati",

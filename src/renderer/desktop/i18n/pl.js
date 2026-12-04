@@ -334,6 +334,7 @@ export const pl = {
     resetSuccess: "Ustawienia zresetowane do wartości domyślnych"
   },
   fileSharing: {
+    menuStateUnknown: "Nie udało się potwierdzić stanu menu kontekstowego Eksploratora.",
     title: "Udostępnianie folderów",
     status: "Stan udostępniania",
     statusDesc: "Udostępnianie Eksploratora korzysta z dostępu tylko do odczytu i umożliwia korzystanie tylko z sparowanych urządzeń",
