@@ -334,6 +334,9 @@ export const sv = {
     resetSuccess: "Inställningarna återställs till standardinställningarna"
   },
   fileSharing: {
+    folderMissing: "Mappen saknas",
+    folderIsFile: "Mappen har ersatts av en fil",
+    confirmFolder: "Välj mappen igen för att tillåta delning",
     menuStateUnknown: "Det gick inte att bekräfta statusen för Utforskarens snabbmeny.",
     title: "Mappdelning",
     status: "Delningsstatus",

@@ -335,6 +335,9 @@ export const en_US = {
     "resetSuccess": "Settings reset to defaults"
   },
   "fileSharing": {
+    folderMissing: "Folder is missing",
+    folderIsFile: "A file has replaced this folder",
+    confirmFolder: "Choose this folder again to authorize sharing",
     "menuStateUnknown": "Could not confirm the Explorer context menu state.",
     "title": "Folder Sharing",
     "status": "Sharing Status",

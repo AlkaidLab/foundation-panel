@@ -348,6 +348,9 @@ export const zh = {
 
   // === 文件夹共享 ===
   fileSharing: {
+    folderMissing: "目录不存在",
+    folderIsFile: "原目录已被文件替换",
+    confirmFolder: "请重新选择此目录以确认共享",
     menuStateUnknown: "无法确认资源管理器右键菜单的状态。",
     title: '文件夹共享',
     status: '共享状态',

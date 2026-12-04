@@ -334,6 +334,9 @@ export const pl = {
     resetSuccess: "Ustawienia zresetowane do wartości domyślnych"
   },
   fileSharing: {
+    folderMissing: "Nie znaleziono folderu",
+    folderIsFile: "Folder zastąpiono plikiem",
+    confirmFolder: "Wybierz folder ponownie, aby zezwolić na udostępnianie",
     menuStateUnknown: "Nie udało się potwierdzić stanu menu kontekstowego Eksploratora.",
     title: "Udostępnianie folderów",
     status: "Stan udostępniania",

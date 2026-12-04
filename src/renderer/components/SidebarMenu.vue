@@ -209,6 +209,7 @@ import { createUtilityTools } from '../composables/toolsRegistry.js'
 import { ROUTES, PAGES, APPEARANCE_ROUTES, routeForWebPath, routeOfPlace, webPathOf, isPhone } from '../composables/useRouter.js'
 import { framedMove } from '../composables/frameFollow.js'
 import { PANEL_PAGE_PATHS, requestPanelPage } from '../composables/panelParts.js'
+import { sharedFolders, refreshSharedFolders, updateFolderNotice } from '../composables/sharedFolderHealth.js'
 import { proxyBlock } from '../composables/proxyBlock.js'
 import { hostData } from '../composables/hostData.js'
 import { createGuideData } from '../composables/guideData.js'
@@ -936,6 +937,29 @@ const openPanelPage = (page) => {
   if (PANEL_PAGE_PATHS[page]) emit('webui-navigate', PANEL_PAGE_PATHS[page])
   router.navigate(route)
 }
+
+// Use the same snapshot as the sharing sheet so a repair or revocation clears the bell immediately.
+watch([sharedFolders, () => t.value.fileSharing], ([rows, strings]) => {
+  updateFolderNotice(useNotify(), rows, strings, () => openPanelPage('file-sharing'))
+}, { immediate: true })
+let checkingFolders = false
+async function checkSharedFolders() {
+  if (document.hidden || hostUnusable.value || checkingFolders) return
+  checkingFolders = true
+  try { await refreshSharedFolders() } catch { /* keep the last confirmed state while the host is unavailable */ }
+  finally { checkingFolders = false }
+}
+let folderTimer
+onMounted(() => {
+  void checkSharedFolders()
+  folderTimer = setInterval(checkSharedFolders, 60000)
+  document.addEventListener('visibilitychange', checkSharedFolders)
+})
+watch(hostUnusable, blocked => { if (!blocked) void checkSharedFolders() })
+onBeforeUnmount(() => {
+  clearInterval(folderTimer)
+  document.removeEventListener('visibilitychange', checkSharedFolders)
+})
 defineExpose({
   openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, openPanelPage, openStartGuide,
   goHome, checkForUpdates: handleCheckForUpdates, router, followFrame,

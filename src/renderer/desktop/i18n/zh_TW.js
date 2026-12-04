@@ -345,6 +345,9 @@ export const zh_TW = {
 
   // === 資料夾共享 ===
   fileSharing: {
+    folderMissing: "資料夾不存在",
+    folderIsFile: "原資料夾已被檔案取代",
+    confirmFolder: "請重新選擇此資料夾以確認共用",
     menuStateUnknown: "無法確認檔案總管快顯功能表的狀態。",
     title: '資料夾共享',
     status: '共享狀態',
