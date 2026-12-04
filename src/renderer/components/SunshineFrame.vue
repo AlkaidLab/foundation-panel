@@ -49,7 +49,7 @@ import { SEARCH_INDEX } from '@settings-data'
 import { parseSettingsHash } from 'foundation-ui/settings/index.js'
 
 invoke('main_panel_loading').catch(() => {})
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // Refs
 const loading = ref(true)
@@ -293,6 +293,7 @@ const createMessageHandler = () => {
         source: 'sunshine-control-panel',
         unified: true,
       })
+      replyToSunshine(event, { type: 'locale-sync', locale: locale.value })
     },
     'path-update': (data) => {
       currentPath.value = data.path
@@ -481,17 +482,6 @@ const setupWindowStateMonitor = async (currentWindow) => {
   return visibilityHandler
 }
 
-// 语言切换时刷新 iframe 以应用新 locale
-const handleLocaleChanged = () => {
-  if (sunshineUrl.value && sunshineUrl.value !== 'about:blank') {
-    beginLoading()
-    // 记住当前页面路径，通过 about:blank 中转刷新（避免跨域限制）
-    const targetUrl = proxyBase ? proxyBase + currentPath.value : sunshineUrl.value
-    sunshineUrl.value = 'about:blank'
-    setTimeout(() => { sunshineUrl.value = targetUrl }, 50)
-  }
-}
-
 // Lifecycle
 // the frame follows the panel's root element: a new wallpaper colour, light or dark, the picture on or off
 let rootFollow = null
@@ -506,6 +496,10 @@ const offlineWatch = createOfflineWatch({
 })
 // the origin a message to the frame can be sent to: an http(s) address only ('' for about:blank and any custom scheme, whose origin is 'null': postMessage(message, 'null') throws a SyntaxError)
 const frameOrigin = () => { try { const url = new URL(sunshineUrl.value || sunshineIframe.value?.src || '', window.location.href); return /^https?:$/.test(url.protocol) ? url.origin : '' } catch { return '' } }
+watch(locale, (value) => {
+  const origin = frameOrigin()
+  if (origin) sunshineIframe.value?.contentWindow?.postMessage({ type: 'locale-sync', locale: value }, origin)
+})
 
 const panelVisitActive = ref(false)
 let panelVisit
@@ -513,7 +507,6 @@ onUnmounted(() => {
   panelVisit?.dispose()
   rootFollow?.stop()
   window.removeEventListener('navigate-frame', handleNavigateFrame)
-  window.removeEventListener('locale-changed', handleLocaleChanged)
   if (messageHandler) window.removeEventListener('message', messageHandler)
   if (visibilityHandlerRef) document.removeEventListener('visibilitychange', visibilityHandlerRef)
   if (pollTimer) clearInterval(pollTimer)
@@ -528,7 +521,6 @@ onMounted(async () => {
   panelVisit = listenForPanelReturn(active => { panelVisitActive.value = active })
   rootFollow = followRoot(() => sunshineIframe.value, frameOrigin)
   window.addEventListener('navigate-frame', handleNavigateFrame)
-  window.addEventListener('locale-changed', handleLocaleChanged)
 
   try {
     if (!await proxyGate.run()) return

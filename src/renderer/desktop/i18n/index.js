@@ -199,11 +199,7 @@ async function listenTrayLocaleChanged() {
         currentChoice.value = normalizeDesktopLocale(eventLocale); writeLocalePref(currentChoice.value)
       }
 
-      updateCurrentLocale(eventLocale, true).then(() => {
-        window.dispatchEvent(new CustomEvent('locale-changed', {
-          detail: { locale: normalizeDesktopLocale(eventLocale) },
-        }))
-      })
+      updateCurrentLocale(eventLocale, true)
     })
   } catch {
     // 非 Tauri 环境，忽略
@@ -217,27 +213,13 @@ listenTrayLocaleChanged()
 window.addEventListener('storage', (event) => {
   if (event.key !== 'language' || !event.newValue) return
   updateCurrentLocale(event.newValue)
-  // 另一个窗口切换了语言：同步本窗口已打开的内嵌 WebUI 页面（语言 cookie 已由发起窗口写入代理状态）
-  notifyEmbeddedPages(normalizeDesktopLocale(event.newValue))
 })
-
-// 面板语言变化后，让已打开的内嵌 WebUI 页面立即跟随（代理上的语言 cookie 已同步更新）。
-function notifyEmbeddedPages(locale) {
-  document.querySelectorAll('iframe').forEach((iframe) => {
-    try {
-      iframe.contentWindow?.postMessage({ type: 'locale-sync', locale }, '*')
-    } catch {
-      // 跨域限制，忽略
-    }
-  })
-}
 
 // 用户明确切换时，通过同一条命令更新 Sunshine UI 和托盘语言。
 async function syncLocalePreferences(locale, requestId) {
   try {
     const { invoke } = await import('@tauri-apps/api/core')
     await invoke('set_locale_preferences', { locale, requestId })
-    notifyEmbeddedPages(locale)
   } catch (error) {
     console.warn('Failed to sync locale preferences:', error)
   }
