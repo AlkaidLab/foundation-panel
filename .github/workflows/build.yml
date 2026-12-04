@@ -628,8 +628,8 @@ jobs:
 
   # Automatic pre-releases (panel-gha-auto-prerelease): a push to main publishes the shipped
   # build as a pre-release, so prerelease-channel users always get the newest main build and
-  # the Latest badge stays with stable releases. Pre-releases older than the two newest are
-  # deleted with their tags.
+  # the Latest badge stays with stable releases. Keep the two newest and the releases
+  # pinned by Sunshine's installer.
   auto-prerelease:
     name: Publish automatic pre-release
     needs: [changes, windows-release]
@@ -638,6 +638,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      SUNSHINE_PIN_MARKER: " [Sunshine pin]"
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -645,35 +647,82 @@ jobs:
           name: sunshine-gui-windows-x64
           path: dist
 
+      - name: Read Sunshine's Panel pin
+        id: sunshine
+        if: github.repository == 'AlkaidLab/foundation-panel'
+        run: |
+          set -euo pipefail
+          manifest_url=https://raw.githubusercontent.com/AlkaidLab/foundation-sunshine/master/scripts/installer-inputs.json
+          if ! pin="$(curl -fsSL --retry 2 --max-time 15 "$manifest_url" \
+            | jq -er --arg repo "$GITHUB_REPOSITORY" \
+              '.gui | select(.repository == $repo) | .tag | strings | select(test("^v[0-9][A-Za-z0-9._-]*$"))')"; then
+            echo "::warning::Skipping pre-release cleanup and replacement because Sunshine's Panel pin could not be read"
+            exit 0
+          fi
+          echo "tag=$pin" >> "$GITHUB_OUTPUT"
+
       - name: Publish the pre-release
         env:
           VERSION: ${{ needs.changes.outputs.version }}
           GH_TOKEN: ${{ github.token }}
+          SUNSHINE_PIN: ${{ steps.sunshine.outputs.tag }}
         run: |
           set -euo pipefail
           tag="v$VERSION"
-          state="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease 2>/dev/null || true)"
-          if [ "$state" = "true" ]; then
-            gh release upload "$tag" dist/* --clobber --repo "$GITHUB_REPOSITORY"
-          elif [ -z "$state" ]; then
+          release="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,name 2>/dev/null || true)"
+          if [ -z "$release" ]; then
             gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --prerelease --title "Sunshine GUI $tag" --generate-notes
+          elif [[ "$tag" == "$SUNSHINE_PIN" || "$(jq -r '.name // ""' <<< "$release")" == *"$SUNSHINE_PIN_MARKER" ]]; then
+            echo "Keeping the original bundle pinned by Sunshine ($tag)"
+          elif jq -e '.isPrerelease' <<< "$release" >/dev/null; then
+            if [ "$GITHUB_REPOSITORY" != AlkaidLab/foundation-panel ] || [ -n "$SUNSHINE_PIN" ]; then
+              gh release upload "$tag" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            fi
           else
             echo "::error title=Publish::release $tag exists and is not a pre-release; its assets are not replaced"
             exit 1
           fi
 
-      - name: Keep the two newest pre-releases
+      - name: Retain recent and Sunshine-pinned pre-releases
+        if: github.repository != 'AlkaidLab/foundation-panel' || steps.sunshine.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          SUNSHINE_PIN: ${{ steps.sunshine.outputs.tag }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(.prerelease == true)] | sort_by(.created_at) | reverse | .[2:] | .[].tag_name' \
-          | while read -r tag; do
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          if ! releases="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")"; then
+            echo "::warning::Skipping pre-release cleanup because the Panel releases could not be listed"
+            exit 0
+          fi
+          if [ -n "$SUNSHINE_PIN" ]; then
+            pinned_release="$(jq -c --arg pin "$SUNSHINE_PIN" \
+              'first(.[][] | select(.tag_name == $pin and .draft == false)) // empty' <<< "$releases")"
+            if [ -z "$pinned_release" ]; then
+              echo "::warning::Skipping pre-release cleanup because Sunshine's pinned release $SUNSHINE_PIN is missing"
+              exit 0
+            fi
+            pinned_title="$(jq -r '.name // .tag_name' <<< "$pinned_release")"
+            # Apply this suffix to a new pre-release before bumping Sunshine's pin.
+            # Recording it on the release keeps earlier pins protected after later bumps.
+            if jq -e '.prerelease' <<< "$pinned_release" >/dev/null \
+              && [[ "$pinned_title" != *"$SUNSHINE_PIN_MARKER" ]]; then
+              gh release edit "$SUNSHINE_PIN" --repo "$GITHUB_REPOSITORY" --title "$pinned_title$SUNSHINE_PIN_MARKER"
+            fi
+          fi
+
+          deletions="$(jq -r --arg pin "$SUNSHINE_PIN" --arg marker "$SUNSHINE_PIN_MARKER" '
+            [.[][] | select(.prerelease == true and .draft == false)]
+            | sort_by(.created_at) | reverse | .[2:][]
+            | select(.tag_name != $pin and ((.name // "") | endswith($marker) | not))
+            | .tag_name
+          ' <<< "$releases")"
+          if [ -n "$deletions" ]; then
+            while IFS= read -r tag; do
+              gh release delete --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag -- "$tag"
               echo "Deleted old pre-release $tag"
-            done
+            done <<< "$deletions"
+          fi
 
   # The only check a branch protection rule needs. A job skipped by the change classifier
   # reports success; any failed or cancelled job fails the gate.
