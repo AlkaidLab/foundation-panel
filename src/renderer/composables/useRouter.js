@@ -40,6 +40,7 @@ export const ROUTES = {
   GAMEPAD: 'gamepad',
   MICROPHONE: 'microphone',
   USB: 'usb',
+  SYNC_FEATURES: 'sync-features',
   // the Web pages of 输入与外设 in the frame (/config#tab=input&sub=keyboard); the gamepad is a page of 手柄 beside them, USB 转发 is the panel's own page
   WEB_INPUT_KEYBOARD: 'web-input-keyboard',
   WEB_INPUT_MOUSE: 'web-input-mouse',
@@ -96,6 +97,7 @@ export const PAGES = {
   [ROUTES.WEB_AUDIO_SOUND]: { rail: 'audio' }, // the first page of a rail is the one the rail opens on
   [ROUTES.MICROPHONE]: { rail: 'audio' },
   [ROUTES.USB]: { rail: 'input' },
+  [ROUTES.SYNC_FEATURES]: { rail: 'input' },
   [ROUTES.WEB_DISPLAY_OUTPUT]: { rail: 'display' }, // the page the rail opens on: the displays (the output display, the display mode)
   [ROUTES.WEB_DISPLAY_MODES]: { rail: 'display' },
   [ROUTES.WEB_DISPLAY_HDR]: { rail: 'display' },

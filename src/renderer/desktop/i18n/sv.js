@@ -290,7 +290,10 @@ export const sv = {
     devModeDesc: "Visa felsökningsinformation och utvecklarverktyg",
     textContextEnabled: "Windows textfokus och tangentbordshjälp på skärmen",
     textContextEnabledDesc: "Upptäck fokuserade redigerbara kontroller under strömning för att stödja skärmtangentbordet och positioneringen. Inaktivera denna valfria observerare om den påverkar systemets prestanda. Vanlig fjärrtangentbordsinmatning är oförändrad.",
-    clipboardSyncEnabled: "Synkronisering av urklipp",
+    clipboardFilesEnabled: "Kopiera filer mellan värden och klienter",
+    clipboardFilesEnabledDesc: "Kopiera och klistra in filer och mappar mellan värden och en kompatibel strömningsklient. Stöds för närvarande av Moonlight för Windows. Värden erbjuder bara filer som du har rätt att läsa.",
+    clipboardFilesEffect: "Vid kopiering skickas filnamn och filstorlekar. Innehållet överförs när du klistrar in. Om inställningen stängs av stoppas filöverföring åt båda hållen och alternativet ”Skicka till Sunshine-klient” tas bort från snabbmenyn.",
+    clipboardSyncEnabled: "Tjänst för synkronisering av urklipp",
     clipboardSyncEnabledDesc: "Synkroniserar Windows urklipp med strömningsklienten. Stäng av detta om det krockar med en annan urklippshanterare, till exempel WeChat Input Method.",
     saveError: "Det gick inte att spara inställningarna",
     logLevel: "Loggnivå",
@@ -350,10 +353,6 @@ export const sv = {
     enable: "Aktivera",
     disable: "Inaktivera",
     close: "Stäng",
-    readOnly: "Skrivskyddad",
-    readWrite: "Läs/skriv",
-    pairedOnly: "Endast parade enheter",
-    blockLinks: "Blockera länktraversering",
     detecting: "Kontrollerar",
     desktopOnlyShort: "Endast skrivbord",
     syncing: "Synkroniseras",
@@ -477,7 +476,7 @@ export const sv = {
       },
       advanced: {
         title: "Avancerat",
-        items: "Utvecklarläge · Textkontext · Loggnivå"
+        items: "Textfokus · Filöverföring via urklipp"
       },
       displayModes: {
         title: "Skärm och upplösning",

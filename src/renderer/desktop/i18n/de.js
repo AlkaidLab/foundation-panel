@@ -290,7 +290,10 @@ export const de = {
     devModeDesc: "Debuginformationen und Entwicklertools anzeigen",
     textContextEnabled: "Windows Textfokus und Bildschirmtastaturunterstützung",
     textContextEnabledDesc: "Erkennen Sie fokussierte bearbeitbare Steuerelemente während des Streamings, um die Positionierung der Bildschirmtastatur und der Einfügemarke zu unterstützen. Deaktivieren Sie diesen optionalen Beobachter, wenn er die Systemleistung beeinträchtigt. Die normale Remote-Tastatureingabe bleibt unverändert.",
-    clipboardSyncEnabled: "Synchronisierung der Zwischenablage",
+    clipboardFilesEnabled: "Dateien zwischen Host und Clients kopieren",
+    clipboardFilesEnabledDesc: "Dateien und Ordner zwischen dem Host und einem unterstützten Streaming-Client kopieren und einfügen. Derzeit unterstützt von Moonlight für Windows. Der Host stellt nur Dateien bereit, die Sie lesen dürfen.",
+    clipboardFilesEffect: "Beim Kopieren werden Dateinamen und Größen gesendet. Der Inhalt wird beim Einfügen übertragen. Beim Ausschalten werden Dateiübertragungen in beide Richtungen gestoppt und der Kontextmenüeintrag „An Sunshine-Client senden“ entfernt.",
+    clipboardSyncEnabled: "Dienst zur Synchronisierung der Zwischenablage",
     clipboardSyncEnabledDesc: "Synchronisiert die Windows-Zwischenablage mit dem Streaming-Client. Deaktivieren Sie diese Option, wenn sie mit einem anderen Zwischenablage-Manager wie der WeChat-Eingabemethode in Konflikt steht.",
     saveError: "Einstellungen konnten nicht gespeichert werden",
     logLevel: "Protokollebene",
@@ -350,10 +353,6 @@ export const de = {
     enable: "Aktivieren",
     disable: "Deaktivieren",
     close: "Schließen",
-    readOnly: "Schreibgeschützt",
-    readWrite: "Lesen/schreiben",
-    pairedOnly: "Nur gekoppelte Geräte",
-    blockLinks: "Linkdurchquerung blockieren",
     detecting: "Überprüfen",
     desktopOnlyShort: "Nur Desktop",
     syncing: "Synchronisierung",
@@ -477,7 +476,7 @@ export const de = {
       },
       advanced: {
         title: "Erweitert",
-        items: "Entwicklermodus · Textkontext · Protokollebene"
+        items: "Textfokus · Dateiübertragung über die Zwischenablage"
       },
       displayModes: {
         title: "Anzeige und Auflösung",

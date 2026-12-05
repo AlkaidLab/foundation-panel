@@ -290,7 +290,10 @@ export const tr = {
     devModeDesc: "Hata ayıklama bilgilerini ve geliştirici araçlarını göster",
     textContextEnabled: "Windows metin odağı ve ekran klavyesi yardımı",
     textContextEnabledDesc: "Ekran klavyesini ve düzeltme işareti konumlandırmasını desteklemek için akış sırasında odaklanmış düzenlenebilir kontrolleri algılayın. Sistem performansını etkiliyorsa bu isteğe bağlı gözlemciyi devre dışı bırakın. Sıradan uzaktan klavye girişi değişmedi.",
-    clipboardSyncEnabled: "Pano senkronizasyonu",
+    clipboardFilesEnabled: "Ana makine ile istemciler arasında dosya kopyalama",
+    clipboardFilesEnabledDesc: "Ana makine ile desteklenen bir yayın istemcisi arasında dosya ve klasörleri kopyalayıp yapıştırın. Şu anda Windows için Moonlight tarafından desteklenir. Ana makine yalnızca okuma izniniz olan dosyaları sunar.",
+    clipboardFilesEffect: "Kopyalama sırasında dosya adları ve boyutları gönderilir. İçerik yapıştırırken aktarılır. Kapatıldığında iki yönde de dosya aktarımı durur ve “Sunshine istemcisine gönder” seçeneği bağlam menüsünden kaldırılır.",
+    clipboardSyncEnabled: "Pano senkronizasyonu hizmeti",
     clipboardSyncEnabledDesc: "Windows panosunu akış istemcisiyle senkronize eder. WeChat Giriş Yöntemi gibi başka bir pano yöneticisiyle çakışıyorsa bunu kapatın.",
     saveError: "Ayarlar kaydedilemedi",
     logLevel: "Günlük Düzeyi",
@@ -350,10 +353,6 @@ export const tr = {
     enable: "Etkinleştir",
     disable: "Devre dışı bırak",
     close: "Kapat",
-    readOnly: "Salt okunur",
-    readWrite: "Okuma/yazma",
-    pairedOnly: "Yalnızca eşleştirilmiş cihazlar",
-    blockLinks: "Bağlantı geçişini engelle",
     detecting: "Kontrol ediliyor",
     desktopOnlyShort: "Yalnızca masaüstü",
     syncing: "Senkronizasyon",
@@ -477,7 +476,7 @@ export const tr = {
       },
       advanced: {
         title: "Gelişmiş",
-        items: "Geliştirici modu · Metin bağlamı · Günlük düzeyi"
+        items: "Metin odağı · Panodan dosya aktarımı"
       },
       displayModes: {
         title: "Ekran ve çözünürlük",

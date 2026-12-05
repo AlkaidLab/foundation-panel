@@ -290,7 +290,10 @@ export const pl = {
     devModeDesc: "Pokaż informacje debugowania i narzędzia programistyczne",
     textContextEnabled: "Windows skupienie tekstu i pomoc klawiatury ekranowej",
     textContextEnabledDesc: "Podczas przesyłania strumieniowego wykrywaj edytowalne elementy sterujące, aby obsługiwać klawiaturę ekranową i pozycjonowanie kursora. Wyłącz tego opcjonalnego obserwatora, jeśli wpływa on na wydajność systemu. Zwykłe wprowadzanie z klawiatury zdalnej pozostaje niezmienione.",
-    clipboardSyncEnabled: "Synchronizacja schowka",
+    clipboardFilesEnabled: "Kopiowanie plików między hostem a klientami",
+    clipboardFilesEnabledDesc: "Kopiuj i wklejaj pliki oraz foldery między hostem a obsługiwanym klientem strumieniowania. Obecnie funkcję obsługuje Moonlight dla Windows. Host udostępnia tylko pliki, które możesz odczytać.",
+    clipboardFilesEffect: "Podczas kopiowania są wysyłane nazwy i rozmiary plików. Zawartość jest przesyłana podczas wklejania. Wyłączenie zatrzymuje przesyłanie w obu kierunkach i usuwa opcję „Wyślij do klienta Sunshine” z menu kontekstowego.",
+    clipboardSyncEnabled: "Usługa synchronizacji schowka",
     clipboardSyncEnabledDesc: "Synchronizuje schowek systemu Windows z klientem przesyłania strumieniowego. Wyłącz ją, jeśli koliduje z innym menedżerem schowka, na przykład metodą wprowadzania WeChat.",
     saveError: "Nie udało się zapisać ustawień",
     logLevel: "Poziom dziennika",
@@ -350,10 +353,6 @@ export const pl = {
     enable: "Włącz",
     disable: "Wyłącz",
     close: "Zamknij",
-    readOnly: "Tylko do odczytu",
-    readWrite: "Czytaj/pisz",
-    pairedOnly: "Tylko sparowane urządzenia",
-    blockLinks: "Zablokuj przejście łącza",
     detecting: "Sprawdzanie",
     desktopOnlyShort: "Tylko komputer stacjonarny",
     syncing: "Synchronizowanie",
@@ -477,7 +476,7 @@ export const pl = {
       },
       advanced: {
         title: "Zaawansowane",
-        items: "Tryb dewelopera · Kontekst tekstowy · Poziom dziennika"
+        items: "Fokus tekstu · Przesyłanie plików przez schowek"
       },
       displayModes: {
         title: "Ekran i rozdzielczość",

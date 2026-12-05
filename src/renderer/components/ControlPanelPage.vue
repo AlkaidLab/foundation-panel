@@ -32,20 +32,6 @@
         </MGroup>
       </MSection>
       <PanelOptions :locale="locale" />
-      <MSection :title="t.sidebar.syncFeatures">
-        <MGroup>
-          <MItem icon="content_paste" :title="t.sidebar.clipboardSync">
-            <template #trail>
-              <MChip :tone="clipboardSyncWorking ? 'ok' : clipboardSyncState === 'degraded' && !clipboardSyncDisabled ? 'warn' : 'neutral'" :icon="clipboardSyncWorking ? 'check_circle' : clipboardSyncState === 'degraded' && !clipboardSyncDisabled ? 'warning' : ''">{{ clipboardSyncWorking ? t.sidebar.connected : clipboardSyncDisabled ? t.sidebar.off : clipboardSyncState === 'off' ? t.sidebar.off : clipboardSyncState === 'degraded' ? t.sidebar.degraded : clipboardSyncState === 'disabled' ? t.sidebar.hostOff : t.sidebar.notConnected }}</MChip>
-              <MButton variant="outlined" size="sm" @click="actions.showClipboardSyncStatus">{{ t.sidebar.viewStatus }}</MButton>
-              <MButton variant="text" size="sm" icon="settings" @click="actions.openClipboardSyncSetting">{{ t.sidebar.openSetting }}</MButton>
-            </template>
-          </MItem>
-          <MItem icon="content_paste" :title="t.settings.clipboardSyncEnabled" :text="t.settings.clipboardSyncEnabledDesc">
-            <template #trail><MSwitch :model-value="Boolean(desktopSettings.clipboardSyncEnabled)" :label="t.settings.clipboardSyncEnabled" :disabled="clipboardSyncSettingBusy" @update:model-value="setClipboardSyncSetting" /></template>
-          </MItem>
-        </MGroup>
-      </MSection>
       <MSection :title="t.sidebar.accountSettings">
         <MGroup>
           <MItem action icon="key" :title="t.sidebar.accountCredentials" @click="emit('webui-navigate', '/password')" />
@@ -92,7 +78,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { MPage, MSection, MGroup, MItem, MSourceList, MChoiceItem, MSeg, MChip, MButton, MIcon, MFieldItem, MBanner, MSupportSheet, MSwitch, useNotify, aboutTexts, coachTexts, guideTexts, remoteTexts, MHelpTiles } from 'foundation-ui/vue'
+import { MPage, MSection, MGroup, MItem, MSourceList, MChoiceItem, MSeg, MButton, MIcon, MFieldItem, MSupportSheet, useNotify, aboutTexts, coachTexts, guideTexts, remoteTexts, MHelpTiles } from 'foundation-ui/vue'
 import { helpTileTexts, aboutLine } from 'foundation-ui/help-tiles'
 import { SPONSORS } from '../config/sponsors.js'
 import ShortcutsSheet from './m3e/ShortcutsSheet.vue'
@@ -104,7 +90,6 @@ import PanelOptions from './m3e/PanelOptions.vue'
 import { ROUTES } from '../composables/useRouter.js'
 import { useUpdateCheckTime } from '../composables/useUpdateCheckTime.js'
 import { useUpdateSource } from '../composables/useUpdateSource.js'
-import { desktopSettings, saveDesktopSettings } from '../desktop/composables/useDesktopSettings.js'
 import { MIRRORCHYAN_CDK_URL, UPDATE_SOURCES, cdkView, updateSourceTexts } from 'foundation-ui/update'
 const props = defineProps({
   page: { type: String, required: true },
@@ -117,9 +102,6 @@ const props = defineProps({
   systemLocale: { type: String, default: 'en' },
   includePrerelease: Boolean,
   currentVersion: { type: String, default: '' },
-  clipboardSyncEnabled: Boolean,
-  /** the word of the sync state (clipboardStatusView.js): connected | degraded | ... */
-  clipboardSyncState: { type: String, default: 'unknown' },
   isAdmin: Boolean,
   actions: { type: Object, required: true },
   /** the state of the update check for the tile of 软件更新 and the second line of 关于: { state, installed, next, checkedAt } (SidebarMenu) */
@@ -128,20 +110,6 @@ const props = defineProps({
 const emit = defineEmits(['theme-change', 'locale-change', 'channel-change', 'webui-navigate', 'open-guide', 'open-remote', 'open-about', 'open-doctor', 'check-update', 'open-update'])
 const { t } = useI18n()
 const notify = useNotify()
-const clipboardSyncWorking = computed(() => Boolean(desktopSettings.value.clipboardSyncEnabled) && props.clipboardSyncEnabled)
-const clipboardSyncDisabled = computed(() => desktopSettings.value.clipboardSyncEnabled === false)
-const clipboardSyncSettingBusy = ref(false)
-const setClipboardSyncSetting = async (enabled) => {
-  if (clipboardSyncSettingBusy.value) return
-  clipboardSyncSettingBusy.value = true
-  try {
-    await saveDesktopSettings({ ...desktopSettings.value, clipboardSyncEnabled: Boolean(enabled) })
-  } catch {
-    notify.snack(t.value.settings.saveError)
-  } finally {
-    clipboardSyncSettingBusy.value = false
-  }
-}
 const openDesktop = () => openBigScreenWithNotice((m) => notify.snack(m), t.value.sidebar.openBigScreenFailed)
 // The guided first run can be opened again from here; its texts come with the package (zh and en)
 const guide = computed(() => guideTexts(props.locale))

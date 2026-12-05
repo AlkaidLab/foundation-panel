@@ -34,7 +34,7 @@ test('folder notice opens sharing, stays dismissed and clears on recovery', () =
   update(rows)
   assert.equal(notify.state.systems[id].text, 'photos · Missing')
   notify.state.systems[id].actions[0].onClick()
-  assert.equal(route, 'panel-settings')
+  assert.equal(route, 'sync-features')
   assert.equal(panelPartWanted.value, 'sharing')
   notify.dismissSystem(id)
   update(rows)

@@ -290,7 +290,10 @@ export const ja = {
     devModeDesc: "デバッグ情報と開発者ツールを表示する",
     textContextEnabled: "Windows テキスト フォーカスとオンスクリーン キーボード アシスタンス",
     textContextEnabledDesc: "ストリーミング中にフォーカスされた編集可能なコントロールを検出して、画面上のキーボードとキャレットの位置をサポートします。システムのパフォーマンスに影響を与える場合は、このオプションのオブザーバーを無効にします。通常のリモート キーボード入力は変更されません。",
-    clipboardSyncEnabled: "クリップボード同期",
+    clipboardFilesEnabled: "ホストとクライアント間でファイルをコピー",
+    clipboardFilesEnabledDesc: "ホストと対応するストリーミングクライアント間で、ファイルやフォルダーをコピーして貼り付けます。現在は Windows 版 Moonlight が対応しています。ホストから共有されるのは読み取り権限のあるファイルのみです。",
+    clipboardFilesEffect: "コピー時に送信されるのはファイル名とサイズです。内容は貼り付け時に転送されます。オフにすると双方向のファイル転送が停止し、右クリックメニューの「Sunshine クライアントに送信」が削除されます。",
+    clipboardSyncEnabled: "クリップボード同期サービス",
     clipboardSyncEnabledDesc: "Windows のクリップボードをストリーミング クライアントと同期します。WeChat 入力方式など、別のクリップボード管理ツールと競合する場合はオフにしてください。",
     saveError: "設定の保存に失敗しました",
     logLevel: "ログレベル",
@@ -350,10 +353,6 @@ export const ja = {
     enable: "有効にする",
     disable: "無効にする",
     close: "閉じる",
-    readOnly: "読み取り専用",
-    readWrite: "読み取り/書き込み",
-    pairedOnly: "ペアリングされたデバイスのみ",
-    blockLinks: "リンクトラバーサルをブロックする",
     detecting: "チェック中",
     desktopOnlyShort: "デスクトップのみ",
     syncing: "同期中",
@@ -477,7 +476,7 @@ export const ja = {
       },
       advanced: {
         title: "詳細",
-        items: "開発者モード · テキストコンテキスト · ログレベル"
+        items: "テキストフォーカス · クリップボードによるファイル転送"
       },
       displayModes: {
         title: "ディスプレイと解像度",

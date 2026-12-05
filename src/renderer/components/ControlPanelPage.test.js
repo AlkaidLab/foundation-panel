@@ -31,8 +31,10 @@ test('the Panel has no 退出登录 row: the WebUI keeps its own log out in a br
   assert.doesNotMatch(page, /#logout/)
 })
 
-test('the sync features section exposes a local clipboard switch', () => {
-  assert.match(page, /clipboardSyncEnabled/)
-  assert.match(page, /saveDesktopSettings\(\{ \.\.\.desktopSettings\.value, clipboardSyncEnabled: Boolean\(enabled\) \}\)/)
-  assert.match(page, /<MSwitch :model-value="Boolean\(desktopSettings\.clipboardSyncEnabled\)"/)
+test('the local clipboard service is saved from the sync page', () => {
+  const syncPage = readFileSync(new URL('./SyncSettingsPage.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(page, /clipboardSyncEnabled/)
+  assert.ok(syncPage.includes(':model-value="Boolean(settings.clipboardSyncEnabled)"'))
+  assert.ok(syncPage.includes("set('clipboardSyncEnabled', $event)"))
+  assert.ok(syncPage.includes('saveDesktopSettings({ ...settings.value, [key]: value })'))
 })

@@ -290,7 +290,10 @@ export const fr = {
     devModeDesc: "Afficher les informations de débogage et les outils de développement",
     textContextEnabled: "Windows mise au point du texte et assistance au clavier à l'écran",
     textContextEnabledDesc: "Détectez les commandes modifiables ciblées pendant la diffusion pour prendre en charge le positionnement du clavier et du curseur à l'écran. Désactivez cet observateur facultatif s’il affecte les performances du système. La saisie au clavier à distance ordinaire est inchangée.",
-    clipboardSyncEnabled: "Synchronisation du presse-papiers",
+    clipboardFilesEnabled: "Copier des fichiers entre l’hôte et les clients",
+    clipboardFilesEnabledDesc: "Copiez et collez des fichiers et des dossiers entre l’hôte et un client de streaming compatible. Actuellement pris en charge par Moonlight pour Windows. L’hôte ne propose que les fichiers que vous pouvez lire.",
+    clipboardFilesEffect: "La copie envoie les noms et tailles des fichiers. Leur contenu est transféré lors du collage. La désactivation coupe les transferts dans les deux sens et supprime l’entrée « Envoyer au client Sunshine » du menu contextuel.",
+    clipboardSyncEnabled: "Service de synchronisation du presse-papiers",
     clipboardSyncEnabledDesc: "Synchronise le presse-papiers Windows avec le client de diffusion. Désactivez cette option si elle entre en conflit avec un autre gestionnaire de presse-papiers, comme la méthode de saisie WeChat.",
     saveError: "Échec de l'enregistrement des paramètres",
     logLevel: "Niveau de journalisation",
@@ -350,10 +353,6 @@ export const fr = {
     enable: "Activer",
     disable: "Désactiver",
     close: "Fermer",
-    readOnly: "Lecture seule",
-    readWrite: "Lire/écrire",
-    pairedOnly: "Appareils couplés uniquement",
-    blockLinks: "Traversée de lien de bloc",
     detecting: "Vérification",
     desktopOnlyShort: "Ordinateur de bureau uniquement",
     syncing: "Synchronisation",
@@ -477,7 +476,7 @@ export const fr = {
       },
       advanced: {
         title: "Avancé",
-        items: "Mode développeur · Contexte texte · Niveau de journalisation"
+        items: "Focus du texte · Transfert de fichiers via le presse-papiers"
       },
       displayModes: {
         title: "Affichage et résolution",

@@ -291,7 +291,10 @@ export const en_US = {
     "devModeDesc": "Show debug information and developer tools",
     "textContextEnabled": "Windows text focus and on-screen keyboard assistance",
     "textContextEnabledDesc": "Detect focused editable controls during streaming to support the on-screen keyboard and caret positioning. Disable this optional observer if it affects system performance. Ordinary remote keyboard input is unchanged.",
-    "clipboardSyncEnabled": "Clipboard sync",
+    "clipboardFilesEnabled": "Copy files between the host and clients",
+    "clipboardFilesEnabledDesc": "Copy and paste files and folders between the host and a supported streaming client. Currently supported by Moonlight for Windows. The host only offers files you can read.",
+    "clipboardFilesEffect": "Copying sends file names and sizes. File contents are transferred when you paste. Turning this off stops file transfers in both directions and removes the “Send to Sunshine client” context menu entry.",
+    "clipboardSyncEnabled": "Clipboard sync service",
     "clipboardSyncEnabledDesc": "Sync the Windows clipboard with the streaming client. Turn this off if it conflicts with another clipboard manager, such as WeChat Input Method.",
     "saveError": "Failed to save settings",
     "logLevel": "Log Level",
@@ -351,10 +354,6 @@ export const en_US = {
     "enable": "Enable",
     "disable": "Disable",
     "close": "Close",
-    "readOnly": "Read-only",
-    "readWrite": "Read/write",
-    "pairedOnly": "Paired devices only",
-    "blockLinks": "Block link traversal",
     "detecting": "Checking",
     "desktopOnlyShort": "Desktop only",
     "syncing": "Syncing",
@@ -478,7 +477,7 @@ export const en_US = {
       },
       "advanced": {
         "title": "Advanced",
-        "items": "Developer mode · Text context · Log level"
+        "items": "Text focus · Clipboard file transfer"
       },
       "displayModes": {
         "title": "Display and resolution",

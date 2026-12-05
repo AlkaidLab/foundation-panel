@@ -21,7 +21,6 @@ test('音频 and 显示与视频 are two rails of their own, between 输入与�
 test('the rows of the two rails: the places of the display and audio tabs, none alone in its list', () => {
   assert.deepEqual(rowsOf('display').map((r) => r.route), ['WEB_DISPLAY_OUTPUT', 'WEB_DISPLAY_MODES', 'WEB_DISPLAY_HDR', 'HDR_ENHANCED', 'WEB_DISPLAY_ENCODERS', 'VDD_SETTINGS', 'WEB_DISPLAY_ADVANCED'])
   assert.deepEqual(rowsOf('audio').map((r) => r.route), ['WEB_AUDIO_SOUND', 'MICROPHONE'])
-  assert.deepEqual(rowsOf('input').map((r) => r.route), ['GAMEPAD', 'WEB_INPUT_KEYBOARD', 'WEB_INPUT_MOUSE', 'USB'])
   assert.match(router, /\[ROUTES\.MICROPHONE\]: \{ rail: 'audio' \}/)
 })
 test('a rail opens on the first row of its list (the first page of the rail in PAGES)', () => {

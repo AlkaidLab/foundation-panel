@@ -290,7 +290,10 @@ export const pt = {
     devModeDesc: "Mostrar informações de depuração e ferramentas de desenvolvedor",
     textContextEnabled: "Windows foco de texto e assistência de teclado na tela",
     textContextEnabledDesc: "Detecte controles editáveis focados durante a transmissão para oferecer suporte ao teclado na tela e ao posicionamento do cursor. Desative este observador opcional se ele afetar o desempenho do sistema. A entrada normal do teclado remoto permanece inalterada.",
-    clipboardSyncEnabled: "Sincronização da área de transferência",
+    clipboardFilesEnabled: "Copiar ficheiros entre o anfitrião e os clientes",
+    clipboardFilesEnabledDesc: "Copie e cole ficheiros e pastas entre o anfitrião e um cliente de streaming compatível. Atualmente, o Moonlight para Windows é compatível. O anfitrião só disponibiliza ficheiros que pode ler.",
+    clipboardFilesEffect: "Ao copiar, são enviados os nomes e tamanhos dos ficheiros. O conteúdo é transferido ao colar. Desativar interrompe as transferências nos dois sentidos e remove a opção «Enviar para o cliente Sunshine» do menu de contexto.",
+    clipboardSyncEnabled: "Serviço de sincronização da área de transferência",
     clipboardSyncEnabledDesc: "Sincroniza a área de transferência do Windows com o cliente de transmissão. Desative se houver conflito com outro gestor da área de transferência, como o método de introdução do WeChat.",
     saveError: "Falha ao salvar as configurações",
     logLevel: "Nível de registro",
@@ -350,10 +353,6 @@ export const pt = {
     enable: "Habilitar",
     disable: "Desativar",
     close: "Fechar",
-    readOnly: "Somente leitura",
-    readWrite: "Ler/escrever",
-    pairedOnly: "Apenas dispositivos emparelhados",
-    blockLinks: "Bloquear passagem de link",
     detecting: "Verificando",
     desktopOnlyShort: "Somente desktop",
     syncing: "Sincronizando",
@@ -477,7 +476,7 @@ export const pt = {
       },
       advanced: {
         title: "Avançado",
-        items: "Modo de programador · Contexto de texto · Nível de registo"
+        items: "Foco de texto · Transferência de ficheiros pela área de transferência"
       },
       displayModes: {
         title: "Ecrã e resolução",

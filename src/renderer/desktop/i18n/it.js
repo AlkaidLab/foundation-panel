@@ -290,7 +290,10 @@ export const it = {
     devModeDesc: "Mostra informazioni di debug e strumenti per sviluppatori",
     textContextEnabled: "Windows Messa a fuoco del testo e assistenza tramite tastiera su schermo",
     textContextEnabledDesc: "Rileva controlli modificabili mirati durante lo streaming per supportare la tastiera su schermo e il posizionamento del cursore. Disabilitare questo osservatore opzionale se influisce sulle prestazioni del sistema. Il normale input da tastiera remota è invariato.",
-    clipboardSyncEnabled: "Sincronizzazione degli appunti",
+    clipboardFilesEnabled: "Copia file tra host e client",
+    clipboardFilesEnabledDesc: "Copia e incolla file e cartelle tra l’host e un client di streaming compatibile. Attualmente è supportato da Moonlight per Windows. L’host rende disponibili solo i file che puoi leggere.",
+    clipboardFilesEffect: "La copia invia nomi e dimensioni dei file. Il contenuto viene trasferito quando incolli. La disattivazione interrompe i trasferimenti in entrambe le direzioni e rimuove la voce «Invia al client Sunshine» dal menu contestuale.",
+    clipboardSyncEnabled: "Servizio di sincronizzazione degli appunti",
     clipboardSyncEnabledDesc: "Sincronizza gli appunti di Windows con il client di streaming. Disattivala se entra in conflitto con un altro gestore degli appunti, ad esempio il metodo di input WeChat.",
     saveError: "Impossibile salvare le impostazioni",
     logLevel: "Livello di registro",
@@ -350,10 +353,6 @@ export const it = {
     enable: "Abilita",
     disable: "Disabilita",
     close: "Chiudi",
-    readOnly: "Sola lettura",
-    readWrite: "Leggere/scrivere",
-    pairedOnly: "Solo dispositivi accoppiati",
-    blockLinks: "Blocca l'attraversamento del collegamento",
     detecting: "Controllo",
     desktopOnlyShort: "Solo desktop",
     syncing: "Sincronizzazione",
@@ -477,7 +476,7 @@ export const it = {
       },
       advanced: {
         title: "Avanzate",
-        items: "Modalità sviluppatore · Contesto testo · Livello di registro"
+        items: "Focus del testo · Trasferimento file tramite appunti"
       },
       displayModes: {
         title: "Visualizzazione e risoluzione",
