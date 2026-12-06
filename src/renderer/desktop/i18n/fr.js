@@ -290,9 +290,10 @@ export const fr = {
     devModeDesc: "Afficher les informations de débogage et les outils de développement",
     textContextEnabled: "Windows mise au point du texte et assistance au clavier à l'écran",
     textContextEnabledDesc: "Détectez les commandes modifiables ciblées pendant la diffusion pour prendre en charge le positionnement du clavier et du curseur à l'écran. Désactivez cet observateur facultatif s’il affecte les performances du système. La saisie au clavier à distance ordinaire est inchangée.",
-    clipboardFilesEnabled: "Copier des fichiers entre l’hôte et les clients",
-    clipboardFilesEnabledDesc: "Copiez et collez des fichiers et des dossiers entre l’hôte et un client de streaming compatible. Actuellement pris en charge par Moonlight pour Windows. L’hôte ne propose que les fichiers que vous pouvez lire.",
-    clipboardFilesEffect: "La copie envoie les noms et tailles des fichiers. Leur contenu est transféré lors du collage. La désactivation coupe les transferts dans les deux sens et supprime l’entrée « Envoyer au client Sunshine » du menu contextuel.",
+    clipboardFilesEnabled: "Copie de fichiers",
+    clipboardFilesEnabledDesc: "Copiez et collez des fichiers ou des dossiers entre l’hôte et le client de streaming.",
+    clipboardFilesEffect: "La copie envoie les noms et tailles des fichiers. Leur contenu est transféré lors du collage. La désactivation bloque les nouvelles copies dans les deux sens et retire la commande d’envoi de fichiers du menu contextuel de l’Explorateur. Les fichiers déjà copiés peuvent encore être collés.",
+    syncClientTip: "Les fonctions de cette page nécessitent un client de streaming compatible.",
     clipboardSyncEnabled: "Service de synchronisation du presse-papiers",
     clipboardSyncEnabledDesc: "Synchronise le presse-papiers Windows avec le client de diffusion. Désactivez cette option si elle entre en conflit avec un autre gestionnaire de presse-papiers, comme la méthode de saisie WeChat.",
     saveError: "Échec de l'enregistrement des paramètres",
@@ -468,7 +469,7 @@ export const fr = {
       },
       fileSharing: {
         title: "Partage de fichiers",
-        items: "Dossiers partagés · Menu Explorateur · Politique d'accès"
+        items: "Dossiers partagés · Menu Explorateur"
       },
       pet: {
         title: "Mascotte",

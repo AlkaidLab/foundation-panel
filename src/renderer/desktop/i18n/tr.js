@@ -290,9 +290,10 @@ export const tr = {
     devModeDesc: "Hata ayıklama bilgilerini ve geliştirici araçlarını göster",
     textContextEnabled: "Windows metin odağı ve ekran klavyesi yardımı",
     textContextEnabledDesc: "Ekran klavyesini ve düzeltme işareti konumlandırmasını desteklemek için akış sırasında odaklanmış düzenlenebilir kontrolleri algılayın. Sistem performansını etkiliyorsa bu isteğe bağlı gözlemciyi devre dışı bırakın. Sıradan uzaktan klavye girişi değişmedi.",
-    clipboardFilesEnabled: "Ana makine ile istemciler arasında dosya kopyalama",
-    clipboardFilesEnabledDesc: "Ana makine ile desteklenen bir yayın istemcisi arasında dosya ve klasörleri kopyalayıp yapıştırın. Şu anda Windows için Moonlight tarafından desteklenir. Ana makine yalnızca okuma izniniz olan dosyaları sunar.",
-    clipboardFilesEffect: "Kopyalama sırasında dosya adları ve boyutları gönderilir. İçerik yapıştırırken aktarılır. Kapatıldığında iki yönde de dosya aktarımı durur ve “Sunshine istemcisine gönder” seçeneği bağlam menüsünden kaldırılır.",
+    clipboardFilesEnabled: "Dosya kopyalama",
+    clipboardFilesEnabledDesc: "Ana makine ile yayın istemcisi arasında dosya veya klasörleri kopyalayıp yapıştırın.",
+    clipboardFilesEffect: "Kopyalama sırasında dosya adları ve boyutları gönderilir. İçerik yapıştırırken aktarılır. Kapatıldığında iki yönde de yeni kopyalama işlemleri engellenir ve Dosya Gezgini bağlam menüsündeki dosya gönderme seçeneği kaldırılır. Daha önce kopyalanan dosyalar yine de yapıştırılabilir.",
+    syncClientTip: "Bu sayfadaki özellikler, bunları destekleyen uyumlu bir yayın istemcisi gerektirir.",
     clipboardSyncEnabled: "Pano senkronizasyonu hizmeti",
     clipboardSyncEnabledDesc: "Windows panosunu akış istemcisiyle senkronize eder. WeChat Giriş Yöntemi gibi başka bir pano yöneticisiyle çakışıyorsa bunu kapatın.",
     saveError: "Ayarlar kaydedilemedi",
@@ -468,7 +469,7 @@ export const tr = {
       },
       fileSharing: {
         title: "Dosya paylaşımı",
-        items: "Paylaşılan klasörler · Gezgin menüsü · Erişim ilkesi"
+        items: "Paylaşılan klasörler · Gezgin menüsü"
       },
       pet: {
         title: "Masaüstü evcil hayvanı",

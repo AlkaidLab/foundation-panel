@@ -290,9 +290,10 @@ export const it = {
     devModeDesc: "Mostra informazioni di debug e strumenti per sviluppatori",
     textContextEnabled: "Windows Messa a fuoco del testo e assistenza tramite tastiera su schermo",
     textContextEnabledDesc: "Rileva controlli modificabili mirati durante lo streaming per supportare la tastiera su schermo e il posizionamento del cursore. Disabilitare questo osservatore opzionale se influisce sulle prestazioni del sistema. Il normale input da tastiera remota è invariato.",
-    clipboardFilesEnabled: "Copia file tra host e client",
-    clipboardFilesEnabledDesc: "Copia e incolla file e cartelle tra l’host e un client di streaming compatibile. Attualmente è supportato da Moonlight per Windows. L’host rende disponibili solo i file che puoi leggere.",
-    clipboardFilesEffect: "La copia invia nomi e dimensioni dei file. Il contenuto viene trasferito quando incolli. La disattivazione interrompe i trasferimenti in entrambe le direzioni e rimuove la voce «Invia al client Sunshine» dal menu contestuale.",
+    clipboardFilesEnabled: "Copia di file",
+    clipboardFilesEnabledDesc: "Copia e incolla file o cartelle tra l’host e il client di streaming.",
+    clipboardFilesEffect: "La copia invia nomi e dimensioni dei file. Il contenuto viene trasferito quando incolli. La disattivazione blocca le nuove copie in entrambe le direzioni e rimuove la voce per l’invio dei file dal menu contestuale di Esplora file. Potresti ancora riuscire a incollare i file già copiati.",
+    syncClientTip: "Le funzioni di questa pagina richiedono un client di streaming compatibile.",
     clipboardSyncEnabled: "Servizio di sincronizzazione degli appunti",
     clipboardSyncEnabledDesc: "Sincronizza gli appunti di Windows con il client di streaming. Disattivala se entra in conflitto con un altro gestore degli appunti, ad esempio il metodo di input WeChat.",
     saveError: "Impossibile salvare le impostazioni",
@@ -468,7 +469,7 @@ export const it = {
       },
       fileSharing: {
         title: "Condivisione di file",
-        items: "Cartelle condivise · Menu Explorer · Criteri di accesso"
+        items: "Cartelle condivise · Menu Explorer"
       },
       pet: {
         title: "Animale domestico da scrivania",

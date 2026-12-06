@@ -290,9 +290,10 @@ export const pl = {
     devModeDesc: "Pokaż informacje debugowania i narzędzia programistyczne",
     textContextEnabled: "Windows skupienie tekstu i pomoc klawiatury ekranowej",
     textContextEnabledDesc: "Podczas przesyłania strumieniowego wykrywaj edytowalne elementy sterujące, aby obsługiwać klawiaturę ekranową i pozycjonowanie kursora. Wyłącz tego opcjonalnego obserwatora, jeśli wpływa on na wydajność systemu. Zwykłe wprowadzanie z klawiatury zdalnej pozostaje niezmienione.",
-    clipboardFilesEnabled: "Kopiowanie plików między hostem a klientami",
-    clipboardFilesEnabledDesc: "Kopiuj i wklejaj pliki oraz foldery między hostem a obsługiwanym klientem strumieniowania. Obecnie funkcję obsługuje Moonlight dla Windows. Host udostępnia tylko pliki, które możesz odczytać.",
-    clipboardFilesEffect: "Podczas kopiowania są wysyłane nazwy i rozmiary plików. Zawartość jest przesyłana podczas wklejania. Wyłączenie zatrzymuje przesyłanie w obu kierunkach i usuwa opcję „Wyślij do klienta Sunshine” z menu kontekstowego.",
+    clipboardFilesEnabled: "Kopiowanie plików",
+    clipboardFilesEnabledDesc: "Kopiuj i wklejaj pliki lub foldery między hostem a klientem strumieniowania.",
+    clipboardFilesEffect: "Podczas kopiowania są wysyłane nazwy i rozmiary plików. Zawartość jest przesyłana podczas wklejania. Wyłączenie blokuje nowe operacje kopiowania w obu kierunkach i usuwa polecenie wysyłania plików z menu kontekstowego Eksploratora. Wklejenie wcześniej skopiowanych plików może nadal być możliwe.",
+    syncClientTip: "Funkcje na tej stronie wymagają zgodnego klienta strumieniowania.",
     clipboardSyncEnabled: "Usługa synchronizacji schowka",
     clipboardSyncEnabledDesc: "Synchronizuje schowek systemu Windows z klientem przesyłania strumieniowego. Wyłącz ją, jeśli koliduje z innym menedżerem schowka, na przykład metodą wprowadzania WeChat.",
     saveError: "Nie udało się zapisać ustawień",
@@ -468,7 +469,7 @@ export const pl = {
       },
       fileSharing: {
         title: "Udostępnianie plików",
-        items: "Foldery udostępnione · Menu Eksploratora · Zasady dostępu"
+        items: "Foldery udostępnione · Menu Eksploratora"
       },
       pet: {
         title: "Zwierzątko na pulpicie",

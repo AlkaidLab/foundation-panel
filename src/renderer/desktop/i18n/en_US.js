@@ -291,9 +291,10 @@ export const en_US = {
     "devModeDesc": "Show debug information and developer tools",
     "textContextEnabled": "Windows text focus and on-screen keyboard assistance",
     "textContextEnabledDesc": "Detect focused editable controls during streaming to support the on-screen keyboard and caret positioning. Disable this optional observer if it affects system performance. Ordinary remote keyboard input is unchanged.",
-    "clipboardFilesEnabled": "Copy files between the host and clients",
-    "clipboardFilesEnabledDesc": "Copy and paste files and folders between the host and a supported streaming client. Currently supported by Moonlight for Windows. The host only offers files you can read.",
-    "clipboardFilesEffect": "Copying sends file names and sizes. File contents are transferred when you paste. Turning this off stops file transfers in both directions and removes the “Send to Sunshine client” context menu entry.",
+    "clipboardFilesEnabled": "File copy",
+    "clipboardFilesEnabledDesc": "Copy and paste files or folders between the host and the streaming client.",
+    "clipboardFilesEffect": "Copying sends file names and sizes. File contents are transferred when you paste. Turning this off blocks new file copies in both directions and removes the file-sending item from the Explorer context menu. Files already copied may still be pasted.",
+    "syncClientTip": "The features on this page require a companion streaming client that supports them.",
     "clipboardSyncEnabled": "Clipboard sync service",
     "clipboardSyncEnabledDesc": "Sync the Windows clipboard with the streaming client. Turn this off if it conflicts with another clipboard manager, such as WeChat Input Method.",
     "saveError": "Failed to save settings",
@@ -469,7 +470,7 @@ export const en_US = {
       },
       "fileSharing": {
         "title": "File sharing",
-        "items": "Shared folders · Explorer menu · Access policy"
+        "items": "Shared folders · Explorer menu"
       },
       "pet": {
         "title": "Desktop pet",

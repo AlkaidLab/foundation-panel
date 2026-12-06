@@ -290,9 +290,10 @@ export const de = {
     devModeDesc: "Debuginformationen und Entwicklertools anzeigen",
     textContextEnabled: "Windows Textfokus und Bildschirmtastaturunterstützung",
     textContextEnabledDesc: "Erkennen Sie fokussierte bearbeitbare Steuerelemente während des Streamings, um die Positionierung der Bildschirmtastatur und der Einfügemarke zu unterstützen. Deaktivieren Sie diesen optionalen Beobachter, wenn er die Systemleistung beeinträchtigt. Die normale Remote-Tastatureingabe bleibt unverändert.",
-    clipboardFilesEnabled: "Dateien zwischen Host und Clients kopieren",
-    clipboardFilesEnabledDesc: "Dateien und Ordner zwischen dem Host und einem unterstützten Streaming-Client kopieren und einfügen. Derzeit unterstützt von Moonlight für Windows. Der Host stellt nur Dateien bereit, die Sie lesen dürfen.",
-    clipboardFilesEffect: "Beim Kopieren werden Dateinamen und Größen gesendet. Der Inhalt wird beim Einfügen übertragen. Beim Ausschalten werden Dateiübertragungen in beide Richtungen gestoppt und der Kontextmenüeintrag „An Sunshine-Client senden“ entfernt.",
+    clipboardFilesEnabled: "Dateien kopieren",
+    clipboardFilesEnabledDesc: "Kopieren und fügen Sie Dateien oder Ordner zwischen dem Host und dem Streaming-Client ein.",
+    clipboardFilesEffect: "Beim Kopieren werden Dateinamen und Größen gesendet. Der Inhalt wird beim Einfügen übertragen. Beim Ausschalten werden neue Kopiervorgänge in beide Richtungen gesperrt und der Eintrag zum Senden von Dateien aus dem Explorer-Kontextmenü entfernt. Bereits kopierte Dateien lassen sich möglicherweise noch einfügen.",
+    syncClientTip: "Die Funktionen auf dieser Seite erfordern einen kompatiblen Streaming-Client, der sie unterstützt.",
     clipboardSyncEnabled: "Dienst zur Synchronisierung der Zwischenablage",
     clipboardSyncEnabledDesc: "Synchronisiert die Windows-Zwischenablage mit dem Streaming-Client. Deaktivieren Sie diese Option, wenn sie mit einem anderen Zwischenablage-Manager wie der WeChat-Eingabemethode in Konflikt steht.",
     saveError: "Einstellungen konnten nicht gespeichert werden",
@@ -468,7 +469,7 @@ export const de = {
       },
       fileSharing: {
         title: "Dateifreigabe",
-        items: "Freigegebene Ordner · Explorer-Menü · Zugriffsrichtlinie"
+        items: "Freigegebene Ordner · Explorer-Menü"
       },
       pet: {
         title: "Desktop-Haustier",

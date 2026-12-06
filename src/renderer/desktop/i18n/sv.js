@@ -290,9 +290,10 @@ export const sv = {
     devModeDesc: "Visa felsökningsinformation och utvecklarverktyg",
     textContextEnabled: "Windows textfokus och tangentbordshjälp på skärmen",
     textContextEnabledDesc: "Upptäck fokuserade redigerbara kontroller under strömning för att stödja skärmtangentbordet och positioneringen. Inaktivera denna valfria observerare om den påverkar systemets prestanda. Vanlig fjärrtangentbordsinmatning är oförändrad.",
-    clipboardFilesEnabled: "Kopiera filer mellan värden och klienter",
-    clipboardFilesEnabledDesc: "Kopiera och klistra in filer och mappar mellan värden och en kompatibel strömningsklient. Stöds för närvarande av Moonlight för Windows. Värden erbjuder bara filer som du har rätt att läsa.",
-    clipboardFilesEffect: "Vid kopiering skickas filnamn och filstorlekar. Innehållet överförs när du klistrar in. Om inställningen stängs av stoppas filöverföring åt båda hållen och alternativet ”Skicka till Sunshine-klient” tas bort från snabbmenyn.",
+    clipboardFilesEnabled: "Filkopiering",
+    clipboardFilesEnabledDesc: "Kopiera och klistra in filer eller mappar mellan värden och strömningsklienten.",
+    clipboardFilesEffect: "Vid kopiering skickas filnamn och filstorlekar. Innehållet överförs när du klistrar in. Om inställningen stängs av blockeras ny filkopiering åt båda hållen och alternativet för att skicka filer tas bort från Utforskarens snabbmeny. Det kan fortfarande gå att klistra in filer som redan kopierats.",
+    syncClientTip: "Funktionerna på den här sidan kräver en kompatibel strömningsklient.",
     clipboardSyncEnabled: "Tjänst för synkronisering av urklipp",
     clipboardSyncEnabledDesc: "Synkroniserar Windows urklipp med strömningsklienten. Stäng av detta om det krockar med en annan urklippshanterare, till exempel WeChat Input Method.",
     saveError: "Det gick inte att spara inställningarna",
@@ -468,7 +469,7 @@ export const sv = {
       },
       fileSharing: {
         title: "Fildelning",
-        items: "Delade mappar · Explorer-meny · Åtkomstpolicy"
+        items: "Delade mappar · Explorer-meny"
       },
       pet: {
         title: "Skrivbordsdjur",

@@ -290,9 +290,10 @@ export const es = {
     devModeDesc: "Mostrar información de depuración y herramientas de desarrollador.",
     textContextEnabled: "Windows enfoque de texto y asistencia de teclado en pantalla",
     textContextEnabledDesc: "Detecte controles editables enfocados durante la transmisión para admitir el teclado en pantalla y el posicionamiento del cursor. Deshabilite este observador opcional si afecta el rendimiento del sistema. La entrada ordinaria del teclado remoto no se modifica.",
-    clipboardFilesEnabled: "Copiar archivos entre el host y los clientes",
-    clipboardFilesEnabledDesc: "Copia y pega archivos y carpetas entre el host y un cliente de streaming compatible. Actualmente es compatible con Moonlight para Windows. El host solo ofrece archivos que puedes leer.",
-    clipboardFilesEffect: "Al copiar se envían los nombres y tamaños. El contenido se transfiere al pegar. Al desactivar esta opción se detiene la transferencia en ambos sentidos y se elimina la opción «Enviar al cliente de Sunshine» del menú contextual.",
+    clipboardFilesEnabled: "Copia de archivos",
+    clipboardFilesEnabledDesc: "Copia y pega archivos o carpetas entre el host y el cliente de streaming.",
+    clipboardFilesEffect: "Al copiar se envían los nombres y tamaños. El contenido se transfiere al pegar. Al desactivar esta opción se bloquean las nuevas copias en ambos sentidos y se quita la opción para enviar archivos del menú contextual del Explorador. Es posible que aún se puedan pegar los archivos ya copiados.",
+    syncClientTip: "Las funciones de esta página requieren un cliente de streaming compatible.",
     clipboardSyncEnabled: "Servicio de sincronización del portapapeles",
     clipboardSyncEnabledDesc: "Sincroniza el portapapeles de Windows con el cliente de transmisión. Desactívala si entra en conflicto con otro gestor del portapapeles, como el método de entrada de WeChat.",
     saveError: "No se pudo guardar la configuración",
@@ -468,7 +469,7 @@ export const es = {
       },
       fileSharing: {
         title: "compartir archivos",
-        items: "Carpetas compartidas · Menú Explorador · Política de acceso"
+        items: "Carpetas compartidas · Menú Explorador"
       },
       pet: {
         title: "mascota de escritorio",

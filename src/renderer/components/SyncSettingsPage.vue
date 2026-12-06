@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { MButton, MChip, MDialog, MExpander, MExpertItem, MGroup, MIconButton, MItem, MPage, MSection, MSwitch, MSwitchItem, useNotify } from 'foundation-ui/vue'
+import { MButton, MChip, MDialog, MExpander, MExpertItem, MGroup, MIconButton, MItem, MNotice, MPage, MSection, MSwitch, MSwitchItem, useNotify } from 'foundation-ui/vue'
 import { panelExpertTexts } from '../composables/panelExpertTexts.js'
 import { usePanelPart } from '../composables/panelParts.js'
 import { sharedFolders as mappings, sharedFolderListError, refreshSharedFolders, forgetSharedFolder, folderProblem } from '../composables/sharedFolderHealth.js'
@@ -122,7 +122,7 @@ function showTarget(target) {
 usePanelPart('sharing', () => showTarget(sharingSection.value))
 for (const part of ['clipboardSyncEnabled', 'explorerMenu', 'advanced', 'textContextEnabled', 'clipboardFilesEnabled']) {
   usePanelPart(part, () => {
-    if (part === 'advanced' || part === 'textContextEnabled' || part === 'clipboardFilesEnabled') advancedOpen.value = true
+    if (part === 'advanced' || part === 'textContextEnabled') advancedOpen.value = true
     void nextTick(() => {
       const target = part === 'advanced' ? advancedSection.value : page.value?.querySelector('[data-panel-option="' + part + '"]')
       showTarget(target)
@@ -134,6 +134,7 @@ for (const part of ['clipboardSyncEnabled', 'explorerMenu', 'advanced', 'textCon
 <template>
   <MPage :title="t.sidebar.syncFeatures">
     <div ref="page" class="sync-settings">
+      <MNotice>{{ st.syncClientTip }}</MNotice>
       <MSection :title="t.sidebar.clipboardSync">
         <MGroup>
           <MItem wrap icon="content_paste" :title="fs.status">
@@ -143,6 +144,15 @@ for (const part of ['clipboardSyncEnabled', 'explorerMenu', 'advanced', 'textCon
             </template>
           </MItem>
           <MSwitchItem icon="content_paste" :title="st.clipboardSyncEnabled" :text="st.clipboardSyncEnabledDesc" :model-value="Boolean(settings.clipboardSyncEnabled)" :disabled="settingsDisabled" data-panel-option="clipboardSyncEnabled" tabindex="-1" @update:model-value="set('clipboardSyncEnabled', $event)" />
+        </MGroup>
+      </MSection>
+      <MSection :aria-label="st.clipboardFilesEnabled">
+        <MGroup>
+          <MSwitchItem icon="file_copy" :title="st.clipboardFilesEnabled" :text="st.clipboardFilesEnabledDesc" :info="st.clipboardFilesEffect" :model-value="Boolean(settings.clipboardFilesEnabled)" :disabled="settingsDisabled" data-panel-option="clipboardFilesEnabled" tabindex="-1" @update:model-value="set('clipboardFilesEnabled', $event)">
+            <template #extra>
+              <MIconButton v-if="Boolean(settings.clipboardFilesEnabled) !== defaultDesktopSettings.clipboardFilesEnabled" icon="restart_alt" :label="X.reset" :disabled="settingsDisabled" @click="reset('clipboardFilesEnabled')" />
+            </template>
+          </MSwitchItem>
         </MGroup>
       </MSection>
       <div ref="sharingSection" tabindex="-1" role="region" :aria-label="fs.title">
@@ -175,9 +185,6 @@ for (const part of ['clipboardSyncEnabled', 'explorerMenu', 'advanced', 'textCon
           <MGroup>
             <MExpertItem :title="st.textContextEnabled" :value="settings.textContextEnabled ? X.enabled : X.disabled" :changed="Boolean(settings.textContextEnabled) !== defaultDesktopSettings.textContextEnabled" :desc="st.textContextEnabledDesc" :effect="X.textContext" :def-text="defaultDesktopSettings.textContextEnabled ? X.enabled : X.disabled" :texts="X" :disabled="settingsDisabled" tabindex="-1" data-panel-option="textContextEnabled" @reset="reset('textContextEnabled')">
               <MSwitch :disabled="settingsDisabled" :model-value="Boolean(settings.textContextEnabled)" :label="st.textContextEnabled" @update:model-value="set('textContextEnabled', $event)" />
-            </MExpertItem>
-            <MExpertItem :title="st.clipboardFilesEnabled" :value="settings.clipboardFilesEnabled ? X.enabled : X.disabled" :changed="Boolean(settings.clipboardFilesEnabled) !== defaultDesktopSettings.clipboardFilesEnabled" :desc="st.clipboardFilesEnabledDesc" :effect="st.clipboardFilesEffect" :def-text="defaultDesktopSettings.clipboardFilesEnabled ? X.enabled : X.disabled" :texts="X" :disabled="settingsDisabled" tabindex="-1" data-panel-option="clipboardFilesEnabled" @reset="reset('clipboardFilesEnabled')">
-              <MSwitch :disabled="settingsDisabled" :model-value="Boolean(settings.clipboardFilesEnabled)" :label="st.clipboardFilesEnabled" @update:model-value="set('clipboardFilesEnabled', $event)" />
             </MExpertItem>
           </MGroup>
         </MExpander>

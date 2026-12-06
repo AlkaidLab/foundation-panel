@@ -290,9 +290,10 @@ export const ko = {
     devModeDesc: "디버그 정보 및 개발자 도구 표시",
     textContextEnabled: "Windows 텍스트 포커스 및 화면 키보드 지원",
     textContextEnabledDesc: "화면 키보드 및 캐럿 위치 지정을 지원하기 위해 스트리밍 중에 집중된 편집 가능한 컨트롤을 감지합니다. 시스템 성능에 영향을 미치는 경우 이 선택적 관찰자를 비활성화합니다. 일반 원격 키보드 입력은 변경되지 않습니다.",
-    clipboardFilesEnabled: "호스트와 클라이언트 간에 파일 복사",
-    clipboardFilesEnabledDesc: "호스트와 지원되는 스트리밍 클라이언트 사이에서 파일과 폴더를 복사하고 붙여넣습니다. 현재 Windows용 Moonlight에서 지원합니다. 호스트에서는 읽을 권한이 있는 파일만 제공됩니다.",
-    clipboardFilesEffect: "복사할 때 파일 이름과 크기가 전송되고, 붙여넣을 때 파일 내용이 전송됩니다. 끄면 양방향 파일 전송이 중단되고 상황에 맞는 메뉴에서 ‘Sunshine 클라이언트로 보내기’가 제거됩니다.",
+    clipboardFilesEnabled: "파일 복사",
+    clipboardFilesEnabledDesc: "호스트와 스트리밍 클라이언트 사이에서 파일이나 폴더를 복사해 붙여넣으면 전송할 수 있습니다.",
+    clipboardFilesEffect: "복사할 때 파일 이름과 크기가 전송되고, 붙여넣을 때 파일 내용이 전송됩니다. 끄면 양방향의 새 파일 복사가 차단되고 파일 탐색기 상황에 맞는 메뉴에서 파일 보내기 항목이 제거됩니다. 이미 복사한 파일은 계속 붙여넣을 수 있습니다.",
+    syncClientTip: "이 페이지의 기능을 사용하려면 해당 기능을 지원하는 스트리밍 클라이언트가 필요합니다.",
     clipboardSyncEnabled: "클립보드 동기화 서비스",
     clipboardSyncEnabledDesc: "Windows 클립보드를 스트리밍 클라이언트와 동기화합니다. WeChat 입력기와 같은 다른 클립보드 관리자와 충돌하면 끄세요.",
     saveError: "설정을 저장하지 못했습니다.",
@@ -468,7 +469,7 @@ export const ko = {
       },
       fileSharing: {
         title: "파일 공유",
-        items: "공유 폴더 · 탐색기 메뉴 · 액세스 정책"
+        items: "공유 폴더 · 탐색기 메뉴"
       },
       pet: {
         title: "데스크톱 애완동물",
