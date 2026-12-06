@@ -59,6 +59,7 @@ export function pageItems(t, rail, runtime = {}) {
       { id: ROUTES.WEB_INPUT_KEYBOARD, icon: 'keyboard', tone: 'secondary', label: c.input.keyboard, text: lines.keyboard },
       { id: ROUTES.WEB_INPUT_MOUSE, icon: 'mouse', tone: 'tertiary', label: c.input.mouse, text: lines.mouse },
       { id: ROUTES.USB, icon: 'usb', tone: 'success', label: c.input.usb, text: lines.usb },
+      { id: ROUTES.SYNC_FEATURES, icon: 'sync', tone: 'secondary', label: t.sidebar.syncFeatures, text: [t.settings.clipboardSyncEnabled, t.fileSharing.title].join(' · ') },
     ],
     audio: [
       { id: ROUTES.WEB_AUDIO_SOUND, icon: 'speaker', tone: 'primary', label: c.audio.sound, text: lines['audio-output'] },

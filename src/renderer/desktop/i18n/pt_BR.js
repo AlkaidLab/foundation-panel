@@ -290,7 +290,11 @@ export const pt_BR = {
     devModeDesc: "Mostrar informações de depuração e ferramentas de desenvolvedor",
     textContextEnabled: "Windows foco de texto e assistência de teclado na tela",
     textContextEnabledDesc: "Detecte controles editáveis focados durante a transmissão para oferecer suporte ao teclado na tela e ao posicionamento do cursor. Desative este observador opcional se ele afetar o desempenho do sistema. A entrada normal do teclado remoto permanece inalterada.",
-    clipboardSyncEnabled: "Sincronização da área de transferência",
+    clipboardFilesEnabled: "Cópia de arquivos",
+    clipboardFilesEnabledDesc: "Copie e cole arquivos ou pastas entre o host e o cliente de streaming.",
+    clipboardFilesEffect: "Ao copiar, são enviados os nomes e tamanhos dos arquivos. O conteúdo é transferido ao colar. Desativar bloqueia novas cópias nos dois sentidos e remove a opção de envio de arquivos do menu de contexto do Explorador de Arquivos. Ainda pode ser possível colar arquivos já copiados.",
+    syncClientTip: "Os recursos desta página exigem um cliente de streaming compatível.",
+    clipboardSyncEnabled: "Serviço de sincronização da área de transferência",
     clipboardSyncEnabledDesc: "Sincroniza a área de transferência do Windows com o cliente de transmissão. Desative se houver conflito com outro gerenciador da área de transferência, como o método de entrada do WeChat.",
     saveError: "Falha ao salvar as configurações",
     logLevel: "Nível de registro",
@@ -350,10 +354,6 @@ export const pt_BR = {
     enable: "Habilitar",
     disable: "Desativar",
     close: "Fechar",
-    readOnly: "Somente leitura",
-    readWrite: "Ler/escrever",
-    pairedOnly: "Apenas dispositivos emparelhados",
-    blockLinks: "Bloquear passagem de link",
     detecting: "Verificando",
     desktopOnlyShort: "Somente desktop",
     syncing: "Sincronizando",
@@ -469,7 +469,7 @@ export const pt_BR = {
       },
       fileSharing: {
         title: "Compartilhamento de arquivos",
-        items: "Pastas compartilhadas · Menu Explorer · Política de acesso"
+        items: "Pastas compartilhadas · Menu Explorer"
       },
       pet: {
         title: "Animal de estimação de mesa",
@@ -477,7 +477,7 @@ export const pt_BR = {
       },
       advanced: {
         title: "Avançado",
-        items: "Modo de desenvolvedor · Contexto de texto · Nível de registro"
+        items: "Foco de texto · Transferência de arquivos pela área de transferência"
       },
       displayModes: {
         title: "Exibição e resolução",

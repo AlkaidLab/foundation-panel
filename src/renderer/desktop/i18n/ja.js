@@ -290,7 +290,11 @@ export const ja = {
     devModeDesc: "デバッグ情報と開発者ツールを表示する",
     textContextEnabled: "Windows テキスト フォーカスとオンスクリーン キーボード アシスタンス",
     textContextEnabledDesc: "ストリーミング中にフォーカスされた編集可能なコントロールを検出して、画面上のキーボードとキャレットの位置をサポートします。システムのパフォーマンスに影響を与える場合は、このオプションのオブザーバーを無効にします。通常のリモート キーボード入力は変更されません。",
-    clipboardSyncEnabled: "クリップボード同期",
+    clipboardFilesEnabled: "ファイルのコピー",
+    clipboardFilesEnabledDesc: "ホストとストリーミングクライアント間で、ファイルやフォルダーをコピーして貼り付けることで転送できます。",
+    clipboardFilesEffect: "コピー時にはファイル名とサイズが送信され、貼り付け時にファイルの内容が転送されます。オフにすると、どちらの方向への新規コピーも停止し、エクスプローラーの右クリックメニューからファイル送信の項目が削除されます。コピー済みのファイルは引き続き貼り付けられる場合があります。",
+    syncClientTip: "このページの機能を利用するには、それぞれの機能に対応するストリーミングクライアントが必要です。",
+    clipboardSyncEnabled: "クリップボード同期サービス",
     clipboardSyncEnabledDesc: "Windows のクリップボードをストリーミング クライアントと同期します。WeChat 入力方式など、別のクリップボード管理ツールと競合する場合はオフにしてください。",
     saveError: "設定の保存に失敗しました",
     logLevel: "ログレベル",
@@ -350,10 +354,6 @@ export const ja = {
     enable: "有効にする",
     disable: "無効にする",
     close: "閉じる",
-    readOnly: "読み取り専用",
-    readWrite: "読み取り/書き込み",
-    pairedOnly: "ペアリングされたデバイスのみ",
-    blockLinks: "リンクトラバーサルをブロックする",
     detecting: "チェック中",
     desktopOnlyShort: "デスクトップのみ",
     syncing: "同期中",
@@ -469,7 +469,7 @@ export const ja = {
       },
       fileSharing: {
         title: "ファイル共有",
-        items: "共有フォルダー · エクスプローラー メニュー · アクセス ポリシー"
+        items: "共有フォルダー · エクスプローラー メニュー"
       },
       pet: {
         title: "デスクトップペット",
@@ -477,7 +477,7 @@ export const ja = {
       },
       advanced: {
         title: "詳細",
-        items: "開発者モード · テキストコンテキスト · ログレベル"
+        items: "テキストフォーカス · クリップボードによるファイル転送"
       },
       displayModes: {
         title: "ディスプレイと解像度",

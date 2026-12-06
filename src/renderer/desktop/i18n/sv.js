@@ -290,7 +290,11 @@ export const sv = {
     devModeDesc: "Visa felsökningsinformation och utvecklarverktyg",
     textContextEnabled: "Windows textfokus och tangentbordshjälp på skärmen",
     textContextEnabledDesc: "Upptäck fokuserade redigerbara kontroller under strömning för att stödja skärmtangentbordet och positioneringen. Inaktivera denna valfria observerare om den påverkar systemets prestanda. Vanlig fjärrtangentbordsinmatning är oförändrad.",
-    clipboardSyncEnabled: "Synkronisering av urklipp",
+    clipboardFilesEnabled: "Filkopiering",
+    clipboardFilesEnabledDesc: "Kopiera och klistra in filer eller mappar mellan värden och strömningsklienten.",
+    clipboardFilesEffect: "Vid kopiering skickas filnamn och filstorlekar. Innehållet överförs när du klistrar in. Om inställningen stängs av blockeras ny filkopiering åt båda hållen och alternativet för att skicka filer tas bort från Utforskarens snabbmeny. Det kan fortfarande gå att klistra in filer som redan kopierats.",
+    syncClientTip: "Funktionerna på den här sidan kräver en kompatibel strömningsklient.",
+    clipboardSyncEnabled: "Tjänst för synkronisering av urklipp",
     clipboardSyncEnabledDesc: "Synkroniserar Windows urklipp med strömningsklienten. Stäng av detta om det krockar med en annan urklippshanterare, till exempel WeChat Input Method.",
     saveError: "Det gick inte att spara inställningarna",
     logLevel: "Loggnivå",
@@ -350,10 +354,6 @@ export const sv = {
     enable: "Aktivera",
     disable: "Inaktivera",
     close: "Stäng",
-    readOnly: "Skrivskyddad",
-    readWrite: "Läs/skriv",
-    pairedOnly: "Endast parade enheter",
-    blockLinks: "Blockera länktraversering",
     detecting: "Kontrollerar",
     desktopOnlyShort: "Endast skrivbord",
     syncing: "Synkroniseras",
@@ -469,7 +469,7 @@ export const sv = {
       },
       fileSharing: {
         title: "Fildelning",
-        items: "Delade mappar · Explorer-meny · Åtkomstpolicy"
+        items: "Delade mappar · Explorer-meny"
       },
       pet: {
         title: "Skrivbordsdjur",
@@ -477,7 +477,7 @@ export const sv = {
       },
       advanced: {
         title: "Avancerat",
-        items: "Utvecklarläge · Textkontext · Loggnivå"
+        items: "Textfokus · Filöverföring via urklipp"
       },
       displayModes: {
         title: "Skärm och upplösning",
