@@ -66,6 +66,12 @@
         <DevHub v-else-if="entry.id === ROUTES.DEV_HUB" :locale="locale" :pages="devHubPages" @open="(p) => openRoute(p.route)" />
         <DeveloperPages v-else-if="DEV_PAGES.includes(entry.id)" :key="entry.id" :page="entry.id" :locale="locale" :version="currentVersion" :consent="telemetry.consent.value" :consent-ready="telemetry.loaded.value" :error-context="errorContext" :simulate-host="simulateHost" @disabled="leaveDeveloper" @notify="(text) => useNotify().snack(text)" />
         <AboutPage v-else-if="entry.id === ROUTES.ABOUT" :preview-loader="() => panelTelemetry.preview()" :current-version="currentVersion" :update-info="updateInfo" :locale="locale" :check="handleCheckForUpdates" :on-refresh="() => announcements.refresh(true)" :consent="telemetry.consent.value" @consent="telemetry.answer" :errors="telemetry.errors.value" @errors="telemetry.setErrors" support-link @open-update-source="router.navigate(ROUTES.PANEL_SETTINGS)" :include-prerelease="includePrerelease" @channel-change="setIncludePrerelease" @open-update="showUpdateDialog = true" @open="actions_openExternal" @open-developer="router.navigate(ROUTES.DEVELOPER)" />
+        <SyncSettingsPage
+          v-else-if="entry.id === ROUTES.SYNC_FEATURES"
+          :clipboard-sync-enabled="clipboardSyncEnabled"
+          :clipboard-sync-state="clipboardSyncStateWord"
+          :actions="toolsCtx"
+        />
         <ControlPanelPage
           v-else-if="entry.id === ROUTES.PANEL_SETTINGS || entry.id === ROUTES.HELP"
           :page="entry.id"
@@ -74,8 +80,6 @@
           :locale="locale" :locale-choice="localeChoice" :system-locale="systemLocale"
           :include-prerelease="includePrerelease"
           :current-version="currentVersion"
-          :clipboard-sync-enabled="clipboardSyncEnabled"
-          :clipboard-sync-state="clipboardSyncStateWord"
           :is-admin="isAdmin"
           :actions="toolsCtx"
           @theme-change="setTheme"
@@ -177,6 +181,7 @@ import SettingsHubPage from './m3e/SettingsHubPage.vue'
 import StreamHubPage from './m3e/StreamHubPage.vue'
 import HdrEnhancedManager from './HdrEnhancedManager.vue'
 import ControlPanelPage from './ControlPanelPage.vue'
+import SyncSettingsPage from './SyncSettingsPage.vue'
 import MicrophonePage from './m3e/MicrophonePage.vue'
 import AppearancePage from './m3e/AppearancePage.vue'
 import UsbPage from './m3e/UsbPage.vue'
@@ -208,7 +213,7 @@ import { useTouchWindowDrag } from '../composables/useTouchWindowDrag.js'
 import { createUtilityTools } from '../composables/toolsRegistry.js'
 import { ROUTES, PAGES, APPEARANCE_ROUTES, routeForWebPath, routeOfPlace, webPathOf, isPhone } from '../composables/useRouter.js'
 import { framedMove } from '../composables/frameFollow.js'
-import { PANEL_PAGE_PATHS, requestPanelPage } from '../composables/panelParts.js'
+import { PANEL_PAGE_PATHS, panelPartWanted, requestPanelPage } from '../composables/panelParts.js'
 import { sharedFolders, refreshSharedFolders, updateFolderNotice } from '../composables/sharedFolderHealth.js'
 import { proxyBlock } from '../composables/proxyBlock.js'
 import { hostData } from '../composables/hostData.js'
@@ -292,8 +297,6 @@ const handleCheckForUpdates = async (channel = null) => {
 const toolsCtx = {
   t, router, webuiPath: toRef(props, 'webuiPath'), openWebUi, openControllers, openUrl, openGamepadTest,
   openStylusInputProbe, cleanupCovers, restartAsAdmin, showClipboardSyncStatus, handleCheckForUpdates,
-  // the clipboard sync status opens the switch that force-disables the sync (设置 → 输入与外设 → 键盘)
-  openClipboardSyncSetting: () => jumpConfig({ tab: 'input', sub: 'keyboard', focus: 'clipboard_sync' }),
 }
 const toolsMenuItems = computed(() => createUtilityTools(toolsCtx))
 // the component status: one controller for the page and for the home cards the catalogue offers
@@ -443,7 +446,7 @@ window.addEventListener('panel-force-host-state', forceHostState)
 window.addEventListener('panel-force-proxy-state', forceProxyState)
 onBeforeUnmount(() => { window.removeEventListener('panel-force-host-state', forceHostState); window.removeEventListener('panel-force-proxy-state', forceProxyState) })
 // the pages of the panel itself, which work without the host: 面板设置, 个性化, 帮助与关于, 公告 (from the announcement feed), the diagnostics, 米塔 AI, the guide
-const NEEDS_NO_HOST = new Set([ROUTES.DOCTOR, ROUTES.RESET, ROUTES.SUNSHINE_SERVICE, ROUTES.DEVELOPER, ROUTES.PANEL_SETTINGS, ...APPEARANCE_ROUTES, ROUTES.AI_ASSISTANT, ROUTES.HELP, ROUTES.ABOUT, ROUTES.ANNOUNCEMENTS, ROUTES.SETTINGS_HUB, ROUTES.DIAGNOSTICS, ROUTES.WELCOME, ROUTES.DEV_ISSUES, ROUTES.DEV_LOGS, ROUTES.DEV_API, ROUTES.DEV_FLAGS, ROUTES.DEV_BUILD, ROUTES.DEV_TESTS, ROUTES.DEV_HUB])
+const NEEDS_NO_HOST = new Set([ROUTES.DOCTOR, ROUTES.RESET, ROUTES.SUNSHINE_SERVICE, ROUTES.DEVELOPER, ROUTES.PANEL_SETTINGS, ROUTES.SYNC_FEATURES, ...APPEARANCE_ROUTES, ROUTES.AI_ASSISTANT, ROUTES.HELP, ROUTES.ABOUT, ROUTES.ANNOUNCEMENTS, ROUTES.SETTINGS_HUB, ROUTES.DIAGNOSTICS, ROUTES.WELCOME, ROUTES.DEV_ISSUES, ROUTES.DEV_LOGS, ROUTES.DEV_API, ROUTES.DEV_FLAGS, ROUTES.DEV_BUILD, ROUTES.DEV_TESTS, ROUTES.DEV_HUB])
 // The host cannot be used for one of three causes, and the content area is then ONE status page (MScene status): the host is down, it runs and does not answer, or the panel's own proxy does not answer the window.
 // The rail and the caption bar stay: the pages of the panel itself (NEEDS_NO_HOST) still work and open as always. What needs the host does not look live: the pages give way to the status page and are inert, the
 // frame stays mounted but hidden, so an unsaved edit is there when the connection is back, and 连接设备 (it pairs through the host) is disabled.
@@ -562,11 +565,22 @@ const currentRow = computed(() => {
   return route
 })
 // the settings of the display and audio rails are not under 主机设置: their path starts with the rail's own name (the category of the entry)
-const settingsPlace = (e) => (e.route === ROUTES.PANEL_SETTINGS || e.params?.tab === 'display' || e.params?.tab === 'audio' || e.params?.tab === 'input' ? '' : railLabel('config'))
+const settingsPlace = (e) => (e.route === ROUTES.PANEL_SETTINGS || e.route === ROUTES.SYNC_FEATURES || e.params?.tab === 'display' || e.params?.tab === 'audio' || e.params?.tab === 'input' ? '' : railLabel('config'))
 const localeKeywords = [...new Set([
   'locale', 'interface language', '界面语言', '中文', '英文', '英语', '英語',
   ...DESKTOP_LOCALES.flatMap(code => [LOCALE_NAMES[code], guideTexts(code).language]),
 ])].join(' ')
+const syncSearchItems = computed(() => {
+  const { settings, fileSharing, sidebar } = t.value
+  const path = [railLabel('input'), sidebar.syncFeatures].join(' › ')
+  return [
+    ['clipboardSyncEnabled', settings.clipboardSyncEnabled, 'content_paste', settings.clipboardSyncEnabledDesc],
+    ['sharing', fileSharing.title, 'folder_shared', fileSharing.sharedFoldersDesc],
+    ['explorerMenu', fileSharing.explorerMenu, 'link', fileSharing.explorerMenuDesc],
+    ['textContextEnabled', settings.textContextEnabled, 'keyboard', settings.textContextEnabledDesc],
+    ['clipboardFilesEnabled', settings.clipboardFilesEnabled, 'file_copy', settings.clipboardFilesEnabledDesc],
+  ].map(([part, title, icon, keywords]) => ({ id: 'panel-sync:' + part, keyName: 'panel-sync:' + part, route: ROUTES.SYNC_FEATURES, params: { part }, title, path, icon, keywords }))
+})
 const searchItems = computed(() => [
   ...Object.keys(PAGES)
     // 恢复默认设置 is found as an action (resetSettings): the page is not a second result of the same name
@@ -582,6 +596,7 @@ const searchItems = computed(() => [
   // the rail of the window itself (音频, 显示与视频 ...): found by its name; the ones that are pages of their own (米塔 AI, 设置, 帮助) are listed above
   ...rail.value.filter((r) => ['overview', 'stream', 'config', 'input', 'audio', 'display', 'system'].includes(r.id)).map((r) => ({ id: `rail-${r.id}`, title: r.label, path: '', icon: r.icon, route: `rail-${r.id}`, railId: r.id, keywords: '' })),
   { id: 'locale', keyName: 'locale', title: t.value.sidebar.language, path: t.value.sidebar.panelSettings, icon: 'language', route: ROUTES.PANEL_SETTINGS, keywords: localeKeywords },
+  ...syncSearchItems.value,
   ...settingsList.searchItems.value.filter(item => item.keyName !== 'locale'),
 ])
 // ---- the unified search: one entry in the caption bar (an icon and a full-screen view on a narrow window) over everything a person can look for ----
@@ -703,7 +718,10 @@ const searchDocs = computed(() => [
   ...appDocs(hostApps.value, { place: `${railLabel('stream')}` }),
   ...tileDocs(locale.value),
 ])
-const recentSettingDocs = computed(() => settingDocs(settingsList.recentView.value.items.map((r) => r.entry), { prefix: settingsPlace, locale: locale.value }))
+const recentSettingDocs = computed(() => {
+  const entries = new Map(searchItems.value.filter(item => item.keyName).map(item => [item.keyName, item]))
+  return settingDocs(settingsList.recent.value.map(key => entries.get(key)).filter(Boolean), { prefix: settingsPlace, locale: locale.value })
+})
 const onUnifiedChoose = (doc) => jumps.jump(() => {
   if (doc.type === 'page' && doc.entry?.railId) onRail({ id: doc.entry.railId })
   else if (doc.type === 'setting' || doc.type === 'page') onSearch(doc.entry)
@@ -791,6 +809,10 @@ const openSettingsRoute = (item) => {
   if (item.route === 'appearance' || (item.route === 'config' && item.params?.tab === 'appearance')) router.navigate(ROUTES.CFG_APPEARANCE)
   else if (item.route === 'config') openConfig(item.params)
   else if (item.route === 'password') openRoute(ROUTES.WEB_PASSWORD)
+  else if (item.route === ROUTES.SYNC_FEATURES) {
+    panelPartWanted.value = item.params?.part || ''
+    openRoute(ROUTES.SYNC_FEATURES)
+  }
   else openRoute(item.route || item.id)
 }
 // a page of the unsaved changes (the bar's list): the settings tab, the gamepad, the application list or the virtual display
@@ -938,7 +960,7 @@ const openPanelPage = (page) => {
   router.navigate(route)
 }
 
-// Use the same snapshot as the sharing sheet so a repair or revocation clears the bell immediately.
+// Use the same snapshot as the sync page so a repair or revocation clears the bell immediately.
 watch([sharedFolders, () => t.value.fileSharing], ([rows, strings]) => {
   updateFolderNotice(useNotify(), rows, strings, () => openPanelPage('file-sharing'))
 }, { immediate: true })

@@ -11,8 +11,12 @@ test('native entries open the shell pages and the toolbar menu keeps its routes'
     about: ROUTES.ABOUT, pairing: ROUTES.WEB_CLIENTS, logs: ROUTES.DIAGNOSTICS, quality: ROUTES.HDR_ENHANCED, rtss: ROUTES.RTSS,
     vdd: ROUTES.VDD_SETTINGS, 'desktop-scale': ROUTES.WEB_DISPLAY_OUTPUT, 'live-session': ROUTES.LIVE_SESSION, shortcuts: ROUTES.HELP, pet: ROUTES.PANEL_SETTINGS,
     // the rows 在 Panel 中打开 of the big screen
-    'tool-paths': ROUTES.PANEL_SETTINGS, 'file-sharing': ROUTES.PANEL_SETTINGS, 'panel-advanced': ROUTES.PANEL_SETTINGS, 'display-modes': ROUTES.WEB_DISPLAY_MODES, 'input-drivers': ROUTES.COMPONENT_STATUS,
+    'tool-paths': ROUTES.PANEL_SETTINGS, 'file-sharing': ROUTES.SYNC_FEATURES, 'panel-advanced': ROUTES.SYNC_FEATURES, 'display-modes': ROUTES.WEB_DISPLAY_MODES, 'input-drivers': ROUTES.COMPONENT_STATUS,
   })
+  assert.equal(requestPanelPage('file-sharing'), ROUTES.SYNC_FEATURES)
+  assert.equal(panelPartWanted.value, 'sharing')
+  assert.equal(requestPanelPage('panel-advanced'), ROUTES.SYNC_FEATURES)
+  assert.equal(panelPartWanted.value, 'advanced')
   assert.equal(requestPanelPage('nothing'), null)
 })
 
