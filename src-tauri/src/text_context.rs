@@ -30,11 +30,11 @@ use windows::Win32::UI::Accessibility::{
     CUIAutomation, HWINEVENTHOOK, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationElement,
     IUIAutomationTextEditPattern, IUIAutomationTextPattern2, IUIAutomationValuePattern,
     SetWinEventHook, UIA_BoundingRectanglePropertyId, UIA_ClassNamePropertyId,
-    UIA_ControlTypePropertyId, UIA_CustomControlTypeId, UIA_DocumentControlTypeId,
-    UIA_EditControlTypeId, UIA_GroupControlTypeId, UIA_HasKeyboardFocusPropertyId,
-    UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId, UIA_IsPasswordPropertyId,
-    UIA_ProcessIdPropertyId, UIA_TextEditPatternId, UIA_TextPattern2Id, UIA_ValueIsReadOnlyPropertyId,
-    UIA_ValuePatternId, UnhookWinEvent,
+    UIA_ComboBoxControlTypeId, UIA_ControlTypePropertyId, UIA_CustomControlTypeId,
+    UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_GroupControlTypeId,
+    UIA_HasKeyboardFocusPropertyId, UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId,
+    UIA_IsPasswordPropertyId, UIA_ProcessIdPropertyId, UIA_TextEditPatternId,
+    UIA_TextPattern2Id, UIA_ValueIsReadOnlyPropertyId, UIA_ValuePatternId, UnhookWinEvent,
 };
 use windows::Win32::UI::Shell::IFrameworkInputPane;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -617,11 +617,15 @@ fn is_confirmed_editor(
     }
 
     // Chromium and Qt providers expose focused contenteditable editors as
-    // Custom or Group controls: QQ's ProseMirror editor arrives as a Group
-    // with TextEditPattern but no ValuePattern, TextPattern2 caret, or Win32
-    // caret. TextEditPattern is the provider's explicit editability contract
-    // there; an explicit Value.IsReadOnly result still rejects first.
-    if (control_type == UIA_CustomControlTypeId.0 || control_type == UIA_GroupControlTypeId.0)
+    // Custom, Group, or ComboBox controls: QQ's ProseMirror editor arrives
+    // as a Group with TextEditPattern, and rich-text editors with ARIA
+    // role="combobox" autocomplete (such as Antigravity's chat composer)
+    // arrive as a ComboBox with TextEditPattern and Value.IsReadOnly=false.
+    // TextEditPattern is the provider's explicit editability contract there;
+    // an explicit Value.IsReadOnly result still rejects first.
+    if (control_type == UIA_CustomControlTypeId.0
+        || control_type == UIA_GroupControlTypeId.0
+        || control_type == UIA_ComboBoxControlTypeId.0)
         && has_text_edit_pattern
     {
         return true;
@@ -1423,6 +1427,36 @@ mod tests {
                 true,
                 true,
                 true,
+                false,
+            ),
+            // Chromium ARIA role="combobox" editors (e.g. Antigravity's chat
+            // composer and search inputs): a ComboBox with TextEditPattern.
+            // Read-only or non-text ComboBoxes still reject.
+            (
+                UIA_ComboBoxControlTypeId.0,
+                false,
+                Some(false),
+                true,
+                false,
+                false,
+                true,
+            ),
+            (
+                UIA_ComboBoxControlTypeId.0,
+                false,
+                Some(true),
+                true,
+                true,
+                true,
+                false,
+            ),
+            (
+                UIA_ComboBoxControlTypeId.0,
+                false,
+                Some(false),
+                false,
+                false,
+                false,
                 false,
             ),
         ] {
