@@ -164,35 +164,24 @@ fn handle_tray_notification_action<R: Runtime>(app: &AppHandle<R>) {
         })
         .unwrap_or((None, false));
 
-    match notification
+    let action = notification
         .as_ref()
-        .map(|notification| notification.action.as_str())
-    {
-        Some("open_pin") => {
+        .map_or("", |notification| notification.action.as_str());
+    match action {
+        "open_pin" => {
             open_pairing_window(app);
+            return;
         }
-        Some("open_vdd_settings") => {
-            open_vdd_settings(app);
-            if supports_ack
-                && let Some(notification_id) = notification
-                    .as_ref()
-                    .map(|notification| notification.id)
-                    .filter(|notification_id| *notification_id != 0)
-            {
-                acknowledge_notification(app, notification_id);
-            }
-        }
-        _ => {
-            open_main_panel_from_tray(app, "notification");
-            if supports_ack
-                && let Some(notification_id) = notification
-                    .as_ref()
-                    .map(|notification| notification.id)
-                    .filter(|notification_id| *notification_id != 0)
-            {
-                acknowledge_notification(app, notification_id);
-            }
-        }
+        "open_vdd_settings" => open_vdd_settings(app),
+        _ => dispatch_notify_action(app, crate::notify_action::NotifyAction::for_core(action)),
+    }
+    if supports_ack
+        && let Some(notification_id) = notification
+            .as_ref()
+            .map(|notification| notification.id)
+            .filter(|notification_id| *notification_id != 0)
+    {
+        acknowledge_notification(app, notification_id);
     }
 }
 
