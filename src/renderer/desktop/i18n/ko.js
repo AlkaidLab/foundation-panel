@@ -290,7 +290,11 @@ export const ko = {
     devModeDesc: "디버그 정보 및 개발자 도구 표시",
     textContextEnabled: "Windows 텍스트 포커스 및 화면 키보드 지원",
     textContextEnabledDesc: "화면 키보드 및 캐럿 위치 지정을 지원하기 위해 스트리밍 중에 집중된 편집 가능한 컨트롤을 감지합니다. 시스템 성능에 영향을 미치는 경우 이 선택적 관찰자를 비활성화합니다. 일반 원격 키보드 입력은 변경되지 않습니다.",
-    clipboardSyncEnabled: "클립보드 동기화",
+    clipboardFilesEnabled: "파일 복사",
+    clipboardFilesEnabledDesc: "호스트와 스트리밍 클라이언트 사이에서 파일이나 폴더를 복사해 붙여넣으면 전송할 수 있습니다.",
+    clipboardFilesEffect: "복사할 때 파일 이름과 크기가 전송되고, 붙여넣을 때 파일 내용이 전송됩니다. 끄면 양방향의 새 파일 복사가 차단되고 파일 탐색기 상황에 맞는 메뉴에서 파일 보내기 항목이 제거됩니다. 이미 복사한 파일은 계속 붙여넣을 수 있습니다.",
+    syncClientTip: "이 페이지의 기능을 사용하려면 해당 기능을 지원하는 스트리밍 클라이언트가 필요합니다.",
+    clipboardSyncEnabled: "클립보드 동기화 서비스",
     clipboardSyncEnabledDesc: "Windows 클립보드를 스트리밍 클라이언트와 동기화합니다. WeChat 입력기와 같은 다른 클립보드 관리자와 충돌하면 끄세요.",
     saveError: "설정을 저장하지 못했습니다.",
     logLevel: "로그 수준",
@@ -334,6 +338,10 @@ export const ko = {
     resetSuccess: "설정이 기본값으로 재설정됨"
   },
   fileSharing: {
+    folderMissing: "폴더를 찾을 수 없습니다",
+    folderIsFile: "폴더가 파일로 바뀌었습니다",
+    confirmFolder: "공유를 허용하려면 이 폴더를 다시 선택하세요",
+    menuStateUnknown: "파일 탐색기 상황에 맞는 메뉴의 상태를 확인할 수 없습니다.",
     title: "폴더 공유",
     status: "공유현황",
     statusDesc: "Explorer 공유는 읽기 전용 액세스를 사용하며 페어링된 장치만 허용합니다.",
@@ -346,10 +354,6 @@ export const ko = {
     enable: "활성화",
     disable: "비활성화",
     close: "닫기",
-    readOnly: "읽기 전용",
-    readWrite: "읽기/쓰기",
-    pairedOnly: "페어링된 장치만",
-    blockLinks: "링크 순회 차단",
     detecting: "확인 중",
     desktopOnlyShort: "데스크탑 전용",
     syncing: "동기화 중",
@@ -465,7 +469,7 @@ export const ko = {
       },
       fileSharing: {
         title: "파일 공유",
-        items: "공유 폴더 · 탐색기 메뉴 · 액세스 정책"
+        items: "공유 폴더 · 탐색기 메뉴"
       },
       pet: {
         title: "데스크톱 애완동물",
@@ -473,7 +477,7 @@ export const ko = {
       },
       advanced: {
         title: "고급",
-        items: "개발자 모드 · 텍스트 컨텍스트 · 로그 수준"
+        items: "텍스트 포커스 · 클립보드 파일 전송"
       },
       displayModes: {
         title: "디스플레이 및 해상도",

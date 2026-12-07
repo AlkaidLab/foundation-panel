@@ -9,6 +9,8 @@ pub struct FileMappingInfo {
     pub name: String,
     pub path: String,
     pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
     pub allow_delete: bool,
     pub allow_execute: bool,
     pub follow_reparse_points: bool,
@@ -114,7 +116,6 @@ pub async fn update_file_mapping(
 pub async fn install_file_mapping_menu() -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
-        crate::shell_context_menu::install_file_mapping_menu()?;
         crate::desktop_settings::set_file_mapping_menu_enabled(true)?;
         Ok("success".to_string())
     }
@@ -129,7 +130,6 @@ pub async fn install_file_mapping_menu() -> Result<String, String> {
 pub async fn uninstall_file_mapping_menu() -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
-        crate::shell_context_menu::uninstall_file_mapping_menu()?;
         crate::desktop_settings::set_file_mapping_menu_enabled(false)?;
         Ok("success".to_string())
     }

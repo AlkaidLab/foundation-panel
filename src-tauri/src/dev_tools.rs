@@ -237,6 +237,10 @@ pub async fn dev_capture_window(window: tauri::WebviewWindow) -> Result<tauri::i
 #[tauri::command]
 pub async fn dev_reset_desktop_settings(app: tauri::AppHandle) -> Result<(), String> {
     crate::desktop_settings::save_desktop_settings(app, crate::desktop_settings::DesktopSettings::default()).await.map(|_| ())?;
+    #[cfg(target_os = "windows")]
+    if !crate::test_isolation::active() {
+        crate::desktop_settings::set_file_mapping_menu_enabled(true)?;
+    }
     store(Overrides::default())
 }
 

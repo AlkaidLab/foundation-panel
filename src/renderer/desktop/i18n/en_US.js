@@ -291,7 +291,11 @@ export const en_US = {
     "devModeDesc": "Show debug information and developer tools",
     "textContextEnabled": "Windows text focus and on-screen keyboard assistance",
     "textContextEnabledDesc": "Detect focused editable controls during streaming to support the on-screen keyboard and caret positioning. Disable this optional observer if it affects system performance. Ordinary remote keyboard input is unchanged.",
-    "clipboardSyncEnabled": "Clipboard sync",
+    "clipboardFilesEnabled": "File copy",
+    "clipboardFilesEnabledDesc": "Copy and paste files or folders between the host and the streaming client.",
+    "clipboardFilesEffect": "Copying sends file names and sizes. File contents are transferred when you paste. Turning this off blocks new file copies in both directions and removes the file-sending item from the Explorer context menu. Files already copied may still be pasted.",
+    "syncClientTip": "The features on this page require a companion streaming client that supports them.",
+    "clipboardSyncEnabled": "Clipboard sync service",
     "clipboardSyncEnabledDesc": "Sync the Windows clipboard with the streaming client. Turn this off if it conflicts with another clipboard manager, such as WeChat Input Method.",
     "saveError": "Failed to save settings",
     "logLevel": "Log Level",
@@ -335,6 +339,10 @@ export const en_US = {
     "resetSuccess": "Settings reset to defaults"
   },
   "fileSharing": {
+    folderMissing: "Folder is missing",
+    folderIsFile: "A file has replaced this folder",
+    confirmFolder: "Choose this folder again to authorize sharing",
+    "menuStateUnknown": "Could not confirm the Explorer context menu state.",
     "title": "Folder Sharing",
     "status": "Sharing Status",
     "statusDesc": "Explorer sharing uses read-only access and only allows paired devices",
@@ -347,10 +355,6 @@ export const en_US = {
     "enable": "Enable",
     "disable": "Disable",
     "close": "Close",
-    "readOnly": "Read-only",
-    "readWrite": "Read/write",
-    "pairedOnly": "Paired devices only",
-    "blockLinks": "Block link traversal",
     "detecting": "Checking",
     "desktopOnlyShort": "Desktop only",
     "syncing": "Syncing",
@@ -466,7 +470,7 @@ export const en_US = {
       },
       "fileSharing": {
         "title": "File sharing",
-        "items": "Shared folders · Explorer menu · Access policy"
+        "items": "Shared folders · Explorer menu"
       },
       "pet": {
         "title": "Desktop pet",
@@ -474,7 +478,7 @@ export const en_US = {
       },
       "advanced": {
         "title": "Advanced",
-        "items": "Developer mode · Text context · Log level"
+        "items": "Text focus · Clipboard file transfer"
       },
       "displayModes": {
         "title": "Display and resolution",

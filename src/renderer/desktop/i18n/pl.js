@@ -290,7 +290,11 @@ export const pl = {
     devModeDesc: "Pokaż informacje debugowania i narzędzia programistyczne",
     textContextEnabled: "Windows skupienie tekstu i pomoc klawiatury ekranowej",
     textContextEnabledDesc: "Podczas przesyłania strumieniowego wykrywaj edytowalne elementy sterujące, aby obsługiwać klawiaturę ekranową i pozycjonowanie kursora. Wyłącz tego opcjonalnego obserwatora, jeśli wpływa on na wydajność systemu. Zwykłe wprowadzanie z klawiatury zdalnej pozostaje niezmienione.",
-    clipboardSyncEnabled: "Synchronizacja schowka",
+    clipboardFilesEnabled: "Kopiowanie plików",
+    clipboardFilesEnabledDesc: "Kopiuj i wklejaj pliki lub foldery między hostem a klientem strumieniowania.",
+    clipboardFilesEffect: "Podczas kopiowania są wysyłane nazwy i rozmiary plików. Zawartość jest przesyłana podczas wklejania. Wyłączenie blokuje nowe operacje kopiowania w obu kierunkach i usuwa polecenie wysyłania plików z menu kontekstowego Eksploratora. Wklejenie wcześniej skopiowanych plików może nadal być możliwe.",
+    syncClientTip: "Funkcje na tej stronie wymagają zgodnego klienta strumieniowania.",
+    clipboardSyncEnabled: "Usługa synchronizacji schowka",
     clipboardSyncEnabledDesc: "Synchronizuje schowek systemu Windows z klientem przesyłania strumieniowego. Wyłącz ją, jeśli koliduje z innym menedżerem schowka, na przykład metodą wprowadzania WeChat.",
     saveError: "Nie udało się zapisać ustawień",
     logLevel: "Poziom dziennika",
@@ -334,6 +338,10 @@ export const pl = {
     resetSuccess: "Ustawienia zresetowane do wartości domyślnych"
   },
   fileSharing: {
+    folderMissing: "Nie znaleziono folderu",
+    folderIsFile: "Folder zastąpiono plikiem",
+    confirmFolder: "Wybierz folder ponownie, aby zezwolić na udostępnianie",
+    menuStateUnknown: "Nie udało się potwierdzić stanu menu kontekstowego Eksploratora.",
     title: "Udostępnianie folderów",
     status: "Stan udostępniania",
     statusDesc: "Udostępnianie Eksploratora korzysta z dostępu tylko do odczytu i umożliwia korzystanie tylko z sparowanych urządzeń",
@@ -346,10 +354,6 @@ export const pl = {
     enable: "Włącz",
     disable: "Wyłącz",
     close: "Zamknij",
-    readOnly: "Tylko do odczytu",
-    readWrite: "Czytaj/pisz",
-    pairedOnly: "Tylko sparowane urządzenia",
-    blockLinks: "Zablokuj przejście łącza",
     detecting: "Sprawdzanie",
     desktopOnlyShort: "Tylko komputer stacjonarny",
     syncing: "Synchronizowanie",
@@ -465,7 +469,7 @@ export const pl = {
       },
       fileSharing: {
         title: "Udostępnianie plików",
-        items: "Foldery udostępnione · Menu Eksploratora · Zasady dostępu"
+        items: "Foldery udostępnione · Menu Eksploratora"
       },
       pet: {
         title: "Zwierzątko na pulpicie",
@@ -473,7 +477,7 @@ export const pl = {
       },
       advanced: {
         title: "Zaawansowane",
-        items: "Tryb dewelopera · Kontekst tekstowy · Poziom dziennika"
+        items: "Fokus tekstu · Przesyłanie plików przez schowek"
       },
       displayModes: {
         title: "Ekran i rozdzielczość",

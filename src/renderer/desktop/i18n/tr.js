@@ -290,7 +290,11 @@ export const tr = {
     devModeDesc: "Hata ayıklama bilgilerini ve geliştirici araçlarını göster",
     textContextEnabled: "Windows metin odağı ve ekran klavyesi yardımı",
     textContextEnabledDesc: "Ekran klavyesini ve düzeltme işareti konumlandırmasını desteklemek için akış sırasında odaklanmış düzenlenebilir kontrolleri algılayın. Sistem performansını etkiliyorsa bu isteğe bağlı gözlemciyi devre dışı bırakın. Sıradan uzaktan klavye girişi değişmedi.",
-    clipboardSyncEnabled: "Pano senkronizasyonu",
+    clipboardFilesEnabled: "Dosya kopyalama",
+    clipboardFilesEnabledDesc: "Ana makine ile yayın istemcisi arasında dosya veya klasörleri kopyalayıp yapıştırın.",
+    clipboardFilesEffect: "Kopyalama sırasında dosya adları ve boyutları gönderilir. İçerik yapıştırırken aktarılır. Kapatıldığında iki yönde de yeni kopyalama işlemleri engellenir ve Dosya Gezgini bağlam menüsündeki dosya gönderme seçeneği kaldırılır. Daha önce kopyalanan dosyalar yine de yapıştırılabilir.",
+    syncClientTip: "Bu sayfadaki özellikler, bunları destekleyen uyumlu bir yayın istemcisi gerektirir.",
+    clipboardSyncEnabled: "Pano senkronizasyonu hizmeti",
     clipboardSyncEnabledDesc: "Windows panosunu akış istemcisiyle senkronize eder. WeChat Giriş Yöntemi gibi başka bir pano yöneticisiyle çakışıyorsa bunu kapatın.",
     saveError: "Ayarlar kaydedilemedi",
     logLevel: "Günlük Düzeyi",
@@ -334,6 +338,10 @@ export const tr = {
     resetSuccess: "Ayarlar varsayılanlara sıfırlandı"
   },
   fileSharing: {
+    folderMissing: "Klasör bulunamadı",
+    folderIsFile: "Klasörün yerinde bir dosya var",
+    confirmFolder: "Paylaşıma izin vermek için klasörü yeniden seçin",
+    menuStateUnknown: "Dosya Gezgini bağlam menüsünün durumu doğrulanamadı.",
     title: "Klasör Paylaşımı",
     status: "Paylaşım Durumu",
     statusDesc: "Explorer paylaşımı salt okunur erişimi kullanır ve yalnızca eşleştirilmiş cihazlara izin verir",
@@ -346,10 +354,6 @@ export const tr = {
     enable: "Etkinleştir",
     disable: "Devre dışı bırak",
     close: "Kapat",
-    readOnly: "Salt okunur",
-    readWrite: "Okuma/yazma",
-    pairedOnly: "Yalnızca eşleştirilmiş cihazlar",
-    blockLinks: "Bağlantı geçişini engelle",
     detecting: "Kontrol ediliyor",
     desktopOnlyShort: "Yalnızca masaüstü",
     syncing: "Senkronizasyon",
@@ -465,7 +469,7 @@ export const tr = {
       },
       fileSharing: {
         title: "Dosya paylaşımı",
-        items: "Paylaşılan klasörler · Gezgin menüsü · Erişim ilkesi"
+        items: "Paylaşılan klasörler · Gezgin menüsü"
       },
       pet: {
         title: "Masaüstü evcil hayvanı",
@@ -473,7 +477,7 @@ export const tr = {
       },
       advanced: {
         title: "Gelişmiş",
-        items: "Geliştirici modu · Metin bağlamı · Günlük düzeyi"
+        items: "Metin odağı · Panodan dosya aktarımı"
       },
       displayModes: {
         title: "Ekran ve çözünürlük",

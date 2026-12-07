@@ -290,7 +290,11 @@ export const de = {
     devModeDesc: "Debuginformationen und Entwicklertools anzeigen",
     textContextEnabled: "Windows Textfokus und Bildschirmtastaturunterstützung",
     textContextEnabledDesc: "Erkennen Sie fokussierte bearbeitbare Steuerelemente während des Streamings, um die Positionierung der Bildschirmtastatur und der Einfügemarke zu unterstützen. Deaktivieren Sie diesen optionalen Beobachter, wenn er die Systemleistung beeinträchtigt. Die normale Remote-Tastatureingabe bleibt unverändert.",
-    clipboardSyncEnabled: "Synchronisierung der Zwischenablage",
+    clipboardFilesEnabled: "Dateien kopieren",
+    clipboardFilesEnabledDesc: "Kopieren und fügen Sie Dateien oder Ordner zwischen dem Host und dem Streaming-Client ein.",
+    clipboardFilesEffect: "Beim Kopieren werden Dateinamen und Größen gesendet. Der Inhalt wird beim Einfügen übertragen. Beim Ausschalten werden neue Kopiervorgänge in beide Richtungen gesperrt und der Eintrag zum Senden von Dateien aus dem Explorer-Kontextmenü entfernt. Bereits kopierte Dateien lassen sich möglicherweise noch einfügen.",
+    syncClientTip: "Die Funktionen auf dieser Seite erfordern einen kompatiblen Streaming-Client, der sie unterstützt.",
+    clipboardSyncEnabled: "Dienst zur Synchronisierung der Zwischenablage",
     clipboardSyncEnabledDesc: "Synchronisiert die Windows-Zwischenablage mit dem Streaming-Client. Deaktivieren Sie diese Option, wenn sie mit einem anderen Zwischenablage-Manager wie der WeChat-Eingabemethode in Konflikt steht.",
     saveError: "Einstellungen konnten nicht gespeichert werden",
     logLevel: "Protokollebene",
@@ -334,6 +338,10 @@ export const de = {
     resetSuccess: "Einstellungen auf Standardwerte zurückgesetzt"
   },
   fileSharing: {
+    folderMissing: "Ordner fehlt",
+    folderIsFile: "Der Ordner wurde durch eine Datei ersetzt",
+    confirmFolder: "Ordner erneut auswählen, um die Freigabe zu bestätigen",
+    menuStateUnknown: "Der Status des Explorer-Kontextmenüs konnte nicht bestätigt werden.",
     title: "Ordnerfreigabe",
     status: "Freigabestatus",
     statusDesc: "Die Explorer-Freigabe verwendet schreibgeschützten Zugriff und lässt nur gekoppelte Geräte zu",
@@ -346,10 +354,6 @@ export const de = {
     enable: "Aktivieren",
     disable: "Deaktivieren",
     close: "Schließen",
-    readOnly: "Schreibgeschützt",
-    readWrite: "Lesen/schreiben",
-    pairedOnly: "Nur gekoppelte Geräte",
-    blockLinks: "Linkdurchquerung blockieren",
     detecting: "Überprüfen",
     desktopOnlyShort: "Nur Desktop",
     syncing: "Synchronisierung",
@@ -465,7 +469,7 @@ export const de = {
       },
       fileSharing: {
         title: "Dateifreigabe",
-        items: "Freigegebene Ordner · Explorer-Menü · Zugriffsrichtlinie"
+        items: "Freigegebene Ordner · Explorer-Menü"
       },
       pet: {
         title: "Desktop-Haustier",
@@ -473,7 +477,7 @@ export const de = {
       },
       advanced: {
         title: "Erweitert",
-        items: "Entwicklermodus · Textkontext · Protokollebene"
+        items: "Textfokus · Dateiübertragung über die Zwischenablage"
       },
       displayModes: {
         title: "Anzeige und Auflösung",

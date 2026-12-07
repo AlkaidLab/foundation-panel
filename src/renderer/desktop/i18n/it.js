@@ -290,7 +290,11 @@ export const it = {
     devModeDesc: "Mostra informazioni di debug e strumenti per sviluppatori",
     textContextEnabled: "Windows Messa a fuoco del testo e assistenza tramite tastiera su schermo",
     textContextEnabledDesc: "Rileva controlli modificabili mirati durante lo streaming per supportare la tastiera su schermo e il posizionamento del cursore. Disabilitare questo osservatore opzionale se influisce sulle prestazioni del sistema. Il normale input da tastiera remota è invariato.",
-    clipboardSyncEnabled: "Sincronizzazione degli appunti",
+    clipboardFilesEnabled: "Copia di file",
+    clipboardFilesEnabledDesc: "Copia e incolla file o cartelle tra l’host e il client di streaming.",
+    clipboardFilesEffect: "La copia invia nomi e dimensioni dei file. Il contenuto viene trasferito quando incolli. La disattivazione blocca le nuove copie in entrambe le direzioni e rimuove la voce per l’invio dei file dal menu contestuale di Esplora file. Potresti ancora riuscire a incollare i file già copiati.",
+    syncClientTip: "Le funzioni di questa pagina richiedono un client di streaming compatibile.",
+    clipboardSyncEnabled: "Servizio di sincronizzazione degli appunti",
     clipboardSyncEnabledDesc: "Sincronizza gli appunti di Windows con il client di streaming. Disattivala se entra in conflitto con un altro gestore degli appunti, ad esempio il metodo di input WeChat.",
     saveError: "Impossibile salvare le impostazioni",
     logLevel: "Livello di registro",
@@ -334,6 +338,10 @@ export const it = {
     resetSuccess: "Le impostazioni vengono ripristinate ai valori predefiniti"
   },
   fileSharing: {
+    folderMissing: "Cartella mancante",
+    folderIsFile: "La cartella è stata sostituita da un file",
+    confirmFolder: "Seleziona di nuovo la cartella per autorizzarne la condivisione",
+    menuStateUnknown: "Impossibile verificare lo stato del menu contestuale di Esplora file.",
     title: "Condivisione cartelle",
     status: "Stato di condivisione",
     statusDesc: "La condivisione di Explorer utilizza l'accesso di sola lettura e consente solo i dispositivi associati",
@@ -346,10 +354,6 @@ export const it = {
     enable: "Abilita",
     disable: "Disabilita",
     close: "Chiudi",
-    readOnly: "Sola lettura",
-    readWrite: "Leggere/scrivere",
-    pairedOnly: "Solo dispositivi accoppiati",
-    blockLinks: "Blocca l'attraversamento del collegamento",
     detecting: "Controllo",
     desktopOnlyShort: "Solo desktop",
     syncing: "Sincronizzazione",
@@ -465,7 +469,7 @@ export const it = {
       },
       fileSharing: {
         title: "Condivisione di file",
-        items: "Cartelle condivise · Menu Explorer · Criteri di accesso"
+        items: "Cartelle condivise · Menu Explorer"
       },
       pet: {
         title: "Animale domestico da scrivania",
@@ -473,7 +477,7 @@ export const it = {
       },
       advanced: {
         title: "Avanzate",
-        items: "Modalità sviluppatore · Contesto testo · Livello di registro"
+        items: "Focus del testo · Trasferimento file tramite appunti"
       },
       displayModes: {
         title: "Visualizzazione e risoluzione",

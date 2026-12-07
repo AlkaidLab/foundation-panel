@@ -290,7 +290,11 @@ export const es = {
     devModeDesc: "Mostrar información de depuración y herramientas de desarrollador.",
     textContextEnabled: "Windows enfoque de texto y asistencia de teclado en pantalla",
     textContextEnabledDesc: "Detecte controles editables enfocados durante la transmisión para admitir el teclado en pantalla y el posicionamiento del cursor. Deshabilite este observador opcional si afecta el rendimiento del sistema. La entrada ordinaria del teclado remoto no se modifica.",
-    clipboardSyncEnabled: "Sincronización del portapapeles",
+    clipboardFilesEnabled: "Copia de archivos",
+    clipboardFilesEnabledDesc: "Copia y pega archivos o carpetas entre el host y el cliente de streaming.",
+    clipboardFilesEffect: "Al copiar se envían los nombres y tamaños. El contenido se transfiere al pegar. Al desactivar esta opción se bloquean las nuevas copias en ambos sentidos y se quita la opción para enviar archivos del menú contextual del Explorador. Es posible que aún se puedan pegar los archivos ya copiados.",
+    syncClientTip: "Las funciones de esta página requieren un cliente de streaming compatible.",
+    clipboardSyncEnabled: "Servicio de sincronización del portapapeles",
     clipboardSyncEnabledDesc: "Sincroniza el portapapeles de Windows con el cliente de transmisión. Desactívala si entra en conflicto con otro gestor del portapapeles, como el método de entrada de WeChat.",
     saveError: "No se pudo guardar la configuración",
     logLevel: "Nivel de registro",
@@ -334,6 +338,10 @@ export const es = {
     resetSuccess: "Configuración restablecida a los valores predeterminados"
   },
   fileSharing: {
+    folderMissing: "No se encuentra la carpeta",
+    folderIsFile: "Un archivo ha reemplazado esta carpeta",
+    confirmFolder: "Vuelve a seleccionar esta carpeta para autorizar su uso compartido",
+    menuStateUnknown: "No se pudo confirmar el estado del menú contextual del Explorador.",
     title: "Compartir carpetas",
     status: "Estado compartido",
     statusDesc: "Compartir Explorer utiliza acceso de solo lectura y solo permite dispositivos emparejados",
@@ -346,10 +354,6 @@ export const es = {
     enable: "Habilitar",
     disable: "Desactivar",
     close: "Cerrar",
-    readOnly: "Sólo lectura",
-    readWrite: "Leer/escribir",
-    pairedOnly: "Solo dispositivos emparejados",
-    blockLinks: "Recorrido de enlace de bloque",
     detecting: "comprobando",
     desktopOnlyShort: "Solo escritorio",
     syncing: "Sincronización",
@@ -465,7 +469,7 @@ export const es = {
       },
       fileSharing: {
         title: "compartir archivos",
-        items: "Carpetas compartidas · Menú Explorador · Política de acceso"
+        items: "Carpetas compartidas · Menú Explorador"
       },
       pet: {
         title: "mascota de escritorio",
@@ -473,7 +477,7 @@ export const es = {
       },
       advanced: {
         title: "Avanzado",
-        items: "Modo desarrollador · Contexto de texto · Nivel de registro"
+        items: "Enfoque de texto · Transferencia de archivos por portapapeles"
       },
       displayModes: {
         title: "Pantalla y resolución",

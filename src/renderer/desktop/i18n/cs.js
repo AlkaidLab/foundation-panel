@@ -290,7 +290,11 @@ export const cs = {
     devModeDesc: "Zobrazit informace o ladění a vývojářské nástroje",
     textContextEnabled: "Windows zaměření textu a pomoc s klávesnicí na obrazovce",
     textContextEnabledDesc: "Detekce zaměřených upravitelných ovládacích prvků během streamování pro podporu klávesnice na obrazovce a umístění stříšky. Deaktivujte tento volitelný pozorovatel, pokud ovlivňuje výkon systému. Běžný dálkový vstup z klávesnice se nezmění.",
-    clipboardSyncEnabled: "Synchronizace schránky",
+    clipboardFilesEnabled: "Kopírování souborů",
+    clipboardFilesEnabledDesc: "Kopírujte a vkládejte soubory nebo složky mezi hostitelem a klientem pro streamování.",
+    clipboardFilesEffect: "Při kopírování se odesílají názvy a velikosti souborů. Obsah se přenáší při vložení. Vypnutí zastaví nové kopírování v obou směrech a odebere položku pro odeslání souborů z kontextové nabídky Průzkumníka. Již zkopírované soubory může být stále možné vložit.",
+    syncClientTip: "Funkce na této stránce vyžadují kompatibilního klienta pro streamování, který je podporuje.",
+    clipboardSyncEnabled: "Služba synchronizace schránky",
     clipboardSyncEnabledDesc: "Synchronizuje schránku Windows s klientem streamování. Vypněte ji, pokud koliduje s jiným správcem schránky, například se vstupní metodou WeChat.",
     saveError: "Uložení nastavení se nezdařilo",
     logLevel: "Úroveň protokolu",
@@ -334,6 +338,10 @@ export const cs = {
     resetSuccess: "Nastavení se resetuje na výchozí"
   },
   fileSharing: {
+    folderMissing: "Složka nebyla nalezena",
+    folderIsFile: "Složka byla nahrazena souborem",
+    confirmFolder: "Chcete-li povolit sdílení, vyberte složku znovu",
+    menuStateUnknown: "Stav místní nabídky Průzkumníka se nepodařilo ověřit.",
     title: "Sdílení složek",
     status: "Stav sdílení",
     statusDesc: "Sdílení Průzkumníka využívá přístup pouze pro čtení a umožňuje pouze spárovaná zařízení",
@@ -346,10 +354,6 @@ export const cs = {
     enable: "Povolit",
     disable: "Zakázat",
     close: "Zavřít",
-    readOnly: "Pouze pro čtení",
-    readWrite: "Čtení/zápis",
-    pairedOnly: "Pouze spárovaná zařízení",
-    blockLinks: "Blokovat procházení odkazu",
     detecting: "Kontrola",
     desktopOnlyShort: "Pouze pro stolní počítače",
     syncing: "Probíhá synchronizace",
@@ -465,7 +469,7 @@ export const cs = {
       },
       fileSharing: {
         title: "Sdílení souborů",
-        items: "Sdílené složky · Nabídka Průzkumníka · Zásady přístupu"
+        items: "Sdílené složky · Nabídka Průzkumníka"
       },
       pet: {
         title: "Desktopový mazlíček",
@@ -473,7 +477,7 @@ export const cs = {
       },
       advanced: {
         title: "Rozšířené",
-        items: "Režim pro vývojáře · Textový kontext · Úroveň protokolu"
+        items: "Textové zaměření · Přenos souborů přes schránku"
       },
       displayModes: {
         title: "Displej a rozlišení",

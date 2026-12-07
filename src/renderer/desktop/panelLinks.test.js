@@ -33,8 +33,11 @@ test('every row of the big screen opens a page that exists, and has its texts in
 
 test('the panel takes the parts it is asked for: tool paths, file sharing, advanced', () => {
   const options = read('../components/m3e/PanelOptions.vue')
-  for (const part of ['helpers', 'sharing', 'expert', 'pet']) assert.ok(options.includes(`usePanelPart('${part}'`), part)
-  for (const link of Object.values(parts.match(/'(tool-paths|file-sharing|panel-advanced)': \{ route: '([a-z-]+)', part: '([a-z]+)' \}/g) || [])) assert.ok(link.includes("route: 'panel-settings'"))
+  for (const part of ['helpers', 'pet']) assert.ok(options.includes(`usePanelPart('${part}'`), part)
+  const syncPage = read('../components/SyncSettingsPage.vue')
+  assert.ok(syncPage.includes("usePanelPart('sharing'"))
+  assert.ok(syncPage.includes("part === 'advanced'"))
+  assert.ok(syncPage.includes('advancedOpen.value = true'))
 })
 
 test('a press on a row asks the host, and a refusal is said in a snackbar', () => {

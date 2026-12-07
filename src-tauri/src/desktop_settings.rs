@@ -84,6 +84,8 @@ impl Default for DesktopSettings {
 #[serde(rename_all = "camelCase")]
 pub struct DesktopSettingsStatus {
     pub auto_start_registered: bool,
+    #[cfg(target_os = "windows")]
+    pub file_mapping_menu_registered: Option<bool>,
     pub settings_path: String,
 }
 
@@ -138,11 +140,24 @@ fn save_desktop_settings_to_disk(settings: &DesktopSettings) -> Result<(), Strin
     fs::write(dir.join(SETTINGS_FILE), text).map_err(|e| e.to_string())
 }
 
+#[cfg(target_os = "windows")]
 pub fn set_file_mapping_menu_enabled(enabled: bool) -> Result<(), String> {
     let _settings_guard = lock_desktop_settings();
     let mut settings = load_desktop_settings_from_disk();
+    let previous = settings.file_mapping_menu_enabled;
     settings.file_mapping_menu_enabled = enabled;
-    save_desktop_settings_to_disk(&settings)
+    // Persist first: a failed settings write must leave even a partially registered menu intact.
+    save_desktop_settings_to_disk(&settings)?;
+    if let Err(error) = crate::shell_context_menu::apply_file_mapping_menu(enabled) {
+        if previous != enabled {
+            settings.file_mapping_menu_enabled = previous;
+            if let Err(rollback) = save_desktop_settings_to_disk(&settings) {
+                return Err(format!("{error}; failed to restore menu preference: {rollback}"));
+            }
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "windows")]
@@ -329,16 +344,11 @@ pub fn set_combined_auto_start_enabled(
         );
     }
 
+    let _settings_guard = lock_desktop_settings();
     let previous = load_desktop_settings_from_disk();
     let mut settings = previous.clone();
     settings.auto_start = enabled;
     settings.auto_start_sunshine = enabled;
-
-    let _settings_guard = lock_desktop_settings();
-    let toolbar_shortcut_enabled = load_desktop_settings_from_disk().toolbar_shortcut_enabled;
-    settings.toolbar_shortcut_enabled = toolbar_shortcut_enabled;
-    let mut previous = previous;
-    previous.toolbar_shortcut_enabled = toolbar_shortcut_enabled;
 
     save_desktop_settings_to_disk(&settings)?;
     if let Err(error) = apply_auto_start(&settings) {
@@ -352,6 +362,8 @@ pub fn set_combined_auto_start_enabled(
 fn status() -> DesktopSettingsStatus {
     DesktopSettingsStatus {
         auto_start_registered: is_auto_start_registered(),
+        #[cfg(target_os = "windows")]
+        file_mapping_menu_registered: crate::shell_context_menu::file_mapping_menu_registered(),
         settings_path: settings_path()
             .map(|path| path.to_string_lossy().to_string())
             .unwrap_or_default(),
@@ -366,6 +378,17 @@ pub fn get_desktop_settings() -> DesktopSettingsResponse {
     }
 }
 
+fn preserve_independent_settings(settings: &mut DesktopSettings, current: &DesktopSettings) {
+    settings.toolbar_shortcut_enabled = current.toolbar_shortcut_enabled;
+    settings.file_mapping_menu_enabled = current.file_mapping_menu_enabled;
+}
+
+fn restore_desktop_settings(mut previous: DesktopSettings) {
+    let _settings_guard = lock_desktop_settings();
+    preserve_independent_settings(&mut previous, &load_desktop_settings_from_disk());
+    let _ = save_desktop_settings_to_disk(&previous);
+}
+
 #[tauri::command]
 pub async fn save_desktop_settings(
     app: AppHandle,
@@ -374,15 +397,14 @@ pub async fn save_desktop_settings(
     let previous = {
         let _settings_guard = lock_desktop_settings();
         let previous = load_desktop_settings_from_disk();
-        // 桌宠快捷键只由桌宠设置页的独立命令修改，避免普通设置页保存旧快照时覆盖它。
-        settings.toolbar_shortcut_enabled = previous.toolbar_shortcut_enabled;
+        // 菜单和桌宠快捷键由各自的命令保存，普通设置页的快照可能已经过期。
+        preserve_independent_settings(&mut settings, &previous);
         normalize(&mut settings);
         save_desktop_settings_to_disk(&settings)?;
         previous
     };
     if let Err(error) = apply_auto_start(&settings) {
-        let _settings_guard = lock_desktop_settings();
-        let _ = save_desktop_settings_to_disk(&previous);
+        restore_desktop_settings(previous);
         return Err(error);
     }
     if !crate::test_isolation::active()
@@ -390,13 +412,12 @@ pub async fn save_desktop_settings(
     {
         let result = crate::clipboard::set_enabled(settings.clipboard_sync_enabled);
         if let Err(error) = result {
-            let _settings_guard = lock_desktop_settings();
-            let _ = save_desktop_settings_to_disk(&previous);
             if let Err(rollback_error) = apply_auto_start(&previous) {
                 log::warn!(
                     "Failed to restore auto-start after clipboard sync change failed: {rollback_error}"
                 );
             }
+            restore_desktop_settings(previous);
             return Err(error);
         }
     }
@@ -589,6 +610,15 @@ async fn ensure_sunshine_started() -> Result<(), String> {
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_save_preserves_disabled_folder_menu_from_disk() {
+        let current = DesktopSettings { file_mapping_menu_enabled: false, ..Default::default() };
+        let mut stale = DesktopSettings { notifications: false, ..Default::default() };
+        preserve_independent_settings(&mut stale, &current);
+        assert!(!stale.file_mapping_menu_enabled);
+        assert!(!stale.notifications);
+    }
 
     #[test]
     fn notification_preferences_are_enabled_by_default() {
