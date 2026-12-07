@@ -56,6 +56,14 @@ test('asking for the page the frame already shows does nothing; asking while it 
   assert.equal(webuiNavigated('/apps', frame(), deps).url, 'http://127.0.0.1:48081/apps')
 })
 
+test('clicking the same remote approval again reloads it to check whether it is still pending', () => {
+  const path = `/pin?remoteApproval=${'a'.repeat(64)}`
+  const url = deps.urlOf(path)
+  const open = frame({ currentPath: path, url, goReady: true })
+  assert.equal(webuiNavigated(path, open, deps).url, url)
+  assert.equal(framePageGo(path, open), false)
+})
+
 test('another framed page is a message to the open frame when its Web can be told (one document, no new address); otherwise the address changes as before', () => {
   const open = { goReady: true, url: 'http://127.0.0.1:48081/pin', currentPath: '/pin' }
   for (const to of ['/apps', '/downloads', '/config', '/config#tab=network', '/password']) assert.equal(framePageGo(to, open), true, to)

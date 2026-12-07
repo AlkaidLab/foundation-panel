@@ -7,21 +7,29 @@
 //!
 //! Sources: panel-ms-uri-scheme, panel-tauri-single-instance. Design: docs/notification-click.md.
 //!
-//! The address is input from outside the process: any program or web page can start the handler of a scheme. Only the three shapes below are accepted, the page of
+//! The address is input from outside the process: any program or web page can start the handler of a scheme. Only the shapes below are accepted, the page of
 //! `page/<name>` must be one of `commands::PANEL_PAGES`, and nothing in an address is ever a path, a command or a URL to load.
 //!
 //!   sunshine-panel://notify/pin          the full-screen PIN entry
+//!   sunshine-panel://notify/remote-approval/<id>  an existing paired-device request
 //!   sunshine-panel://notify/main         the main panel
 //!   sunshine-panel://notify/page/<name>  a page of the main panel
 
 /// The scheme this application registers for toast clicks (Windows: `HKCU\Software\Classes\sunshine-panel`).
 pub const SCHEME: &str = "sunshine-panel";
 const PREFIX: &str = "sunshine-panel://notify/";
+const REMOTE_APPROVAL: &str = "remote-approval/";
+
+fn remote_approval_id(value: &str) -> Option<&str> {
+    let id = value.strip_prefix(REMOTE_APPROVAL)?;
+    (id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))).then_some(id)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotifyAction {
     /// The full-screen PIN entry (a pairing request is waiting).
     OpenPin,
+    OpenRemoteApproval(String),
     /// The main panel, when nothing more specific is known.
     OpenMain,
     /// One page of the main panel (a name of `commands::PANEL_PAGES`).
@@ -31,6 +39,9 @@ pub enum NotifyAction {
 impl NotifyAction {
     /// The action of a notification that the host's tray state carries (`notification.action`).
     pub fn for_core(action: &str) -> Self {
+        if let Some(id) = action.strip_prefix("open_").and_then(remote_approval_id) {
+            return Self::OpenRemoteApproval(id.into());
+        }
         match action {
             "open_pin" => Self::OpenPin,
             "open_vdd_settings" => Self::OpenPage("vdd".into()),
@@ -42,6 +53,7 @@ impl NotifyAction {
     pub fn to_uri(&self) -> String {
         match self {
             Self::OpenPin => format!("{PREFIX}pin"),
+            Self::OpenRemoteApproval(id) => format!("{PREFIX}{REMOTE_APPROVAL}{id}"),
             Self::OpenMain => format!("{PREFIX}main"),
             Self::OpenPage(page) => format!("{PREFIX}page/{page}"),
         }
@@ -61,6 +73,9 @@ impl NotifyAction {
             "pin" => Some(Self::OpenPin),
             "main" => Some(Self::OpenMain),
             _ => {
+                if let Some(id) = remote_approval_id(rest) {
+                    return Some(Self::OpenRemoteApproval(id.into()));
+                }
                 let page = rest.strip_prefix("page/")?;
                 crate::commands::PANEL_PAGES
                     .contains(&page)
@@ -78,6 +93,16 @@ impl NotifyAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_approval_click_round_trips_only_a_request_id() {
+        let id = "a".repeat(64);
+        let action = NotifyAction::for_core(&format!("open_remote-approval/{id}"));
+        assert_eq!(action, NotifyAction::OpenRemoteApproval(id));
+        assert_eq!(NotifyAction::parse(&action.to_uri()), Some(action.clone()));
+        assert_eq!(NotifyAction::parse(&format!("{}?approve=true", action.to_uri())), None);
+        assert_eq!(NotifyAction::for_core("open_remote-approval/invalid"), NotifyAction::OpenMain);
+    }
 
     #[test]
     fn every_action_survives_its_own_address() {

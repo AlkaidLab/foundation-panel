@@ -26,6 +26,12 @@ export const PANEL_PAGES = Object.freeze({
 // panel route. Native tray and command entries use these names so they keep a
 // single main window and do not create a second HTML document.
 export const PANEL_PAGE_PATHS = Object.freeze({ pairing: '/pin#pairing', logs: '/troubleshooting' })
+const REMOTE_APPROVAL = /^remote-approval\/([a-f0-9]{64})$/
+
+export function panelPagePath(page) {
+  const id = REMOTE_APPROVAL.exec(page)?.[1]
+  return id ? `/pin?remoteApproval=${id}` : PANEL_PAGE_PATHS[page]
+}
 
 /**
  * Take the page the toolbar or the tray left for this window (src-tauri panel_page.rs) and open it. Called on its `panel-page-pending` ping and
@@ -34,7 +40,7 @@ export const PANEL_PAGE_PATHS = Object.freeze({ pairing: '/pin#pairing', logs: '
 export async function deliverPendingPanelPage(invoke, open) {
   let page = null
   try { page = await invoke('take_pending_panel_page') } catch { return null }
-  if (typeof page !== 'string' || !PANEL_PAGES[page]) return null
+  if (typeof page !== 'string' || !(Object.hasOwn(PANEL_PAGES, page) || REMOTE_APPROVAL.test(page))) return null
   open(page)
   return page
 }
@@ -42,7 +48,7 @@ export async function deliverPendingPanelPage(invoke, open) {
 const wanted = ref('')
 /** The route of a page name, with its part requested; null for a name that is no page. */
 export function requestPanelPage(page) {
-  const target = PANEL_PAGES[page]
+  const target = PANEL_PAGES[REMOTE_APPROVAL.test(page) ? 'pairing' : page]
   if (!target) return null
   if (page === 'rtss' && rtssInstalled.value === false) return null // third-party component that is not installed: no page (unknown yet: the page bounces back once the read says so)
   wanted.value = target.part

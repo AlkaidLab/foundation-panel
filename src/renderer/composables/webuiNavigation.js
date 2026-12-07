@@ -23,10 +23,15 @@ export function getWebuiPage(path) {
 // A place in the stream settings: /config#tab=encoders&focus=hevc_mode, or of the display and audio pages: /config#tab=display&sub=hdr
 const CONFIG_PLACE = /^\/config#tab=[a-z]+(?:&sub=[\w-]+)?(?:&focus=[\w.-]+)?$/
 
+export function isRemoteApprovalPath(path) {
+  return typeof path === 'string' && /^\/pin\?remoteApproval=[a-f0-9]{64}$/.test(path)
+}
+
 export function isWebuiNavigationPath(path) {
   return (
     WEBUI_PAGES.some((page) => page.path === path) ||
     (typeof path === 'string' && CONFIG_PLACE.test(path)) ||
+    isRemoteApprovalPath(path) ||
     path === '/password' ||
     path === '/troubleshooting'
   )

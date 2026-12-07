@@ -28,6 +28,13 @@ test('shell can request only known local destinations', () => {
     assert.equal(isWebuiNavigationPath(path), false)
 })
 
+test('remote approval accepts only a specific local request', () => {
+  const path = `/pin?remoteApproval=${'a'.repeat(64)}`
+  assert.equal(isWebuiNavigationPath(path), true)
+  assert.equal(isWebuiNavigationPath(path + '&approve=true'), false)
+  assert.equal(isWebuiNavigationPath('/pin?remoteApproval=../config'), false)
+})
+
 test('a place in the stream settings is a known destination, anything else after /config# is not', () => {
   for (const path of ['/config#tab=general', '/config#tab=display&sub=hdr&focus=hdr_prep', '/config#tab=network&focus=port'])
     assert.equal(isWebuiNavigationPath(path), true)
