@@ -46,11 +46,11 @@ test('the moves the product makes for the person are jumps: search actions, the 
 
 test('a frame that a link moved is loaded again when the panel asks for the address it remembers (Back to the page the link was on)', () => {
   assert.match(frame, /let frameMovedAway = false/)
-  assert.match(frame, /const again = sunshineUrl\.value === url && frameMovedAway/)
+  assert.match(frame, /const again = sunshineUrl\.value === url && \(frameMovedAway \|\| reload\)/)
   assert.match(frame, /if \(again\) \{ frameKey\.value\+\+; frameGoReady = false \} else sunshineUrl\.value = url/)
   // every reported address is compared with the one the panel gave the frame, and every request for an address goes through the helper
   assert.equal((frame.match(/notePath\(data\.path\)/g) || []).length, 2)
   assert.match(frame, /beginLoading\(\)\s*\n\s*setFrameUrl\(url\)/)
-  assert.match(frame, /if \(next\.url\) setFrameUrl\(next\.url\)/)
+  assert.match(frame, /if \(next\.url\) setFrameUrl\(next\.url, isRemoteApprovalPath\(path\)\)/)
   assert.match(frame, /setFrameUrl\(decision\.url\)/)
 })
