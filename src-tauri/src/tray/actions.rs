@@ -201,7 +201,7 @@ fn handle_tray_notification_action<R: Runtime>(app: &AppHandle<R>) {
 pub fn dispatch_notify_action<R: Runtime + 'static>(app: &AppHandle<R>, action: crate::notify_action::NotifyAction) {
     use crate::notify_action::NotifyAction;
     use crate::pin_window::{Entry, route};
-    info!("Notification click: {action:?}");
+    info!("Opening a Sunshine notification");
     match action {
         NotifyAction::OpenPin => match route(crate::pin_prompt::PinPrompt::current(), current_status().as_deref()) {
             // open_pairing_window reads the setting again: `fullscreen` here is the full-screen entry
@@ -213,6 +213,11 @@ pub fn dispatch_notify_action<R: Runtime + 'static>(app: &AppHandle<R>, action: 
                 }
             }
         },
+        NotifyAction::OpenRemoteApproval(id) => {
+            if let Err(e) = windows::open_main_panel_page(app, &format!("remote-approval/{id}")) {
+                error!("Failed to open the remote streaming approval: {e}");
+            }
+        }
         NotifyAction::OpenMain => open_main_panel_from_tray(app, "notification click"),
         NotifyAction::OpenPage(page) => {
             if let Err(e) = windows::open_main_panel_page(app, &page) {

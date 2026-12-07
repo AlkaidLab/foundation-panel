@@ -41,7 +41,7 @@ import SidebarMenu from './SidebarMenu.vue'
 import { proxyBlock } from '../composables/proxyBlock.js'
 import { createProxyGate } from '../composables/proxyGate.js'
 import { createOfflineWatch } from '../composables/offlineWatch.js'
-import { isWebuiNavigationPath } from '../composables/webuiNavigation.js'
+import { isRemoteApprovalPath, isWebuiNavigationPath } from '../composables/webuiNavigation.js'
 import { BLANK, framePageGo, routeChanged, webuiNavigated } from '../composables/frameRoute.js'
 import { webPathOf, routeForWebPath } from '../composables/useRouter.js'
 import { createReportLimiter, normalizeFrameReport } from '../composables/frameReport.js'
@@ -63,8 +63,8 @@ watch(sunshineUrl, () => { frameKey.value++; frameGoReady = false; offlineWatch.
 // A link inside a Web page moves the frame without `sunshineUrl` (the address the panel last gave it) changing. Asked later for the address it remembers (Back to the page the link was on), the same
 // value would change nothing and the frame would stay on the page the link led to, with the route and the list already on the other one. `setFrameUrl` loads it again in that case.
 let frameMovedAway = false
-const setFrameUrl = (url) => {
-  const again = sunshineUrl.value === url && frameMovedAway
+const setFrameUrl = (url, reload = false) => {
+  const again = sunshineUrl.value === url && (frameMovedAway || reload)
   frameMovedAway = false
   if (again) { frameKey.value++; frameGoReady = false } else sunshineUrl.value = url
 }
@@ -239,7 +239,7 @@ const handleWebuiNavigate = (path) => {
   currentPath.value = next.currentPath
   if (next.url === null && sunshineUrl.value && sunshineUrl.value !== BLANK) return
   beginLoading()
-  if (next.url) setFrameUrl(next.url)
+  if (next.url) setFrameUrl(next.url, isRemoteApprovalPath(path))
 }
 
 // the overview and the pages of the panel itself: the frame sleeps behind them and wakes with the overview; a Web page is never shown over a sleeping frame (frameRoute.js)

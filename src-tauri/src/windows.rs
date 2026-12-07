@@ -597,7 +597,7 @@ pub fn open_main_panel_page<R: Runtime>(app: &AppHandle<R>, page: &str) -> Resul
     }
     crate::panel_page::open_page(app, page);
     request_main_window(app, None)?;
-    debug!("✅ main panel page requested: {page}");
+    debug!("✅ main panel page requested: {}", page.split('/').next().unwrap_or_default());
     Ok(())
 }
 

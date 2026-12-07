@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextTick, effectScope } from 'vue'
-import { PANEL_PAGES, requestPanelPage, usePanelPart, panelPartWanted, deliverPendingPanelPage } from './panelParts.js'
+import { PANEL_PAGES, panelPagePath, requestPanelPage, usePanelPart, panelPartWanted, deliverPendingPanelPage } from './panelParts.js'
 import { readFileSync } from 'node:fs'
 // ROUTES of useRouter.js, read from its source (it imports the UI framework)
 const ROUTES = Object.fromEntries([...readFileSync(new URL('./useRouter.js', import.meta.url), 'utf8').matchAll(/^  ([A-Z_]+): '([\w-]+)',/gm)].map((m) => [m[1], m[2]]))
@@ -14,6 +14,16 @@ test('native entries open the shell pages and the toolbar menu keeps its routes'
     'tool-paths': ROUTES.PANEL_SETTINGS, 'file-sharing': ROUTES.PANEL_SETTINGS, 'panel-advanced': ROUTES.PANEL_SETTINGS, 'display-modes': ROUTES.WEB_DISPLAY_MODES, 'input-drivers': ROUTES.COMPONENT_STATUS,
   })
   assert.equal(requestPanelPage('nothing'), null)
+})
+
+test('remote approval opens the paired-device page with its exact request ID', async () => {
+  const id = 'a'.repeat(64)
+  const page = `remote-approval/${id}`
+  assert.equal(await deliverPendingPanelPage(async () => page, (target) => {
+    assert.equal(requestPanelPage(target), ROUTES.WEB_CLIENTS)
+    assert.equal(panelPagePath(target), `/pin?remoteApproval=${id}`)
+  }), page)
+  assert.equal(requestPanelPage('remote-approval/invalid'), null)
 })
 
 test('a page takes its part once, only when it accepts it', async () => {

@@ -208,7 +208,7 @@ import { useTouchWindowDrag } from '../composables/useTouchWindowDrag.js'
 import { createUtilityTools } from '../composables/toolsRegistry.js'
 import { ROUTES, PAGES, APPEARANCE_ROUTES, routeForWebPath, routeOfPlace, webPathOf, isPhone } from '../composables/useRouter.js'
 import { framedMove } from '../composables/frameFollow.js'
-import { PANEL_PAGE_PATHS, requestPanelPage } from '../composables/panelParts.js'
+import { panelPagePath, requestPanelPage } from '../composables/panelParts.js'
 import { proxyBlock } from '../composables/proxyBlock.js'
 import { hostData } from '../composables/hostData.js'
 import { createGuideData } from '../composables/guideData.js'
@@ -933,7 +933,8 @@ watch([rtssInstalled, () => router.currentRoute.value], ([installed, route]) => 
 const openPanelPage = (page) => {
   const route = requestPanelPage(page)
   if (!route) return
-  if (PANEL_PAGE_PATHS[page]) emit('webui-navigate', PANEL_PAGE_PATHS[page])
+  const path = panelPagePath(page)
+  if (path) emit('webui-navigate', path)
   router.navigate(route)
 }
 defineExpose({

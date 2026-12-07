@@ -5,6 +5,8 @@
 // the rail of 串流 asks the frame for /pin and then switches the route; the route change used to put the frame to sleep after the request, and nothing asked again (the panel
 // believed the frame showed /pin), so the right pane stayed blank until a row was clicked.
 
+import { isRemoteApprovalPath } from './webuiNavigation.js'
+
 export const BLANK = 'about:blank'
 export const isBlank = (url) => !url || url === BLANK
 
@@ -31,7 +33,7 @@ export function routeChanged({ from, to }, frame, { urlOf, webPathOf, routeForWe
 
 /** A page of the Web UI is asked for (`path`, maybe with a hash). Returns { currentPath, url, saved } where `url` is null when the frame stays as it is. */
 export function webuiNavigated(path, frame, { urlOf }) {
-  if (path === frame.currentPath && !isBlank(frame.url)) return { currentPath: path, url: null, saved: '' }
+  if (path === frame.currentPath && !isBlank(frame.url) && !isRemoteApprovalPath(path)) return { currentPath: path, url: null, saved: '' }
   return { currentPath: path, url: urlOf(path) || null, saved: '' }
 }
 

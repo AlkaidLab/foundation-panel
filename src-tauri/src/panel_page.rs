@@ -22,7 +22,7 @@ static PENDING: PendingPage = PendingPage::new();
 /// Queue a page for the renderer and ping the main window if it is already present.
 pub fn open_page<R: Runtime>(app: &AppHandle<R>, page: &str) {
     PENDING.put(page);
-    log::info!("panel page requested: {page}");
+    log::info!("Panel page requested: {}", page.split('/').next().unwrap_or_default());
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.emit("panel-page-pending", ());
     }
