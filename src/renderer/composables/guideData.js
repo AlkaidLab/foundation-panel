@@ -248,7 +248,10 @@ export function createGuideData(deps) {
     try {
       const { response, data } = await postJson('/api/auth/setup', { username: form.username, password: form.password })
       if ((response.ok && okStatus(data.status)) || response.status === 409) return { ok: true }
-      if (typeof data?.error === 'string' && data.error) console.error('The host refused the account setup:', data.error)
+      console.error('The host refused the account setup:', response.status, typeof data?.error === 'string' ? data.error : '')
+      if (response.status === 503 && data?.error === 'Sunshine service is unavailable') {
+        return { ok: false, error: translate('sunshine_service_unavailable') }
+      }
       return { ok: false, error: translate('server_error') }
     } catch (error) {
       console.error('The account setup request failed:', error?.message || error)
