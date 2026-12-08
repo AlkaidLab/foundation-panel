@@ -1,10 +1,10 @@
 // 当前串流: the old 码率调整 and 主机性能 tool windows on one page of 串流. Pure helpers, shared with the tests.
 
-export const BITRATE = Object.freeze({ min: 1000, max: 800000, step: 1000 })
+export const BITRATE = Object.freeze({ min: 500, max: 800000, step: 500 })
 export const BITRATE_PRESETS = Object.freeze([5000, 10000, 20000, 50000, 100000, 200000])
 export const DEFAULT_BITRATE = 20000
 
-export const formatBitrate = (kbps) => (kbps >= 1000 ? `${(kbps / 1000).toFixed(0)} Mbps` : `${kbps} Kbps`)
+export const formatBitrate = (kbps) => (kbps >= 1000 ? `${Math.round(kbps / 100) / 10} Mbps` : `${kbps} Kbps`)
 export const validBitrate = (kbps) => Number.isFinite(kbps) && kbps >= BITRATE.min && kbps <= BITRATE.max
 
 /** The sessions that stream (a stopped or stopping session cannot take a bitrate). */

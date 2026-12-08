@@ -70,7 +70,7 @@
           <MSection :title="l.session">
             <MGroup>
               <MItem icon="memory" :title="l.encoderCapture" :value="`${perf.encoder || 'auto'} / ${perf.capture || 'auto'}`" />
-              <MItem icon="speed" :title="l.bitrate" :value="perf.bitrate_kbps ? `${Math.round(perf.bitrate_kbps / 1000)} Mbps` : '--'" />
+              <MItem icon="speed" :title="l.bitrate" :value="perf.bitrate_kbps ? formatBitrate(perf.bitrate_kbps) : '--'" />
               <MItem icon="schedule" :title="l.uptime" :value="formatUptime(perf.uptime_ms)" />
             </MGroup>
           </MSection>

@@ -773,7 +773,7 @@ async fn write_slider(key: &str, value: &Value, shown: Option<Option<String>>) -
             Duration::from_millis(500)
         }
         "bitrate" => {
-            let kbps = value.as_u64().filter(|n| (1_000..=800_000).contains(n)).ok_or("码率无效")?;
+            let kbps = value.as_u64().filter(|n| (500..=800_000).contains(n)).ok_or("码率无效")?;
             let sessions = tokio::time::timeout(LIVE_TIMEOUT, sunshine::get_active_sessions()).await.ok().and_then(Result::ok).unwrap_or_default();
             let session = sessions.into_iter().find(|row| row.state == "RUNNING").ok_or("当前没有正在串流的会话")?;
             sunshine::change_bitrate(session.client_name, kbps as u32).await?;
@@ -1002,6 +1002,7 @@ mod tests {
     fn current_bitrate_uses_the_runtime_session_endpoint() {
         let source = include_str!("popup_input.rs");
         let production = source.split("#[cfg(test)]").next().unwrap_or(source);
+        assert!(production.contains("(500..=800_000).contains(n)"));
         assert!(source.contains("sunshine::change_bitrate(session.client_name, kbps as u32).await?"));
         assert!(source.contains("row.state == \"RUNNING\""));
         assert!(!production.contains("max_bitrate"));

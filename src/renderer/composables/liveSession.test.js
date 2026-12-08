@@ -4,9 +4,10 @@ import { formatBitrate, validBitrate, liveSessions, perfSessionOf, budgetUsage, 
 
 test('bitrates read as the tool window wrote them and stay in its range', () => {
   assert.equal(formatBitrate(20000), '20 Mbps')
+  assert.equal(formatBitrate(1500), '1.5 Mbps')
   assert.equal(formatBitrate(800), '800 Kbps')
   assert.ok(validBitrate(BITRATE.min) && validBitrate(BITRATE.max))
-  assert.ok(!validBitrate(999) && !validBitrate(800001) && !validBitrate(NaN))
+  assert.ok(validBitrate(500) && !validBitrate(499) && !validBitrate(800001) && !validBitrate(NaN))
 })
 
 test('only sessions that stream take a bitrate', () => {
