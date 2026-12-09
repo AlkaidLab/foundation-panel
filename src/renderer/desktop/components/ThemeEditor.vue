@@ -95,7 +95,6 @@
                     tabindex="-1"
                     aria-hidden="true"
                     :value="shown[row.key]"
-                    @input="throttledSetVar(row.key, $event.target.value)"
                     @change="$emit('setVar', row.key, $event.target.value)"
                   />
                 </template>
@@ -221,9 +220,11 @@ function readShown() {
   shown.value = out
 }
 // the bridge follows light/dark and the appearance a frame later: read again once it has written
-watch([() => props.open, () => props.activePreset, () => props.vars, () => ap.state.mode, () => ap.state.dark], () => {
+watch([() => props.open, () => props.activePreset, () => props.vars, () => ap.state.mode, () => ap.state.dark], (_value, _old, onCleanup) => {
+  if (!props.open) return
   void nextTick(readShown)
-  setTimeout(readShown, 160)
+  const timer = setTimeout(readShown, 160)
+  onCleanup(() => clearTimeout(timer))
 }, { immediate: true, deep: true })
 const colorInputs = {}
 function setColorInput(key, el) {
@@ -244,14 +245,6 @@ async function pickColor(row, event) {
   if (!input) return
   if (typeof input.showPicker === 'function') input.showPicker()
   else input.click()
-}
-
-// 颜色选择器节流 —— 拖拽时最多每 50ms 更新一次
-let colorThrottleTimer = null
-function throttledSetVar(key, value) {
-  if (colorThrottleTimer) return
-  emit('setVar', key, value)
-  colorThrottleTimer = setTimeout(() => { colorThrottleTimer = null }, 50)
 }
 
 // card corner and text size: a slider with a step button on each side (a pad cannot drag)
