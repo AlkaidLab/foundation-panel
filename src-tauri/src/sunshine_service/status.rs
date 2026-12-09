@@ -83,6 +83,7 @@ impl Recovery {
 }
 
 const ERROR_SERVICE_SPECIFIC_ERROR: u32 = 1066;
+const ERROR_SERVICE_NEVER_STARTED: u32 = 1077;
 
 /// The exit code that explains the last stop: dwServiceSpecificExitCode when
 /// dwWin32ExitCode is ERROR_SERVICE_SPECIFIC_ERROR, otherwise dwWin32ExitCode.
@@ -134,11 +135,15 @@ pub struct ProcessLayer {
 
 /// A missing process alone also occurs between service restart attempts.
 pub(crate) fn host_is_stopped(service: &ScmLayer, process: &ProcessLayer) -> bool {
+    let clean_exit = matches!(
+        service.last_exit,
+        None | Some(ExitCode { code: ERROR_SERVICE_NEVER_STARTED, service_specific: false })
+    );
     process.error.is_none()
         && !process.running
         && service.error.is_none()
         && (!service.installed
-            || (service.state == Some(ScmState::Stopped) && service.last_exit.is_none()))
+            || (service.state == Some(ScmState::Stopped) && clean_exit))
 }
 
 /// API layer: an HTTP answer from the host web server. Any valid HTTP status,
@@ -301,6 +306,11 @@ mod tests {
         assert!(host_is_stopped(&stopped, &process(false)));
         assert!(!host_is_stopped(&absent, &process(true)));
         assert!(!host_is_stopped(&scm(ScmState::Running), &process(false)));
+        let mut never_started = scm(ScmState::Stopped);
+        never_started.last_exit = last_exit(ERROR_SERVICE_NEVER_STARTED, 0);
+        assert!(host_is_stopped(&never_started, &process(false)));
+        never_started.last_exit = last_exit(ERROR_SERVICE_SPECIFIC_ERROR, ERROR_SERVICE_NEVER_STARTED);
+        assert!(!host_is_stopped(&never_started, &process(false)));
         // A failed service may have recovery scheduled even while SCM reports Stopped.
         let failed = ScmLayer { last_exit: last_exit(1067, 0), ..stopped };
         assert!(!host_is_stopped(&failed, &process(false)));
