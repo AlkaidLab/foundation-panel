@@ -1,4 +1,5 @@
 <script setup>
+import { isFrameEvent } from '../composables/frameOrigin.js'
 import { inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { MIcon, MPageLoading, playPageEnter } from 'foundation-ui/vue'
 import { invoke } from '@tauri-apps/api/core'
@@ -72,7 +73,7 @@ const pushBack = () => {
 }
 watch(() => scene?.canBack.value === true, pushBack)
 const onMessage = (event) => {
-  if (event.source !== frameEl()?.contentWindow) return
+  if (!isFrameEvent(event, frameEl())) return
   const back = readFrameBack(event.data)
   if (back) {
     if (back.kind === 'inline') { inlineBack.value = back.drawn; pushBack() }

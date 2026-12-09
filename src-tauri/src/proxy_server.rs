@@ -370,18 +370,12 @@ fn is_trusted_local_browser_url(value: &str) -> bool {
     let Ok(url) = url::Url::parse(value) else {
         return false;
     };
-    if !matches!(url.scheme(), "http" | "https" | "tauri") {
-        return false;
-    }
-
-    match url.host() {
-        Some(url::Host::Domain(host)) => {
-            host.eq_ignore_ascii_case("localhost")
-                || host.to_ascii_lowercase().ends_with(".localhost")
-        }
-        Some(url::Host::Ipv4(address)) => address.is_loopback(),
-        Some(url::Host::Ipv6(address)) => address.is_loopback(),
-        None => false,
+    match (url.scheme(), url.host_str(), url.port()) {
+        ("http", Some("localhost"), Some(8080)) => cfg!(debug_assertions),
+        ("http", Some("127.0.0.1" | "localhost"), Some(port)) => port == get_proxy_port(),
+        ("http" | "https" | "tauri", Some("tauri.localhost"), None) => true,
+        ("tauri", Some("localhost"), None) => true,
+        _ => false,
     }
 }
 
@@ -449,8 +443,22 @@ fn strip_forwarding_headers_for_own_webview(headers: &mut axum::http::HeaderMap)
     }
 }
 
+fn proxy_authority_allowed(req: &Request) -> bool {
+    let port = get_proxy_port();
+    let allowed = |host: &str| host == format!("127.0.0.1:{port}") || host.eq_ignore_ascii_case(&format!("localhost:{port}"));
+    let uri_authority = req.uri().authority();
+    if uri_authority.is_some_and(|value| !allowed(value.as_str())) {
+        return false;
+    }
+    match single_header_value(req.headers(), axum::http::header::HOST) {
+        Ok(Some(value)) => value.to_str().is_ok_and(allowed),
+        Ok(None) => uri_authority.is_some(),
+        Err(()) => false,
+    }
+}
+
 async fn browser_request_source_middleware(req: Request, next: Next) -> Response {
-    if !browser_request_source_allowed(req.headers()) {
+    if !proxy_authority_allowed(&req) || !browser_request_source_allowed(req.headers()) {
         debug!("Rejected a cross-site request to the local Sunshine proxy");
         return axum::http::StatusCode::FORBIDDEN.into_response();
     }
@@ -2309,6 +2317,25 @@ fn inject_theme_script(html: String) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn proxy_accepts_its_bound_authority_and_localhost_alias() {
+        let port = super::get_proxy_port();
+        for (name, accepted) in [("127.0.0.1", true), ("localhost", true), ("unrelated.invalid", false)] {
+            let request = axum::http::Request::builder()
+                .header("host", format!("{name}:{port}"))
+                .body(axum::body::Body::empty()).unwrap();
+            assert_eq!(super::proxy_authority_allowed(&request), accepted);
+        }
+    }
+
+    #[test]
+    fn proxy_browser_sources_are_limited_to_the_panel_and_bound_port() {
+        assert!(super::is_trusted_local_browser_url(&super::get_proxy_url()));
+        assert!(super::is_trusted_local_browser_url("http://tauri.localhost/index.html"));
+        assert!(!super::is_trusted_local_browser_url("http://127.0.0.1:1/"));
+        assert!(!super::is_trusted_local_browser_url("https://other.localhost/"));
+    }
+
     #[test]
     fn webui_ipc_is_limited_to_the_bound_main_frame_origin_and_explicit_commands() {
         let app = tauri::test::mock_builder()

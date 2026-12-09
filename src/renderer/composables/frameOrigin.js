@@ -12,6 +12,13 @@ export function frameOrigin(el, base = globalThis.location?.href) {
   }
 }
 
+export const sunshineFrame = () => document.querySelector('.panel-web__frame iframe.sunshine-iframe')
+
+export function isFrameEvent(event, frame) {
+  const origin = frameOrigin(frame)
+  return !!origin && !!frame.contentWindow && event.source === frame.contentWindow && event.origin === origin
+}
+
 /** Sends to the window of `el` when there is an address for it; returns whether it was sent. */
 export function postToFrame(el, message, base) {
   const origin = frameOrigin(el, base)
