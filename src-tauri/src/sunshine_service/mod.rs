@@ -206,6 +206,13 @@ pub(crate) fn running_in_user_mode() -> bool {
     }
 }
 
+/// Called only after a confirmed tray shutdown request failed to reach the host.
+#[cfg(target_os = "windows")]
+pub(crate) fn host_is_stopped() -> bool {
+    let (service, process) = local_layers();
+    status::host_is_stopped(&service, &process)
+}
+
 /// End every sunshine.exe of this install. An update calls this after the service has stopped,
 /// so a user-mode copy is not left beside the next service child.
 #[cfg(target_os = "windows")]

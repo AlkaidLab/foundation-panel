@@ -111,8 +111,8 @@ pub(crate) fn install_processes(install_dir: &Path, include_unreadable: bool) ->
         .map_err(|error| format!("SVC-PROC-001: process snapshot failed: {error}"))?;
     let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
     let mut found = Vec::new();
-    let mut more = unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok();
-    while more {
+    let mut step = unsafe { Process32FirstW(snapshot, &mut entry) };
+    while step.is_ok() {
         let length = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
         let name = String::from_utf16_lossy(&entry.szExeFile[..length]);
         if name.eq_ignore_ascii_case("sunshine.exe") {
@@ -126,10 +126,15 @@ pub(crate) fn install_processes(install_dir: &Path, include_unreadable: bool) ->
                 found.push((pid, entry.th32ParentProcessID));
             }
         }
-        more = unsafe { Process32NextW(snapshot, &mut entry) }.is_ok();
+        step = unsafe { Process32NextW(snapshot, &mut entry) };
     }
     unsafe {
         let _ = CloseHandle(snapshot);
+    }
+    if let Err(error) = step {
+        if error.code() != windows::Win32::Foundation::ERROR_NO_MORE_FILES.to_hresult() {
+            return Err(format!("SVC-PROC-001: process enumeration failed: {error}"));
+        }
     }
     Ok(found)
 }
