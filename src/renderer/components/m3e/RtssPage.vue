@@ -66,7 +66,7 @@
             <MValueItem v-model="config.header_text" icon="title" :label="r.header" placeholder="☀ Foundation Sunshine" :help="r.cjk" :ok-label="r.ok" :cancel-label="r.cancel" />
             <MChoiceItem v-model="config.interval_ms" icon="schedule" :title="r.interval" :options="INTERVALS.map((ms) => ({ value: ms, label: `${ms / 1000}s` }))" :cancel-label="r.cancel" />
             <MItem v-for="c in COLORS" :key="c.key" :icon="c.icon" :title="r[c.label]" :value="'#' + config[c.key]">
-              <template #trail><label class="m-rtss__color"><span :style="{ background: '#' + config[c.key] }" /><input type="color" :value="'#' + config[c.key]" :aria-label="r[c.label]" @input="config[c.key] = $event.target.value.slice(1).toUpperCase()" /></label></template>
+              <template #trail><label class="m-rtss__color"><span :style="{ background: '#' + config[c.key] }" /><input type="color" :value="'#' + config[c.key]" :aria-label="r[c.label]" @change="config[c.key] = $event.target.value.slice(1).toUpperCase()" /></label></template>
             </MItem>
           </MGroup>
           <MFooter v-if="config.metrics.includes('pipeline_fps')">{{ r.pipelineHint }}</MFooter>
