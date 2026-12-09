@@ -104,6 +104,7 @@ const accountTexts = computed(() => {
     account: {
       username: t('username'), password: t('password'), confirm: t('confirm_password'),
       mismatch: t('password_mismatch'), match: t('password_match'),
+      rule: t('account_password_rule'), length: t('account_password_length'),
       ...(shared ? {} : { create: t('login'), note: t('create_creds_alert'), local: t('creds_local_only') }),
     },
   }
