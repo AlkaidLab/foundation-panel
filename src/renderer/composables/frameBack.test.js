@@ -32,7 +32,7 @@ test('the panel keeps its own bar unless the page drew the arrow: an older Web n
 
 test('PanelWebHost: bar only through ownBackBar, reports from the frame\'s own window only, a press goes to the scene\'s Back', () => {
   assert.match(host, /v-if="ownBackBar\(\{ canBack: scene\?\.canBack\.value, sub, inline: inlineBack \}\)" class="panel-web__bar"/)
-  assert.match(host, /if \(event\.source !== frameEl\(\)\?\.contentWindow\) return/)
+  assert.match(host, /if \(!isFrameEvent\(event, frameEl\(\)\)\) return/)
   assert.match(host, /back\.kind === 'inline'\) \{ inlineBack\.value = back\.drawn; pushBack\(\) \}/)
   assert.match(host, /back\.kind === 'click' && scene\?\.canBack\.value === true && !props\.sub\) scene\.back\(\)/)
   assert.match(host, /watch\(\(\) => scene\?\.canBack\.value === true, pushBack\)/, 'the frame is told when Back starts or stops applying')

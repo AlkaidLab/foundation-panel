@@ -5,6 +5,7 @@
 // (`ctx-popup:result`) and the page runs that item's own action. If there is no menu window, or it fails, `present` answers `{ handled: false }` and the page draws the menu itself.
 
 import { handleFrameMenuMessage, setMenuPresenter, toMenuModel } from 'foundation-ui/contextmenu/presenter.js'
+import { isFrameEvent, postToFrame } from './frameOrigin.js'
 import { themeSnapshot } from 'foundation-ui/contextmenu/popup.js'
 
 const TIMINGS_KEPT = 60
@@ -55,7 +56,10 @@ export function installMenuPopup({ invoke, listen, backLabel = () => 'Back', the
   return {
     present,
     timings,
-    frameMessage: (event, frame) => handleFrameMenuMessage(event, { frame, present, reply: (message) => frame?.contentWindow?.postMessage(message, event.origin && event.origin !== 'null' ? event.origin : '*') }),
+    frameMessage: (event, frame) => isFrameEvent(event, frame) && handleFrameMenuMessage(event, {
+      frame, present,
+      reply: (message) => { if (isFrameEvent(event, frame)) postToFrame(frame, message) },
+    }),
     stop() { stopped = true; stopPresenter(); stopListening(); for (const resolve of pending.values()) resolve({ handled: false }); pending.clear() },
   }
 }

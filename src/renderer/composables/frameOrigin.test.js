@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { frameOrigin, postToFrame } from './frameOrigin.js'
+import { frameOrigin, isFrameEvent, postToFrame } from './frameOrigin.js'
 
 const BASE = 'http://tauri.localhost/sunshine-frame.html'
 const frame = (src, sent = []) => ({ src, contentWindow: { postMessage: (m, o) => sent.push([m, o]) } })
@@ -13,6 +13,15 @@ test('a frame on an address has its origin, a frame that sleeps has none', () =>
   assert.equal(frameOrigin(null, BASE), '')
   assert.equal(frameOrigin({ src: 'http://[bad' }, BASE), '')
 })
+test('frame events require the selected window and its configured origin', () => {
+  const target = frame('http://127.0.0.1:48090/config')
+  const event = { source: target.contentWindow, origin: 'http://127.0.0.1:48090' }
+  assert.ok(isFrameEvent(event, target))
+  assert.equal(isFrameEvent({ ...event, origin: 'http://127.0.0.1:48081' }, target), false)
+  assert.equal(isFrameEvent({ ...event, source: {} }, target), false)
+  assert.equal(isFrameEvent(event, null), false)
+})
+
 test('nothing is sent to a sleeping frame (postMessage with the origin "null" throws)', () => {
   const sent = []
   assert.equal(postToFrame(frame('about:blank', sent), { type: 'x' }, BASE), false)

@@ -78,7 +78,7 @@ test('the menus of the Web pages in the frame go through the same presenter; the
   const menu = installMenuPopup({ invoke: n.invoke, listen: n.listen, theme: () => null, win: win(), now: () => 1 })
   await tick()
   const posted = []
-  const frame = { contentWindow: { postMessage: (m, origin) => posted.push([m, origin]) }, getBoundingClientRect: () => ({ left: 200, top: 48 }) }
+  const frame = { src: 'http://127.0.0.1:48090/', contentWindow: { postMessage: (m, origin) => posted.push([m, origin]) }, getBoundingClientRect: () => ({ left: 200, top: 48 }) }
   const event = (data) => ({ source: frame.contentWindow, origin: 'http://127.0.0.1:48090', data })
   assert.equal(menu.frameMessage(event({ type: 'foundation-menu-hello' }), frame), true)
   assert.deepEqual(posted[0], [{ type: 'foundation-menu-host' }, 'http://127.0.0.1:48090'])

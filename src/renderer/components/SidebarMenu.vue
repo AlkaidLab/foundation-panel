@@ -146,6 +146,7 @@
 </template>
 
 <script setup>
+import { isFrameEvent, postToFrame, sunshineFrame } from '../composables/frameOrigin.js'
 import { computed, defineAsyncComponent, getCurrentInstance, nextTick, provide, ref, toRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { sunshine, sunshineService, tools, openExternalUrl } from '../tauri-adapter.js'
 import { SPONSORS, sponsorUrl } from '../config/sponsors.js'
@@ -649,7 +650,7 @@ const onPairSubmit = async (e) => { const ok = await pairing.submit(e.id, e.pin,
 // a Web page inside the panel pins to the panel's overview through the shell (it has no home of its own)
 const onFramePin = (event) => {
   const d = event.data
-  if (!d || d.type !== 'm3e-pin' || !d.spec || !([...document.querySelectorAll('iframe')].some((f) => f.contentWindow === event.source))) return
+  if (!d || d.type !== 'm3e-pin' || !d.spec || !isFrameEvent(event, sunshineFrame())) return
   if (d.op === 'pin') pinToHome('panel-home', d.spec); else if (d.op === 'unpin') unpinFromHome('panel-home', d.spec)
 }
 let unlistenConnect = null
@@ -854,7 +855,7 @@ const pushDs5Status = () => {
   const s = ds5.status.value
   if (!s) return
   const message = { type: 'foundation-ds5-status', state: s.state, label: tx(`status.states.${s.state}`), next: tx(`status.next.${s.state}`, { pinned: s.transport?.pinned_version || '', version: s.transport?.version || '' }), needsTransport: TRANSPORT_STATES.includes(s.state) }
-  for (const frame of document.querySelectorAll('iframe')) frame.contentWindow?.postMessage(message, '*')
+  postToFrame(sunshineFrame(), message)
 }
 watch(() => ds5.status.value?.state, pushDs5Status)
 // The context menus of this window and of the Web pages in its frame are shown in the menu window (src-tauri/src/ctx_popup.rs), which may extend beyond this window; without it they stay in the page
@@ -866,13 +867,13 @@ const startPopupMenu = async () => {
     if (!window.__TAURI_INTERNALS__ || popupMenu) return
     popupMenu = installMenuPopup({ invoke, listen, backLabel: () => contextTexts(locale.value).backToMenu })
     stopTrayTheme = installTrayTheme({ invoke }) // the tray icon's menus use this window's colours
-    for (const frame of document.querySelectorAll('iframe')) frame.contentWindow?.postMessage({ type: 'foundation-menu-host' }, '*')
+    postToFrame(sunshineFrame(), { type: 'foundation-menu-host' })
   } catch { /* not in the app window: the menus stay in the page */ }
 }
 const onFrameMessage = (event) => {
   const data = event.data
-  const frame = [...document.querySelectorAll('iframe')].find((f) => f.contentWindow === event.source)
-  if (!frame) return
+  const frame = sunshineFrame()
+  if (!isFrameEvent(event, frame)) return
   if (data?.type === 'foundation-menu-open' || data?.type === 'foundation-menu-hello') { popupMenu?.frameMessage(event, frame); return }
   if (data?.type === 'foundation-subpage') frameSub.value = data.open === true
   else if (data?.type === 'foundation-search-open') uni.show()

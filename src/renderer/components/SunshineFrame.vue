@@ -392,6 +392,7 @@ const createMessageHandler = () => {
   }
 
   return async (event) => {
+    if (!isTrustedSunshineEvent(event)) return
     const { data } = event
     if (
       isNativeControlPanelMessage(data)
@@ -399,8 +400,7 @@ const createMessageHandler = () => {
     ) {
       return
     }
-    if (data?.type && handlers[data.type]) {
-      if (['path-update', 'navigation-start', 'webui-ready'].includes(data.type) && !isTrustedSunshineEvent(event)) return
+    if (typeof data?.type === 'string' && Object.hasOwn(handlers, data.type)) {
       await handlers[data.type](data, event)
     }
   }

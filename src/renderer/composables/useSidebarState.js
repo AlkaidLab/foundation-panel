@@ -1,4 +1,5 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { isFrameEvent, postToFrame, sunshineFrame } from './frameOrigin.js'
 import { ElMessage, UPDATE_CHECK_MESSAGE } from './notifyMessage.js'
 import { useRouter, ROUTES } from './useRouter.js'
 import { useI18n } from '../desktop/i18n/index.js'
@@ -26,13 +27,7 @@ const normalizeVersion = (version) => version?.replace(/^[vV]/, '') || ''
  * 向 iframe 发送消息
  */
 const postMessageToIframes = (message) => {
-  document.querySelectorAll('iframe').forEach((iframe) => {
-    try {
-      iframe.contentWindow?.postMessage(message, '*')
-    } catch {
-      // 跨域限制，忽略错误
-    }
-  })
+  postToFrame(sunshineFrame(), message)
 }
 
 /**
@@ -229,9 +224,8 @@ export function useSidebarState() {
    */
   const initEventListeners = async () => {
     // iframe 主题请求监听
-    const handleMessage = ({ origin, data }) => {
-      const isLocalhost = origin.includes('localhost') || origin.includes('127.0.0.1')
-      if (isLocalhost && data.type === 'request-theme') {
+    const handleMessage = (event) => {
+      if (event.data?.type === 'request-theme' && isFrameEvent(event, sunshineFrame())) {
         postMessageToIframes({ type: 'theme-sync', theme: currentTheme.value })
       }
     }

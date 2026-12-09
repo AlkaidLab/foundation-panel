@@ -70,7 +70,7 @@ reqwest = { version = "0.12.28", features = ["json", "native-tls", "stream", "gz
 axum = { version = "0.8.8", default-features = false, features = ["http1", "json", "tokio"] }
 tower-http = { version = "0.6.8", features = ["cors"] }
 wmi = "0.18"
-quick-xml = { version = "0.37", features = ["serialize"] }
+quick-xml = { version = "0.41", features = ["serialize"] }
 regex = "1.11.3"
 fancy-regex = "0.14"
 flate2 = "1.1"
