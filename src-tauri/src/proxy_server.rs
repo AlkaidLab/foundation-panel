@@ -367,11 +367,15 @@ const INJECT_VIEWSTATE: &str = crate::view_state::SCRIPT;
 const ERROR_404_PAGE: &str = include_str!("../error-404.html");
 
 fn is_trusted_local_browser_url(value: &str) -> bool {
+    browser_url_allowed(value, tauri::is_dev())
+}
+
+fn browser_url_allowed(value: &str, tauri_dev: bool) -> bool {
     let Ok(url) = url::Url::parse(value) else {
         return false;
     };
     match (url.scheme(), url.host_str(), url.port()) {
-        ("http", Some("localhost"), Some(8080)) => cfg!(debug_assertions),
+        ("http", Some("localhost"), Some(8080)) => tauri_dev,
         ("http", Some("127.0.0.1" | "localhost"), Some(port)) => port == get_proxy_port(),
         ("http" | "https" | "tauri", Some("tauri.localhost"), None) => true,
         ("tauri", Some("localhost"), None) => true,
@@ -2326,6 +2330,15 @@ mod tests {
                 .body(axum::body::Body::empty()).unwrap();
             assert_eq!(super::proxy_authority_allowed(&request), accepted);
         }
+    }
+
+    #[test]
+    fn dev_server_origin_is_only_allowed_in_tauri_dev_mode() {
+        let dev_url = "http://localhost:8080";
+        assert!(super::browser_url_allowed(dev_url, true));
+        assert!(!super::browser_url_allowed(dev_url, false));
+        assert_eq!(super::is_trusted_local_browser_url(dev_url), tauri::is_dev());
+        assert!(!super::browser_url_allowed("http://localhost:8081", true));
     }
 
     #[test]
