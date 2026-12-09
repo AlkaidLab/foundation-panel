@@ -36,7 +36,7 @@ test('a stored value is shown as it is and written as it is: custom values get a
   assert.match(view, /<MSeg :model-value="bitrateKbps" block/)
 })
 
-test('the step buttons keep the slider range: automatic steps up to 5 Mbps and 5 Mbps back to automatic, never to the top', () => {
-  assert.equal(bitrateNudge(0, 5, 200), 5000); assert.equal(bitrateNudge(5000, -5, 200), 0); assert.equal(bitrateNudge(200000, 5, 200), 200000)
+test('the step buttons keep the slider range: five steps from automatic reach 2.5 Mbps on the segmented scale and never go past the ceiling', () => {
+  assert.equal(bitrateNudge(0, 5, 200), 2500); assert.equal(bitrateNudge(5000, -5, 200), 2500); assert.equal(bitrateNudge(200000, 5, 200), 200000)
   assert.match(view, /String\(bitrateNudge\(bitrateKbps\.value, delta, 800\)\)/)
 })
