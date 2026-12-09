@@ -242,14 +242,20 @@ export function createGuideData(deps) {
    * The account step: the host's session setup route (POST /api/auth/setup, the one the web wizard uses; the host enforces its password rule there). The host trusts
    * this computer without a sign-in, so the panel goes on with the next step at once (the Web UI page of the host, which has to reload for the sign-in, leaves).
    * A 409 says the account was created meanwhile (two surfaces racing): this computer signs in nowhere, so the guide goes on.
+   * The host's raw answer (English protocol text) goes to the console; the flow shows a translated sentence instead.
    */
   const createAccount = (translate) => async (form) => {
     try {
       const { response, data } = await postJson('/api/auth/setup', { username: form.username, password: form.password })
       if ((response.ok && okStatus(data.status)) || response.status === 409) return { ok: true }
-      return { ok: false, error: `${translate('error')} ${typeof data?.error === 'string' && data.error ? data.error : translate('server_error')}` }
+      console.error('The host refused the account setup:', response.status, typeof data?.error === 'string' ? data.error : '')
+      if (response.status === 503 && data?.error === 'Sunshine service is unavailable') {
+        return { ok: false, error: translate('sunshine_service_unavailable') }
+      }
+      return { ok: false, error: translate('server_error') }
     } catch (error) {
-      return { ok: false, error: `${translate('error')} ${error?.message || translate('network_error')}` }
+      console.error('The account setup request failed:', error?.message || error)
+      return { ok: false, error: translate('network_error') }
     }
   }
 

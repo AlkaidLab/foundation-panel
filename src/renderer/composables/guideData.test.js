@@ -59,11 +59,15 @@ test('the account step reports the host error or a network failure', async () =>
   const taken = make({ '/api/auth/setup': new Response(JSON.stringify({ error: 'Setup already completed' }), { status: 409, headers: { 'content-type': 'application/json' } }) })
   assert.deepEqual(await taken.createAccount((key) => `T:${key}`)({ username: 'a', password: 'a-long-password', confirm: 'a-long-password' }), { ok: true })
   const refused = make({ '/api/auth/setup': new Response(JSON.stringify({ error: 'Password must be between 12 and 128 characters' }), { status: 400, headers: { 'content-type': 'application/json' } }) })
-  assert.deepEqual(await refused.createAccount((key) => `T:${key}`)({ username: 'a', password: 'b', confirm: 'b' }), { ok: false, error: 'T:error Password must be between 12 and 128 characters' })
+  assert.deepEqual(await refused.createAccount((key) => `T:${key}`)({ username: 'a', password: 'b', confirm: 'b' }), { ok: false, error: 'T:server_error' })
   const empty = make({ '/api/auth/setup': new Response('not json', { status: 500 }) })
-  assert.deepEqual(await empty.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:error T:server_error' })
+  assert.deepEqual(await empty.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:server_error' })
+  const unavailable = make({ '/api/auth/setup': new Response(JSON.stringify({ error: 'Sunshine service is unavailable' }), { status: 503 }) })
+  assert.deepEqual(await unavailable.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:sunshine_service_unavailable' })
+  const other503 = make({ '/api/auth/setup': new Response('busy', { status: 503 }) })
+  assert.deepEqual(await other503.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:server_error' })
   const offline = createGuideData({ proxyUrl: async () => 'http://proxy', fetchImpl: async () => { throw new Error('offline') }, navigate() {} })
-  assert.deepEqual(await offline.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:error offline' })
+  assert.deepEqual(await offline.createAccount((key) => `T:${key}`)({}), { ok: false, error: 'T:network_error' })
 })
 
 test('the setup step reads the host and writes only the chosen items back', async () => {
