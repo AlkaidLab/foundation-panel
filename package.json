@@ -47,7 +47,7 @@
     "@tauri-apps/plugin-dialog": "^2.8.3",
     "@tauri-apps/plugin-fs": "^2.7.1",
     "dompurify": "^3.5.1",
-    "foundation-ui": "https://codeload.github.com/AlkaidLab/foundation-ui/tar.gz/f317274547f6e0076e0c532bd1376a4a4442fc81",
+    "foundation-ui": "https://codeload.github.com/AlkaidLab/foundation-ui/tar.gz/8f06d4c22a482219853a2cddb7cae32d4626df24",
     "markdown-it": "^14.3.3",
     "pixi.js": "^8.19.0",
     "qrcode": "^1.5.4",
