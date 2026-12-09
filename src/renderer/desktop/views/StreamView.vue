@@ -21,9 +21,9 @@
         <MGroup>
           <MItem class="dsk-bitrate" icon="monitor_heart" :title="t.stream.bitrateLimit" :text="applies('max_bitrate')" stack>
             <template #trail>
-              <MIconButton icon="remove" :label="`${t.stream.bitrateLimit} −`" @click="nudgeBitrate(-NUDGE_MBPS)" />
+              <MIconButton icon="remove" :label="`${t.stream.bitrateLimit} −`" @click="nudgeBitrate(-NUDGE_STEPS)" />
               <span class="m-slider-value dsk-bitrate__value">{{ bitrateDisplay }}</span>
-              <MIconButton icon="add" :label="`${t.stream.bitrateLimit} +`" @click="nudgeBitrate(NUDGE_MBPS)" />
+              <MIconButton icon="add" :label="`${t.stream.bitrateLimit} +`" @click="nudgeBitrate(NUDGE_STEPS)" />
             </template>
             <template #control>
               <MSlider :model-value="bitrateSliderProgress(bitrateKbps)" :min="0" :max="SLIDER_MAX_PROGRESS" :step="1" unit="" :marks="bitrateChipMarks(BITRATE_PRESET_MBPS)" :off-text="t.stream.bitrateAuto" size="m" icon-start="signal_cellular_alt_2_bar" icon-end="signal_cellular_alt" :label="t.stream.bitrateLimit" @update:model-value="(v) => setCfg('max_bitrate', String(bitrateFromProgress(v)))" />
@@ -111,7 +111,8 @@ const INTEGER_KEYS = ['hevc_mode', 'av1_mode']
 
 const bitrateKbps = computed(() => parseBitrateKbps(configData.value.max_bitrate))
 const SLIDER_MAX_PROGRESS = BITRATE_SLIDER_MAX_PROGRESS
-const NUDGE_MBPS = 5
+// One press moves one tick of the shared segmented scale (0.5 Mbps low down, 100 Mbps at the top), the same step as the slider.
+const NUDGE_STEPS = 1
 const bitrateDisplay = computed(() => bitrateText(bitrateKbps.value, t.value.stream.bitrateAuto))
 
 const codecs = computed(() => [

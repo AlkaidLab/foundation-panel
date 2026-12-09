@@ -36,7 +36,9 @@ test('a stored value is shown as it is and written as it is: custom values get a
   assert.match(view, /<MSeg :model-value="bitrateKbps" block/)
 })
 
-test('the step buttons keep the slider range: automatic steps up to 5 Mbps and 5 Mbps back to automatic, never to the top', () => {
-  assert.equal(bitrateNudge(0, 5, 200), 5000); assert.equal(bitrateNudge(5000, -5, 200), 0); assert.equal(bitrateNudge(200000, 5, 200), 200000)
+test('the step buttons move one tick of the segmented scale: automatic steps to 0.5 Mbps and back, and never past the ceiling', () => {
+  assert.equal(bitrateNudge(0, 1, 200), 500); assert.equal(bitrateNudge(500, -1, 200), 0); assert.equal(bitrateNudge(200000, 1, 200), 200000)
+  assert.equal(bitrateNudge(200000, 1, 800), 250000)
   assert.match(view, /String\(bitrateNudge\(bitrateKbps\.value, delta, 800\)\)/)
+  assert.match(view, /const NUDGE_STEPS = 1/, 'one press is one tick: a larger count jumps whole segments (200 Mbps went to 500 in one press)')
 })

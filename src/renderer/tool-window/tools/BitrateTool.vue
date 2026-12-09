@@ -40,9 +40,9 @@ const { t } = useI18n()
 
 // 常量定义
 const BITRATE_LIMITS = Object.freeze({
-  MIN: 1000,
+  MIN: 500,
   MAX: 800000,
-  STEP: 1000,
+  STEP: 500,
 })
 
 const BITRATE_PRESETS = Object.freeze([5000, 10000, 20000, 50000, 100000, 200000])
@@ -87,7 +87,7 @@ const selectedSession = computed(() => {
 const currentBitrate = computed(() => selectedSession.value?.bitrate ?? null)
 
 // 工具函数
-const formatBitrate = (kbps) => (kbps >= 1000 ? `${(kbps / 1000).toFixed(0)} Mbps` : `${kbps} Kbps`)
+const formatBitrate = (kbps) => (kbps >= 1000 ? `${Math.round(kbps / 100) / 10} Mbps` : `${kbps} Kbps`)
 
 const isValidBitrate = (value) => value >= BITRATE_LIMITS.MIN && value <= BITRATE_LIMITS.MAX
 
