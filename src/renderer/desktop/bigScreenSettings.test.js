@@ -55,7 +55,7 @@ test('the values round-trip as everywhere else: max_bitrate defaults to 0 (自�
     assert.equal(String(bitrateFromMbps(bitrateSliderMbps(kbps))), raw === '65432' ? '65000' : String(kbps), raw) // the slider writes whole Mbps; a chip writes the stored Kbps itself
   }
   assert.deepEqual(bitrateChips('65432', '自动', [20, 50, 100, 0]).map((c) => c.value), [0, 20000, 50000, 65432, 100000])
-  assert.equal(bitrateNudge(0, 5, 200), 2500)
+  assert.equal(bitrateNudge(0, 1, 200), 500)
   assert.ok(BITRATE_PRESETS_MBPS.includes(0))
 })
 
