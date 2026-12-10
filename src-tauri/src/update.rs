@@ -1245,6 +1245,11 @@ fn draw_updater_animation_frame(
 
     let frame_index = (state.animation_tick as usize) % frames.len();
     let frame = &frames[frame_index];
+    if width == frame.width && height == frame.height {
+        buffer.copy_from_slice(&frame.bgra);
+        return;
+    }
+
     // Only the pixel artwork uses nearest-neighbour scaling. Text is drawn by
     // GDI afterwards at the destination resolution, never enlarged as a bitmap.
     for y in 0..height {
