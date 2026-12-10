@@ -836,12 +836,15 @@ fn is_gui_component_installer(path: &Path) -> bool {
 fn run_updater_panel(state: UpdaterHelperState) -> Result<(), String> {
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, HBRUSH, PAINTSTRUCT};
+    use windows::Win32::UI::HiDpi::{
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetThreadDpiAwarenessContext,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW,
-        HWND_TOPMOST, MSG, PostQuitMessage, RegisterClassW, SW_SHOW, SWP_SHOWWINDOW,
-        SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, TranslateMessage, WINDOW_STYLE,
-        WM_APP, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_NCHITTEST, WM_PAINT, WM_TIMER, WNDCLASSW,
-        WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        HWND_TOPMOST, MSG, PostQuitMessage, RegisterClassW, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER,
+        SWP_SHOWWINDOW, SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
+        WINDOW_STYLE, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_NCHITTEST,
+        WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
     use windows::core::PCWSTR;
 
@@ -852,6 +855,22 @@ fn run_updater_panel(state: UpdaterHelperState) -> Result<(), String> {
         lparam: LPARAM,
     ) -> LRESULT {
         match msg {
+            WM_DPICHANGED => {
+                let rect = unsafe { &*(lparam.0 as *const windows::Win32::Foundation::RECT) };
+                let _ = unsafe {
+                    SetWindowPos(
+                        hwnd,
+                        None,
+                        rect.left,
+                        rect.top,
+                        rect.right - rect.left,
+                        rect.bottom - rect.top,
+                        SWP_NOACTIVATE | SWP_NOZORDER,
+                    )
+                };
+                draw_updater_panel_cutout(hwnd);
+                LRESULT(0)
+            }
             WM_PAINT => {
                 let mut ps = PAINTSTRUCT::default();
                 let _ = unsafe { BeginPaint(hwnd, &mut ps) };
@@ -892,6 +911,21 @@ fn run_updater_panel(state: UpdaterHelperState) -> Result<(), String> {
             _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
         }
     }
+
+    // The helper exits before Tauri/tao initializes DPI awareness. Without its
+    // own context Windows stretches the entire 96-DPI bitmap, including text.
+    // Keep this context for the message loop, and restore it on every exit.
+    struct DpiContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT);
+    impl Drop for DpiContext {
+        fn drop(&mut self) {
+            if !self.0.0.is_null() {
+                let _ = unsafe { SetThreadDpiAwarenessContext(self.0) };
+            }
+        }
+    }
+    let _dpi_context = DpiContext(unsafe {
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+    });
 
     let _ = UPDATER_DARK_THEME.set(state.dark_theme.unwrap_or_else(updater_dark_theme));
     let state_arc = Arc::new(Mutex::new(UpdaterPanelState {
@@ -937,6 +971,11 @@ fn run_updater_panel(state: UpdaterHelperState) -> Result<(), String> {
         )
     }
     .map_err(|e| format!("create updater panel failed: {}", e))?;
+
+    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96) as i32;
+    let width = updater_scaled(560, dpi, 96);
+    let height = updater_scaled(240, dpi, 96);
+    let (x, y) = updater_panel_position(width, height);
 
     let hwnd_value = hwnd.0 as isize;
     std::thread::spawn(move || run_updater_worker(state, hwnd_value));
@@ -1043,8 +1082,9 @@ fn draw_updater_panel_cutout(hwnd: windows::Win32::Foundation::HWND) {
     use windows::Win32::Foundation::{POINT, RECT, SIZE};
     use windows::Win32::Graphics::Gdi::{
         AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
-        CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DT_LEFT, DT_WORDBREAK, DeleteDC,
-        DeleteObject, GetDC, ReleaseDC, SelectObject, SetBkMode, TRANSPARENT,
+        CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DT_END_ELLIPSIS, DT_LEFT,
+        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, GdiFlush, GetDC, ReleaseDC,
+        SelectObject, SetBkMode, TRANSPARENT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindowRect, ULW_ALPHA, UpdateLayeredWindow,
@@ -1115,25 +1155,43 @@ fn draw_updater_panel_cutout(hwnd: windows::Win32::Foundation::HWND) {
         }
         let old_bitmap = SelectObject(mem_hdc, bitmap.into());
 
-        let status_line = format!("{} - {}", state.title, state.subtitle);
         let _ = SetBkMode(mem_hdc, TRANSPARENT);
+        let text_format = DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
         draw_text_styled(
             mem_hdc,
-            &status_line,
-            82,
-            180,
-            486,
-            208,
-            DT_LEFT | DT_WORDBREAK,
-            13,
-            500,
+            &state.title,
+            updater_scaled(82, width, 560),
+            updater_scaled(184, height, 240),
+            updater_scaled(486, width, 560),
+            updater_scaled(202, height, 240),
+            text_format,
+            updater_scaled(14, height, 240),
+            600,
             if dark_theme {
                 windows::Win32::Foundation::COLORREF(0x00FAF2F5)
             } else {
                 windows::Win32::Foundation::COLORREF(0x00342D30)
             },
         );
-        restore_gdi_text_alpha(buffer, width, height, 82, 180, 486, 208);
+        draw_text_styled(
+            mem_hdc,
+            &state.subtitle,
+            updater_scaled(82, width, 560),
+            updater_scaled(205, height, 240),
+            updater_scaled(486, width, 560),
+            updater_scaled(220, height, 240),
+            text_format,
+            updater_scaled(12, height, 240),
+            400,
+            if dark_theme {
+                windows::Win32::Foundation::COLORREF(0x00CEC4CD)
+            } else {
+                windows::Win32::Foundation::COLORREF(0x0060545E)
+            },
+        );
+        // Finish GDI's writes before repairing alpha through the DIB pointer.
+        let _ = GdiFlush();
+        restore_gdi_text_alpha(buffer, width, height, 82, 184, 486, 220);
 
         let mut window_rect = RECT::default();
         let _ = GetWindowRect(hwnd, &mut window_rect);
@@ -1187,21 +1245,30 @@ fn draw_updater_animation_frame(
 
     let frame_index = (state.animation_tick as usize) % frames.len();
     let frame = &frames[frame_index];
-    let copy_width = width.min(frame.width).max(0) as usize;
-    let copy_height = height.min(frame.height).max(0) as usize;
-    let dst_stride = width as usize * 4;
-    let src_stride = frame.width as usize * 4;
+    if width == frame.width && height == frame.height {
+        buffer.copy_from_slice(&frame.bgra);
+        return;
+    }
 
-    for y in 0..copy_height {
-        let dst_start = y * dst_stride;
-        let src_start = y * src_stride;
-        let byte_len = copy_width * 4;
-        buffer[dst_start..dst_start + byte_len]
-            .copy_from_slice(&frame.bgra[src_start..src_start + byte_len]);
+    // Only the pixel artwork uses nearest-neighbour scaling. Text is drawn by
+    // GDI afterwards at the destination resolution, never enlarged as a bitmap.
+    for y in 0..height {
+        let source_y = y as i64 * frame.height as i64 / height as i64;
+        for x in 0..width {
+            let source_x = x as i64 * frame.width as i64 / width as i64;
+            let src = ((source_y * frame.width as i64 + source_x) * 4) as usize;
+            let dst = ((y as i64 * width as i64 + x as i64) * 4) as usize;
+            buffer[dst..dst + 4].copy_from_slice(&frame.bgra[src..src + 4]);
+        }
     }
 }
 
-#[cfg(target_os = "windows")] #[rustfmt::skip]
+#[cfg(target_os = "windows")]
+fn updater_scaled(value: i32, pixels: i32, logical_size: i32) -> i32 {
+    ((value as i64 * pixels as i64 + logical_size as i64 / 2) / logical_size as i64) as i32
+}
+
+#[cfg(target_os = "windows")]
 fn draw_updater_bottom_copy(
     buffer: &mut [u8],
     width: i32,
@@ -1209,9 +1276,32 @@ fn draw_updater_bottom_copy(
     state: &UpdaterPanelState,
     dark_theme: bool,
 ) {
-    let (shadow, surface, primary, error) = if dark_theme { ((10, 9, 12, 220), (34, 32, 40, 255), (166, 216, 255, 255), (255, 180, 171, 255)) } else { ((62, 58, 68, 180), (249, 247, 252, 255), (0, 92, 122, 255), (186, 26, 26, 255)) };
-    fill_bgra_rect(buffer, width, height, 72, 186, 512, 224, shadow); fill_bgra_rect(buffer, width, height, 64, 178, 504, 216, surface); fill_bgra_rect(buffer, width, height, 104, 210, 484, 220, (120, 120, 128, 100));
-    let progress_right = 104 + 380 * state.step.min(3) as i32 / 3; if progress_right > 104 { fill_bgra_rect(buffer, width, height, 104, 210, progress_right, 220, if state.failed { error } else { primary }); } fill_bgra_rect(buffer, width, height, 82, 172, 132, 184, if state.failed { error } else { primary });
+    let (shadow, surface, primary, error, track) = if dark_theme {
+        (
+            (10, 9, 12, 220),
+            (34, 32, 40, 255),
+            (166, 216, 255, 255),
+            (255, 180, 171, 255),
+            (69, 66, 76, 255),
+        )
+    } else {
+        (
+            (62, 58, 68, 180),
+            (249, 247, 252, 255),
+            (0, 92, 122, 255),
+            (186, 26, 26, 255),
+            (221, 217, 228, 255),
+        )
+    };
+    fill_bgra_rect(buffer, width, height, 72, 186, 512, 240, shadow);
+    fill_bgra_rect(buffer, width, height, 64, 178, 504, 238, surface);
+    fill_bgra_rect(buffer, width, height, 82, 228, 486, 232, track);
+    let accent = if state.failed { error } else { primary };
+    let progress_right = 82 + 404 * state.step.min(3) as i32 / 3;
+    if progress_right > 82 {
+        fill_bgra_rect(buffer, width, height, 82, 228, progress_right, 232, accent);
+    }
+    fill_bgra_rect(buffer, width, height, 82, 174, 114, 180, accent);
 }
 
 #[cfg(target_os = "windows")]
@@ -1225,10 +1315,10 @@ fn fill_bgra_rect(
     bottom: i32,
     rgba: (u8, u8, u8, u8),
 ) {
-    let left = left.clamp(0, width) as usize;
-    let top = top.clamp(0, height) as usize;
-    let right = right.clamp(0, width) as usize;
-    let bottom = bottom.clamp(0, height) as usize;
+    let left = updater_scaled(left, width, 560).clamp(0, width) as usize;
+    let top = updater_scaled(top, height, 240).clamp(0, height) as usize;
+    let right = updater_scaled(right, width, 560).clamp(0, width) as usize;
+    let bottom = updater_scaled(bottom, height, 240).clamp(0, height) as usize;
     if left >= right || top >= bottom {
         return;
     }
@@ -1257,10 +1347,10 @@ fn restore_gdi_text_alpha(
     right: i32,
     bottom: i32,
 ) {
-    let left = left.clamp(0, width) as usize;
-    let top = top.clamp(0, height) as usize;
-    let right = right.clamp(0, width) as usize;
-    let bottom = bottom.clamp(0, height) as usize;
+    let left = updater_scaled(left, width, 560).clamp(0, width) as usize;
+    let top = updater_scaled(top, height, 240).clamp(0, height) as usize;
+    let right = updater_scaled(right, width, 560).clamp(0, width) as usize;
+    let bottom = updater_scaled(bottom, height, 240).clamp(0, height) as usize;
     if left >= right || top >= bottom {
         return;
     }
