@@ -41,6 +41,6 @@ const save = async (next) => {
 <template>
   <MPage :title="title">
     <MTraySettings v-if="isTray" :model-value="prefs" :locale="String(locale)" :rtss="rtssInstalled === true" @update:model-value="save" @layout="saveLayout" />
-    <MAppearance v-else :locale="String(locale)" :part="part" advanced-colours />
+    <MAppearance v-else :locale="String(locale)" :part="part" />
   </MPage>
 </template>

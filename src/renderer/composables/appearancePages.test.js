@@ -30,7 +30,7 @@ test('the list of 个性化 names the four pages, the second lines come from the
 test('each page draws its part: the tray settings only on the tray page, read only there', () => {
   assert.ok(menu.includes('<AppearancePage v-else-if="APPEARANCE_ROUTES.includes(entry.id)" :page="entry.id" />'))
   assert.ok(page.includes("[ROUTES.CFG_APPEARANCE]: 'theme', [ROUTES.CFG_FROST]: 'frost', [ROUTES.CFG_OVERVIEW]: 'home'"))
-  assert.ok(page.includes('<MAppearance v-else :locale="String(locale)" :part="part" advanced-colours />'))
+  assert.ok(page.includes('<MAppearance v-else :locale="String(locale)" :part="part" />'))
   assert.ok(page.includes('<MTraySettings v-if="isTray"'))
   assert.ok(page.includes("watch(isTray, async (on) => {") && page.includes('tray_prefs_get'), 'the tray record is read when the tray page shows')
   assert.ok(!page.includes('MSection'), 'a page of its own: no section titled like the page')
