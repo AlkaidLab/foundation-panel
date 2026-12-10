@@ -68,7 +68,7 @@
       <div class="memory-overview">
         <div class="memory-stat">
           <span class="memory-stat-label">{{ t.dashboard.totalWorkingSet }}</span>
-          <span class="memory-stat-value highlight">{{ formatBytes(memoryInfo.total_working_set) }}</span>
+          <span class="memory-stat-value">{{ formatBytes(memoryInfo.total_working_set) }}</span>
         </div>
         <div class="memory-stat">
           <span class="memory-stat-label">{{ t.dashboard.totalPrivateWorkingSet }}</span>
@@ -648,10 +648,7 @@ onUnmounted(() => {
 
   .memory-stat-value {
     font: 700 28px/36px var(--md-ref-typeface-brand, system-ui);
-
-    &.highlight {
-      color: var(--md-sys-color-primary);
-    }
+    color: var(--md-sys-color-on-surface);
   }
 }
 
