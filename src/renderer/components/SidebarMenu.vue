@@ -248,7 +248,7 @@ const {
 const { minimizeWindow, toggleMaximize, closeWindow } = useWindowControls(isMaximized)
 // the shared appearance (wallpaper, colour, light/dark); light/dark goes through the panel's own theme switch
 registerModeHandler((mode) => setTheme(mode))
-onMounted(() => { void useAppearance().init() })
+onMounted(() => { void useAppearance().init({ allowAdvancedColours: true }) })
 // the overview has its own (lighter) frost over the wallpaper; every other page the stronger one
 watch(() => router.currentRoute.value, (route) => useAppearance().setScope(route === ROUTES.HOME ? 'home' : 'other'), { immediate: true })
 const { onTouchWindowDragStart } = useTouchWindowDrag(isMaximized, { onDoubleTap: toggleMaximize })
