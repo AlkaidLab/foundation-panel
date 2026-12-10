@@ -8,6 +8,10 @@
       </MSection>
       <MSection :title="t.sidebar.softwareUpdate">
         <MGroup>
+          <MItem icon="info" :title="t.sidebar.currentVersion" :text="currentVersion">
+            <template #trail><MButton variant="tonal" icon="refresh" :loading="checkingUpdate" @click="checkUpdate">{{ t.sidebar.checkUpdate }}</MButton></template>
+          </MItem>
+          <MItem icon="schedule" :title="t.sidebar.lastCheck" :text="lastCheck.text() || t.sidebar.notChecked" />
           <MItem icon="system_update_alt" :title="t.sidebar.updateChannel" stack>
             <template #control><MSeg block :label="t.sidebar.updateChannel" :model-value="includePrerelease" :options="channelOptions" @update:model-value="emit('channel-change', $event)" /></template>
           </MItem>
@@ -25,10 +29,6 @@
               </template>
             </MItem>
           </template>
-          <MItem icon="info" :title="t.sidebar.currentVersion" :text="currentVersion">
-            <template #trail><MButton variant="tonal" icon="refresh" :loading="checkingUpdate" @click="checkUpdate">{{ t.sidebar.checkUpdate }}</MButton></template>
-          </MItem>
-          <MItem icon="schedule" :title="t.sidebar.lastCheck" :text="lastCheck.text() || t.sidebar.notChecked" />
         </MGroup>
       </MSection>
       <PanelOptions :locale="locale" />
