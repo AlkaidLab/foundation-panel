@@ -1077,8 +1077,8 @@ mod tray_protocol_tests {
     }
 
     #[test]
-    fn restart_surfaces_definite_request_failures() {
-        let error = handle_restart_action_error(TrayActionRequestError::Definite(
+    fn restart_surfaces_connection_failures() {
+        let error = handle_restart_action_error(TrayActionRequestError::Connect(
             "connection refused".to_string(),
         ))
         .unwrap_err();
@@ -1094,6 +1094,65 @@ mod tray_protocol_tests {
         .unwrap();
 
         assert!(response.is_none());
+    }
+
+    async fn tray_action_reply_error(reply: &[u8]) -> TrayActionRequestError {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}/api/tray/action", listener.local_addr().unwrap());
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let serve = async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            let mut header = String::new();
+            loop {
+                assert_ne!(socket.read_line(&mut header).await.unwrap(), 0);
+                if header == "\r\n" {
+                    break;
+                }
+                header.clear();
+            }
+            socket.get_mut().write_all(reply).await.unwrap();
+            socket.get_mut().shutdown().await.unwrap();
+        };
+        let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            tokio::join!(send_tray_action_request(client.post(endpoint)), serve)
+        })
+        .await
+        .expect("tray action did not complete");
+
+        result.unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn shutdown_waits_for_core_cleanup_after_losing_the_reply() {
+        let error = tray_action_reply_error(b"").await;
+        assert!(matches!(&error, TrayActionRequestError::DeliveryUnknown(_)));
+
+        tokio::time::pause();
+        let mut stopped = [false, false, true].into_iter();
+        assert!(confirm_tray_host_stopped(&error, async || stopped.next().unwrap()).await);
+        assert_eq!(stopped.next(), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_requires_a_confirmed_host_stop_after_a_connection_failure() {
+        let error = TrayActionRequestError::Connect("connection refused".to_string());
+
+        assert!(confirm_tray_host_stopped(&error, async || true).await);
+        assert!(!confirm_tray_host_stopped(&error, async || false).await);
+    }
+
+    #[tokio::test]
+    async fn shutdown_keeps_an_http_rejection_if_the_response_body_is_lost() {
+        let error =
+            tray_action_reply_error(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 3\r\n\r\n{")
+                .await;
+        assert!(matches!(&error, TrayActionRequestError::Response(_)));
+        assert!(!confirm_tray_host_stopped(&error, async || panic!("Core sent a rejection")).await);
+        assert!(error.into_message().contains("401 Unauthorized"));
     }
 
     #[test]
@@ -1117,14 +1176,19 @@ mod tray_protocol_tests {
 
 #[derive(Debug)]
 enum TrayActionRequestError {
-    Definite(String),
+    BeforeSend(String),
+    Connect(String),
     DeliveryUnknown(String),
+    Response(String),
 }
 
 impl TrayActionRequestError {
     fn into_message(self) -> String {
         match self {
-            Self::Definite(message) | Self::DeliveryUnknown(message) => message,
+            Self::BeforeSend(message)
+            | Self::Connect(message)
+            | Self::DeliveryUnknown(message)
+            | Self::Response(message) => message,
         }
     }
 }
@@ -1133,11 +1197,11 @@ fn handle_restart_action_error(
     error: TrayActionRequestError,
 ) -> Result<Option<TrayActionResponse>, String> {
     match error {
-        TrayActionRequestError::Definite(message) => Err(message),
         TrayActionRequestError::DeliveryUnknown(message) => {
             debug!("Sunshine restart response was interrupted: {}", message);
             Ok(None)
         }
+        error => Err(error.into_message()),
     }
 }
 
@@ -1149,9 +1213,9 @@ async fn post_tray_action_request(
 ) -> Result<TrayActionResponse, TrayActionRequestError> {
     let action_url = local_tray_endpoint("action")
         .await
-        .map_err(TrayActionRequestError::Definite)?;
+        .map_err(TrayActionRequestError::BeforeSend)?;
 
-    let client = create_https_client().map_err(TrayActionRequestError::Definite)?;
+    let client = create_https_client().map_err(TrayActionRequestError::BeforeSend)?;
     let mut body = serde_json::json!({ "action": action });
     if let Some(enabled) = enabled {
         body["enabled"] = serde_json::json!(enabled);
@@ -1163,42 +1227,43 @@ async fn post_tray_action_request(
         body["operation_id"] = serde_json::json!(operation_id);
     }
 
-    let response = client
-        .post(&action_url)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| {
-            let message = format!("Post tray action failed: {}", e);
-            if e.is_connect() {
-                TrayActionRequestError::Definite(message)
-            } else {
-                TrayActionRequestError::DeliveryUnknown(message)
-            }
-        })?;
+    send_tray_action_request(client.post(&action_url).json(&body)).await
+}
+
+async fn send_tray_action_request(
+    request: reqwest::RequestBuilder,
+) -> Result<TrayActionResponse, TrayActionRequestError> {
+    let response = request.send().await.map_err(|e| {
+        let message = format!("Post tray action failed: {}", e);
+        if e.is_connect() {
+            TrayActionRequestError::Connect(message)
+        } else {
+            TrayActionRequestError::DeliveryUnknown(message)
+        }
+    })?;
 
     let status = response.status();
-    let response_text = response.text().await.map_err(|e| {
+    let response_text = response.text().await;
+    if !status.is_success() {
+        let detail = response_text.unwrap_or_else(|error| error.to_string());
+        return Err(TrayActionRequestError::Response(format!(
+            "Tray action failed (status {status}): {detail}"
+        )));
+    }
+    let response_text = response_text.map_err(|e| {
         TrayActionRequestError::DeliveryUnknown(format!("Read tray action response failed: {}", e))
     })?;
 
-    if !status.is_success() {
-        return Err(TrayActionRequestError::Definite(format!(
-            "Tray action failed (status {}): {}",
-            status, response_text
-        )));
-    }
-
     let result: TrayActionResponse = serde_json::from_str(&response_text).map_err(|e| {
-        TrayActionRequestError::Definite(format!(
+        TrayActionRequestError::Response(format!(
             "Parse tray action failed: {}; body: {}",
             e, response_text
         ))
     })?;
     let state = result.tray_state.as_ref().ok_or_else(|| {
-        TrayActionRequestError::Definite("Tray action response is missing tray_state".to_string())
+        TrayActionRequestError::Response("Tray action response is missing tray_state".to_string())
     })?;
-    validate_tray_state(state).map_err(TrayActionRequestError::Definite)?;
+    validate_tray_state(state).map_err(TrayActionRequestError::Response)?;
     Ok(result)
 }
 
@@ -1217,6 +1282,57 @@ pub async fn post_tray_restart_action() -> Result<Option<TrayActionResponse>, St
         Ok(response) => Ok(Some(response)),
         Err(error) => handle_restart_action_error(error),
     }
+}
+
+#[cfg(any(target_os = "windows", test))]
+async fn confirm_tray_host_stopped(
+    error: &TrayActionRequestError,
+    mut is_stopped: impl AsyncFnMut() -> bool,
+) -> bool {
+    use std::time::Duration;
+
+    match error {
+        TrayActionRequestError::Response(_) => false,
+        TrayActionRequestError::BeforeSend(_) => is_stopped().await,
+        TrayActionRequestError::Connect(_) | TrayActionRequestError::DeliveryUnknown(_) => {
+            // Core can close HTTPS before its process and service finish stopping.
+            // Allow its 10-second shutdown watchdog plus time for the service to report stopped.
+            tokio::time::timeout(Duration::from_secs(12), async {
+                while !is_stopped().await {
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                }
+            })
+            .await
+            .is_ok()
+        }
+    }
+}
+
+pub(super) async fn post_tray_shutdown_action() -> Result<(), String> {
+    let error = match post_tray_action_request("shutdown", None, None, None).await {
+        Ok(response) if response.status => return Ok(()),
+        Ok(response) if !response.error.is_empty() => return Err(response.error),
+        Ok(_) => return Err("Sunshine shutdown was rejected".to_string()),
+        Err(error) => error,
+    };
+
+    #[cfg(target_os = "windows")]
+    if confirm_tray_host_stopped(&error, async || {
+        matches!(
+            tokio::task::spawn_blocking(crate::sunshine_service::host_is_stopped).await,
+            Ok(true)
+        )
+    })
+    .await
+    {
+        debug!(
+            "Sunshine is stopped after the tray shutdown request failed: {}",
+            error.into_message()
+        );
+        return Ok(());
+    }
+
+    Err(error.into_message())
 }
 
 pub async fn acknowledge_tray_notification(
