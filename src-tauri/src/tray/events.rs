@@ -105,6 +105,19 @@ async fn wait_for_host_or_port_failure(
     }
 }
 
+#[cfg(any(target_os = "windows", test))]
+fn startup_port_failure_message(strings: &TrayStrings, port: u16, winsock_code: u16) -> String {
+    let (message, query) = match winsock_code {
+        10013 => (
+            strings.startup_port_access_denied,
+            "\n\nnetsh interface ipv4 show excludedportrange protocol=tcp",
+        ),
+        10048 => (strings.startup_port_in_use, ""),
+        _ => (strings.startup_port_error, ""),
+    };
+    format!("{message}{query}\n\nTCP {port} · Winsock {winsock_code}")
+}
+
 #[cfg(target_os = "windows")]
 fn show_startup_port_failure<R: Runtime>(
     app: &AppHandle<R>,
@@ -113,10 +126,10 @@ fn show_startup_port_failure<R: Runtime>(
     use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
     let strings = get_tray_strings();
-    let detail = format!("TCP {} · Winsock {}", failure.port, failure.winsock_code);
-    warn!("Sunshine startup port failure: {detail}");
+    let (port, winsock_code) = (failure.port, failure.winsock_code);
+    warn!("Sunshine startup port failure: TCP {port} · Winsock {winsock_code}");
     app.dialog()
-        .message(format!("{}\n\n{detail}", strings.startup_port_error))
+        .message(startup_port_failure_message(strings, port, winsock_code))
         .title(strings.auto_start_error_title)
         .kind(MessageDialogKind::Error)
         .show(|_| {});
@@ -312,6 +325,28 @@ fn parse_tray_state_event(frame: &[u8]) -> Result<Option<sunshine::TrayState>, S
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn startup_port_failure_shows_code_specific_guidance_in_each_language() {
+        let query = "netsh interface ipv4 show excludedportrange protocol=tcp";
+        for strings in [&ZH_STRINGS, &EN_STRINGS, &JA_STRINGS] {
+            assert_eq!(
+                startup_port_failure_message(strings, 47990, 10013),
+                format!(
+                    "{}\n\n{query}\n\nTCP 47990 · Winsock 10013",
+                    strings.startup_port_access_denied
+                )
+            );
+            assert_eq!(
+                startup_port_failure_message(strings, 48010, 10048),
+                format!("{}\n\nTCP 48010 · Winsock 10048", strings.startup_port_in_use)
+            );
+            assert_eq!(
+                startup_port_failure_message(strings, 47990, 5),
+                format!("{}\n\nTCP 47990 · Winsock 5", strings.startup_port_error)
+            );
+        }
+    }
 
     fn handle_test_snapshot(
         result: Result<sunshine::TrayState, String>,
