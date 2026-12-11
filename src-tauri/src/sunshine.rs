@@ -1309,6 +1309,7 @@ async fn confirm_tray_host_stopped(
 }
 
 pub(super) async fn post_tray_shutdown_action() -> Result<(), String> {
+    crate::host_facts::expect_stop(30_000);
     let error = match post_tray_action_request("shutdown", None, None, None).await {
         Ok(response) if response.status => return Ok(()),
         Ok(response) if !response.error.is_empty() => return Err(response.error),
