@@ -64,18 +64,14 @@ pub(super) fn tray_status_label(
     format!("Sunshine · {}", status)
 }
 
-pub(super) fn quits_panel_only(connection: CoreConnectionState) -> bool {
-    cfg!(target_os = "windows") && connection != CoreConnectionState::Connected
-}
-
-pub(super) fn shutdown_label(
-    strings: &TrayStrings,
+pub(super) fn exit_menu_item(
+    s: &TrayStrings,
     connection: CoreConnectionState,
-) -> &'static str {
-    if quits_panel_only(connection) {
-        strings.quit_panel
+) -> (&'static str, &'static str) {
+    if cfg!(target_os = "windows") && connection != CoreConnectionState::Connected {
+        ("exit_panel", s.quit_panel)
     } else {
-        strings.shutdown
+        ("shutdown", s.shutdown)
     }
 }
 
@@ -496,11 +492,12 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
         core_tray_state_available,
         None::<&str>,
     )?;
-    let shutdown = MenuItem::with_id(
+    let (exit_id, exit_label) = exit_menu_item(s, connection);
+    let exit = MenuItem::with_id(
         app,
-        "shutdown",
-        shutdown_label(s, connection),
-        shutdown_available || quits_panel_only(connection),
+        exit_id,
+        exit_label,
+        exit_id == "exit_panel" || shutdown_available,
         None::<&str>,
     )?;
 
@@ -534,7 +531,7 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
     items.push(&help_submenu);
     items.push(&final_separator);
     items.push(&restart);
-    items.push(&shutdown);
+    items.push(&exit);
 
     Menu::with_items(app, &items)
 }
@@ -545,18 +542,19 @@ mod tests {
 
     #[test]
     #[cfg(target_os = "windows")]
-    fn panel_can_exit_before_any_core_state_was_received() {
+    fn native_exit_item_binds_a_distinct_command_to_each_label() {
         for connection in [
             CoreConnectionState::Connecting,
             CoreConnectionState::Disconnected,
         ] {
-            assert!(quits_panel_only(connection));
-            assert_eq!(shutdown_label(&EN_STRINGS, connection), "Exit Panel");
+            assert_eq!(
+                exit_menu_item(&EN_STRINGS, connection),
+                ("exit_panel", "Exit Panel")
+            );
         }
-        assert!(!quits_panel_only(CoreConnectionState::Connected));
         assert_eq!(
-            shutdown_label(&EN_STRINGS, CoreConnectionState::Connected),
-            "Exit Sunshine"
+            exit_menu_item(&EN_STRINGS, CoreConnectionState::Connected),
+            ("shutdown", "Exit Sunshine")
         );
     }
 

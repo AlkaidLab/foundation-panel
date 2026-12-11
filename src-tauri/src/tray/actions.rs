@@ -103,6 +103,10 @@ pub fn handle_tray_menu_event<R: Runtime + 'static>(app: &AppHandle<R>, menu_id:
         }
         // 反馈问题…: the main panel opens the one feedback panel (the same panel every other entry opens)
         "feedback" => open_main_panel_and_emit(app, "feedback", "open-feedback", serde_json::json!({})),
+        "exit_panel" => {
+            crate::exit_state::begin("tray quit");
+            app.exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE);
+        }
         "shutdown" => shutdown_sunshine(app),
         "lang_zh" => switch_tray_locale(app, "zh"),
         "lang_en" => switch_tray_locale(app, "en"),
@@ -451,13 +455,6 @@ fn refresh_recovery_menu<R: Runtime>(app: &AppHandle<R>) {
 
 fn shutdown_sunshine<R: Runtime>(app: &AppHandle<R>) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-
-    let connection = TRAY_RUNTIME_STATE.lock().unwrap().connection;
-    if menu::quits_panel_only(connection) {
-        crate::exit_state::begin("tray quit");
-        app.exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE);
-        return;
-    }
 
     let strings = get_tray_strings();
     let app_handle = app.clone();
