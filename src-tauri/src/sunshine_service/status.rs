@@ -146,6 +146,42 @@ pub(crate) fn host_is_stopped(service: &ScmLayer, process: &ProcessLayer) -> boo
             || (service.state == Some(ScmState::Stopped) && clean_exit))
 }
 
+#[cfg(any(target_os = "windows", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AutoStartPlan {
+    Observe,
+    Idle,
+    StartService,
+    StartProcess,
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn plan_auto_start(
+    service: &ScmLayer,
+    process: &ProcessLayer,
+    enabled: bool,
+    agent_only: bool,
+) -> Result<AutoStartPlan, String> {
+    // The service owns its hidden agent's startup, including a launch that
+    // already ended before the agent finished initializing.
+    if process.running
+        || (service.belongs_to_install && (agent_only || service.state != Some(ScmState::Stopped)))
+    {
+        return Ok(AutoStartPlan::Observe);
+    }
+    if !enabled {
+        return Ok(AutoStartPlan::Idle);
+    }
+    if let Some(error) = service.error.as_ref().or(process.error.as_ref()) {
+        return Err(error.clone());
+    }
+    Ok(if service.belongs_to_install {
+        AutoStartPlan::StartService
+    } else {
+        AutoStartPlan::StartProcess
+    })
+}
+
 /// API layer: an HTTP answer from the host web server. Any valid HTTP status,
 /// including a temporary 503 response, means the listener answered; only a
 /// transport error or timeout means that this layer is silent.
@@ -428,6 +464,74 @@ mod tests {
         assert!(api_answers(503));
         assert!(!api_answers(0));
         assert!(!api_answers(600));
+    }
+
+    #[test]
+    fn direct_panel_open_can_start_a_manual_service_that_has_not_started_since_boot() {
+        let service = ScmLayer {
+            start_type: Some(StartType::Manual),
+            last_exit: last_exit(ERROR_SERVICE_NEVER_STARTED, 0),
+            ..scm(ScmState::Stopped)
+        };
+        assert_eq!(
+            plan_auto_start(&service, &process(false), true, false),
+            Ok(AutoStartPlan::StartService)
+        );
+        assert_eq!(
+            plan_auto_start(&service, &process(false), false, false),
+            Ok(AutoStartPlan::Idle)
+        );
+    }
+
+    #[test]
+    fn the_hidden_service_agent_observes_a_failed_or_in_progress_launch() {
+        for state in [ScmState::Stopped, ScmState::StartPending, ScmState::Running] {
+            assert_eq!(
+                plan_auto_start(&scm(state), &process(false), true, true),
+                Ok(AutoStartPlan::Observe)
+            );
+        }
+        assert_eq!(
+            plan_auto_start(&scm(ScmState::StartPending), &process(false), true, false),
+            Ok(AutoStartPlan::Observe)
+        );
+    }
+
+    #[test]
+    fn standalone_autostart_checks_this_installs_process_and_query_errors() {
+        let service = ScmLayer {
+            belongs_to_install: false,
+            ..scm(ScmState::Running)
+        };
+        assert_eq!(
+            plan_auto_start(&service, &process(false), true, false),
+            Ok(AutoStartPlan::StartProcess)
+        );
+        assert_eq!(
+            plan_auto_start(&ScmLayer::default(), &process(false), true, true),
+            Ok(AutoStartPlan::StartProcess)
+        );
+        assert_eq!(
+            plan_auto_start(&service, &process(true), true, false),
+            Ok(AutoStartPlan::Observe)
+        );
+
+        let service_error = ScmLayer {
+            error: Some("SCM unavailable".into()),
+            ..service
+        };
+        assert_eq!(
+            plan_auto_start(&service_error, &process(false), true, false),
+            Err("SCM unavailable".into())
+        );
+        let process_error = ProcessLayer {
+            error: Some("snapshot unavailable".into()),
+            ..process(false)
+        };
+        assert_eq!(
+            plan_auto_start(&ScmLayer::default(), &process_error, true, false),
+            Err("snapshot unavailable".into())
+        );
     }
 
     #[test]

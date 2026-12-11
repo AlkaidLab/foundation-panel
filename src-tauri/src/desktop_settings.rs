@@ -428,8 +428,13 @@ pub async fn save_desktop_settings(
     crate::logger::set_log_level(&settings.log_level);
     apply_dev_mode(&app, settings.dev_mode);
 
+    #[cfg(target_os = "windows")]
     if settings.auto_start_sunshine && !previous.auto_start_sunshine {
-        ensure_sunshine_started_async(false);
+        tauri::async_runtime::spawn_blocking(|| {
+            if let Err(error) = crate::sunshine_service::plan_auto_start(true, false).and_then(start_sunshine) {
+                log::warn!("Failed to auto-start Sunshine: {error}");
+            }
+        });
     }
 
     Ok(DesktopSettingsResponse {
@@ -535,86 +540,68 @@ fn apply_dev_mode(_app: &AppHandle, enabled: bool) {
     }
 }
 
-pub fn ensure_sunshine_started_async(agent_only: bool) {
-    tauri::async_runtime::spawn(async move {
-        if let Err(e) = ensure_sunshine_started(agent_only).await {
-            log::warn!("Failed to auto-start Sunshine: {}", e);
+#[cfg(target_os = "windows")]
+pub(crate) fn watch_sunshine_startup(
+    enabled: bool,
+    agent_only: bool,
+    opens_host_url: bool,
+) -> tauri::async_runtime::JoinHandle<crate::startup_port_error::PortErrorWatch> {
+    use crate::startup_port_error::{self, PortErrorWatch};
+    use crate::sunshine_service::{self, AutoStartPlan};
+
+    tauri::async_runtime::spawn_blocking(move || {
+        // Capture what was on disk before the Panel could issue a new start.
+        let mut previous_attempt = startup_port_error::read_for_install();
+        let plan = if opens_host_url {
+            // The Sunshine shortcut has already asked the service to start.
+            Ok(AutoStartPlan::Observe)
+        } else {
+            sunshine_service::plan_auto_start(enabled, agent_only)
+        };
+        match plan {
+            Ok(AutoStartPlan::Observe) => previous_attempt = None,
+            Ok(plan @ (AutoStartPlan::StartService | AutoStartPlan::StartProcess)) => {
+                // Core may have finished an external start during the OS probes.
+                let failure = startup_port_error::read_for_install();
+                if failure.is_some() && failure != previous_attempt {
+                    previous_attempt = None;
+                } else if let Err(error) = start_sunshine(plan) {
+                    log::warn!("Failed to auto-start Sunshine: {error}");
+                }
+            }
+            Ok(AutoStartPlan::Idle) => {}
+            Err(error) => log::warn!("Failed to determine whether to auto-start Sunshine: {error}"),
         }
-    });
+        PortErrorWatch::for_install(previous_attempt)
+    })
 }
 
-async fn ensure_sunshine_started(#[allow(unused_variables)] agent_only: bool) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
+#[cfg(target_os = "windows")]
+fn start_sunshine(plan: crate::sunshine_service::AutoStartPlan) -> Result<(), String> {
+    use crate::sunshine_service::AutoStartPlan;
+    use std::os::windows::process::CommandExt;
 
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-        let install_dir = crate::sunshine::install_dir();
-        let managed_by_service = sunshine_service_matches_install(&install_dir)?;
-        // The service launches this agent to show its tray. Starting the service again from the agent can race a failed Core startup.
-        if managed_by_service && agent_only {
-            return Ok(());
-        }
-
-        let port_bind_failure =
-            tokio::task::spawn_blocking(crate::sunshine_service::stopped_port_bind_failure)
-                .await
-                .map_err(|error| error.to_string())?;
-        if port_bind_failure.is_some() {
-            return Ok(()); // leave a failed port binding for the explicit recovery action
-        }
-
-        let already_running = tokio::task::spawn_blocking(|| {
-            std::process::Command::new("powershell")
-                .args([
-                    "-NoProfile",
-                    "-Command",
-                    "if (Get-Process sunshine -ErrorAction SilentlyContinue) { 'true' } else { 'false' }",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
-        .map(|output| crate::text_encoding::decode_console_bytes(&output.stdout).contains("true"))?;
-
-        if already_running || crate::exit_state::is_exiting() {
-            return Ok(());
-        }
-
-        let sunshine_exe = install_dir.join("sunshine.exe");
-        if !sunshine_exe.exists() {
-            return Err(format!(
-                "sunshine.exe not found: {}",
-                sunshine_exe.display()
-            ));
-        }
-
-        if managed_by_service {
-            std::process::Command::new("powershell")
-                .args([
-                    "-NoProfile",
-                    "-Command",
-                    "Start-Service -Name 'SunshineService'",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| e.to_string())?;
-        } else {
-            std::process::Command::new(&sunshine_exe)
-                .current_dir(&install_dir)
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| e.to_string())?;
-        }
-        Ok(())
+    if crate::exit_state::is_exiting() {
+        return Ok(());
     }
 
-    #[cfg(not(target_os = "windows"))]
-    {
-        Ok(())
+    let install_dir = crate::sunshine::install_dir();
+    match plan {
+        AutoStartPlan::StartService => {
+            let sunshine_exe = install_dir.join("sunshine.exe");
+            if !sunshine_exe.exists() {
+                return Err(format!("sunshine.exe not found: {}", sunshine_exe.display()));
+            }
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            std::process::Command::new("powershell")
+                .args(["-NoProfile", "-Command", "Start-Service -Name 'SunshineService'"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn()
+                .map_err(|error| error.to_string())?;
+            Ok(())
+        }
+        AutoStartPlan::StartProcess => crate::sunshine_service::start_install_process(&install_dir),
+        AutoStartPlan::Observe | AutoStartPlan::Idle => Ok(()),
     }
 }
 

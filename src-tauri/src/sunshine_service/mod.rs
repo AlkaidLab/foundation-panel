@@ -23,6 +23,10 @@ pub(crate) use model::{Operation, require_reboot_acknowledgement, service_binary
 
 #[cfg(target_os = "windows")]
 pub(crate) use elevated::try_handle_elevated_command;
+#[cfg(target_os = "windows")]
+pub(crate) use probe::start_install_process;
+#[cfg(target_os = "windows")]
+pub(crate) use status::AutoStartPlan;
 
 /// The start type of the registered service and whether it belongs to the
 /// install this panel manages. `Ok(None)`: no SunshineService.
@@ -213,12 +217,19 @@ pub(crate) fn host_is_stopped() -> bool {
     status::host_is_stopped(&service, &process)
 }
 
-/// A startup port error is current while the Core and its service are stopped.
 #[cfg(target_os = "windows")]
-pub(crate) fn stopped_port_bind_failure() -> Option<crate::startup_port_error::PortBindFailure> {
-    let path = crate::sunshine::config_dir().join(crate::startup_port_error::FILE_NAME);
-    let failure = crate::startup_port_error::read(&path)?;
-    host_is_stopped().then_some(failure)
+pub(crate) fn plan_auto_start(enabled: bool, agent_only: bool) -> Result<AutoStartPlan, String> {
+    let (service, process) = local_layers();
+    status::plan_auto_start(&service, &process, enabled, agent_only)
+}
+
+/// A new startup failure is current once this install's Core and service have stopped.
+#[cfg(target_os = "windows")]
+pub(crate) fn stopped_port_bind_failure(
+    previous_attempt: Option<crate::startup_port_error::PortBindFailure>,
+) -> Option<crate::startup_port_error::PortBindFailure> {
+    let failure = crate::startup_port_error::read_for_install()?;
+    (Some(failure) != previous_attempt && host_is_stopped()).then_some(failure)
 }
 
 /// End every sunshine.exe of this install. An update calls this after the service has stopped,

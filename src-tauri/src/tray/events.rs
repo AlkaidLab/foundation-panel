@@ -5,29 +5,41 @@ use std::time::Duration;
 const RECONNECT_DELAY: Duration = Duration::from_secs(3);
 const LEGACY_POLL_INTERVAL: Duration = Duration::from_secs(3);
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(30);
-pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(app: &AppHandle<R>) {
+pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(
+    app: &AppHandle<R>,
+    #[cfg(target_os = "windows")]
+    sunshine_startup: Option<tauri::async_runtime::JoinHandle<crate::startup_port_error::PortErrorWatch>>,
+) {
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut last_state_key: Option<(String, u64)> = None;
         let mut contract_error_visible = false;
         let mut disconnected = false;
         #[cfg(target_os = "windows")]
-        let mut reported_port_failure = None;
+        let mut port_errors = match sunshine_startup {
+            Some(startup) => startup.await.ok(),
+            None => None,
+        };
 
         loop {
             let ready = crate::proxy_server::host_ready(Duration::from_secs(30));
             #[cfg(target_os = "windows")]
-            if let Some(failure) = wait_for_host_or_port_failure(ready).await {
-                if reported_port_failure.as_ref() != Some(&failure) {
-                    show_startup_port_failure(&app_handle, &failure);
-                    reported_port_failure = Some(failure);
+            if let Some(port_errors) = port_errors.as_mut() {
+                if let Some(failure) =
+                    wait_for_host_or_port_failure(ready, port_errors.previous_attempt).await
+                {
+                    if !crate::exit_state::is_exiting() && port_errors.should_report(&failure) {
+                        show_startup_port_failure(&app_handle, &failure);
+                    }
+                    if !disconnected {
+                        disconnected = true;
+                        mark_core_disconnected(&app_handle);
+                    }
+                    tokio::time::sleep(RECONNECT_DELAY).await;
+                    continue;
                 }
-                if !disconnected {
-                    disconnected = true;
-                    mark_core_disconnected(&app_handle);
-                }
-                tokio::time::sleep(RECONNECT_DELAY).await;
-                continue;
+            } else {
+                let _ = ready.await;
             }
             #[cfg(not(target_os = "windows"))]
             let _ = ready.await;
@@ -67,9 +79,10 @@ pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(app: &AppHandle<
 #[cfg(target_os = "windows")]
 async fn wait_for_host_or_port_failure(
     ready: impl std::future::Future<Output = bool>,
+    previous_attempt: Option<crate::startup_port_error::PortBindFailure>,
 ) -> Option<crate::startup_port_error::PortBindFailure> {
     let check = || async {
-        tokio::task::spawn_blocking(crate::sunshine_service::stopped_port_bind_failure)
+        tokio::task::spawn_blocking(move || crate::sunshine_service::stopped_port_bind_failure(previous_attempt))
             .await
             .ok()
             .flatten()
@@ -102,13 +115,11 @@ fn show_startup_port_failure<R: Runtime>(
     let strings = get_tray_strings();
     let detail = format!("TCP {} · Winsock {}", failure.port, failure.winsock_code);
     warn!("Sunshine startup port failure: {detail}");
-    if !crate::exit_state::is_exiting() {
-        app.dialog()
-            .message(format!("{}\n\n{detail}", strings.startup_port_error))
-            .title(strings.auto_start_error_title)
-            .kind(MessageDialogKind::Error)
-            .show(|_| {});
-    }
+    app.dialog()
+        .message(format!("{}\n\n{detail}", strings.startup_port_error))
+        .title(strings.auto_start_error_title)
+        .kind(MessageDialogKind::Error)
+        .show(|_| {});
 }
 
 fn handle_state_result(

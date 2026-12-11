@@ -738,7 +738,10 @@ mod power {
 }
 
 /// 创建系统托盘
-pub fn create_system_tray<R: Runtime + 'static>(app: &AppHandle<R>) -> tauri::Result<()> {
+pub(crate) fn create_system_tray<R: Runtime + 'static>(
+    app: &AppHandle<R>,
+    #[cfg(target_os = "windows")]
+) -> tauri::Result<()> {
     if !crate::test_isolation::active() {
         #[cfg(target_os = "windows")]
         init_sunshine_user_mode_state(app);
@@ -750,7 +753,11 @@ pub fn create_system_tray<R: Runtime + 'static>(app: &AppHandle<R>) -> tauri::Re
 
     initialize_tray_locale();
     build_owned_system_tray(app)?;
-    events::start_tray_state_monitoring(app);
+    events::start_tray_state_monitoring(
+        app,
+        #[cfg(target_os = "windows")]
+        sunshine_startup,
+    );
 
     Ok(())
 }

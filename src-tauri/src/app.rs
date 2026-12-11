@@ -79,12 +79,15 @@ pub fn setup_application(app: &mut App) -> Result<(), Box<dyn std::error::Error>
     if !crate::test_isolation::active() {
         windows::register_agent_restart();
         crate::desktop_settings::apply_startup_settings(&app_handle, &desktop_settings);
-        // The Sunshine shortcut starts the service before asking the Panel to open its URL.
-        let opens_host_url = args.iter().any(|arg| arg.starts_with("--url="));
-        if desktop_settings.auto_start_sunshine && !opens_host_url {
-            crate::desktop_settings::ensure_sunshine_started_async(agent_only);
-        }
     }
+    #[cfg(target_os = "windows")]
+    let sunshine_startup = (!crate::test_isolation::active()).then(|| {
+        crate::desktop_settings::watch_sunshine_startup(
+            desktop_settings.auto_start_sunshine,
+            agent_only,
+            args.iter().any(|arg| arg.starts_with("--url=")),
+        )
+    });
     // 更新偏好属于应用级状态，必须在 `--hidden` 的纯托盘代理模式下也立即注册。
     // 自动联网检查仍在后面按窗口启动模式决定，避免把状态初始化和网络行为耦合。
     update::init_update_preferences(&app_handle)?;
@@ -149,7 +152,11 @@ pub fn setup_application(app: &mut App) -> Result<(), Box<dyn std::error::Error>
     }
     // the tray's menus open in the menu window (ctx_popup.rs): the icon's callbacks reach the app through this handle, and the window is made hidden, as for the main window's context menus
     ctx_popup::remember_app(&app_handle);
-    tray::create_system_tray(&app_handle)?;
+    tray::create_system_tray(
+        &app_handle,
+        #[cfg(target_os = "windows")]
+        sunshine_startup,
+    )?;
     // The menu window is made at every start. A tray-only start (agent_only) has no main window to wait for, and the window is the only surface of the tray's menu: without it the icon stayed on the
     // native menu until someone happened to open the main window (the log: 20 minutes to 5 hours of "Starting Sunshine user agent without WebView windows" before "menu page ready").
     if agent_only {
