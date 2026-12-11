@@ -11,10 +11,27 @@ pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(app: &AppHandle<
         let mut last_state_key: Option<(String, u64)> = None;
         let mut contract_error_visible = false;
         let mut disconnected = false;
+        #[cfg(target_os = "windows")]
+        let mut reported_port_failure = None;
 
         loop {
-            // the first state is asked for when the host is ready (proxy_server::host_ready), not by failing and asking again every 3 s
-            let _ = crate::proxy_server::host_ready(Duration::from_secs(30)).await;
+            let ready = crate::proxy_server::host_ready(Duration::from_secs(30));
+            #[cfg(target_os = "windows")]
+            if let Some(failure) = wait_for_host_or_port_failure(ready).await {
+                if reported_port_failure.as_ref() != Some(&failure) {
+                    show_startup_port_failure(&app_handle, &failure);
+                    reported_port_failure = Some(failure);
+                }
+                if !disconnected {
+                    disconnected = true;
+                    mark_core_disconnected(&app_handle);
+                }
+                tokio::time::sleep(RECONNECT_DELAY).await;
+                continue;
+            }
+            #[cfg(not(target_os = "windows"))]
+            let _ = ready.await;
+
             let supports_events = handle_state_result(
                 sunshine::get_tray_state().await,
                 &mut disconnected,
@@ -44,6 +61,54 @@ pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(app: &AppHandle<
             };
         }
     });
+}
+
+/// The port error is local diagnostics. HTTPS may never be available to report it.
+#[cfg(target_os = "windows")]
+async fn wait_for_host_or_port_failure(
+    ready: impl std::future::Future<Output = bool>,
+) -> Option<crate::startup_port_error::PortBindFailure> {
+    let check = || async {
+        tokio::task::spawn_blocking(crate::sunshine_service::stopped_port_bind_failure)
+            .await
+            .ok()
+            .flatten()
+    };
+    // Inspect the local result even if an unrelated listener answers on the Web UI port.
+    if let Some(failure) = check().await {
+        return Some(failure);
+    }
+
+    tokio::select! {
+        _ = ready => None,
+        failure = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                if let Some(failure) = check().await {
+                    break failure;
+                }
+            }
+        } => Some(failure),
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn show_startup_port_failure<R: Runtime>(
+    app: &AppHandle<R>,
+    failure: &crate::startup_port_error::PortBindFailure,
+) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+
+    let strings = get_tray_strings();
+    let detail = format!("TCP {} · Winsock {}", failure.port, failure.winsock_code);
+    warn!("Sunshine startup port failure: {detail}");
+    if !crate::exit_state::is_exiting() {
+        app.dialog()
+            .message(format!("{}\n\n{detail}", strings.startup_port_error))
+            .title(strings.auto_start_error_title)
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
+    }
 }
 
 fn handle_state_result(

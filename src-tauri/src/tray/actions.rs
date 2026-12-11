@@ -452,6 +452,13 @@ fn refresh_recovery_menu<R: Runtime>(app: &AppHandle<R>) {
 fn shutdown_sunshine<R: Runtime>(app: &AppHandle<R>) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+    let connection = TRAY_RUNTIME_STATE.lock().unwrap().connection;
+    if menu::quits_panel_only(connection) {
+        crate::exit_state::begin("tray quit");
+        app.exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE);
+        return;
+    }
+
     let strings = get_tray_strings();
     let app_handle = app.clone();
     app.dialog()

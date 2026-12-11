@@ -64,6 +64,21 @@ pub(super) fn tray_status_label(
     format!("Sunshine · {}", status)
 }
 
+pub(super) fn quits_panel_only(connection: CoreConnectionState) -> bool {
+    cfg!(target_os = "windows") && connection != CoreConnectionState::Connected
+}
+
+pub(super) fn shutdown_label(
+    strings: &TrayStrings,
+    connection: CoreConnectionState,
+) -> &'static str {
+    if quits_panel_only(connection) {
+        strings.quit_panel
+    } else {
+        strings.shutdown
+    }
+}
+
 fn recovery_action_enabled(connection: CoreConnectionState, recovery_in_progress: bool) -> bool {
     connection == CoreConnectionState::Disconnected && !recovery_in_progress
 }
@@ -484,8 +499,8 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
     let shutdown = MenuItem::with_id(
         app,
         "shutdown",
-        s.shutdown,
-        shutdown_available,
+        shutdown_label(s, connection),
+        shutdown_available || quits_panel_only(connection),
         None::<&str>,
     )?;
 
@@ -527,6 +542,23 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn panel_can_exit_before_any_core_state_was_received() {
+        for connection in [
+            CoreConnectionState::Connecting,
+            CoreConnectionState::Disconnected,
+        ] {
+            assert!(quits_panel_only(connection));
+            assert_eq!(shutdown_label(&EN_STRINGS, connection), "Exit Panel");
+        }
+        assert!(!quits_panel_only(CoreConnectionState::Connected));
+        assert_eq!(
+            shutdown_label(&EN_STRINGS, CoreConnectionState::Connected),
+            "Exit Sunshine"
+        );
+    }
 
     #[test]
     fn recovery_is_available_only_while_core_is_disconnected() {

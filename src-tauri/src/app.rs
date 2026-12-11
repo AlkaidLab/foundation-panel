@@ -79,6 +79,11 @@ pub fn setup_application(app: &mut App) -> Result<(), Box<dyn std::error::Error>
     if !crate::test_isolation::active() {
         windows::register_agent_restart();
         crate::desktop_settings::apply_startup_settings(&app_handle, &desktop_settings);
+        // The Sunshine shortcut starts the service before asking the Panel to open its URL.
+        let opens_host_url = args.iter().any(|arg| arg.starts_with("--url="));
+        if desktop_settings.auto_start_sunshine && !opens_host_url {
+            crate::desktop_settings::ensure_sunshine_started_async(agent_only);
+        }
     }
     // 更新偏好属于应用级状态，必须在 `--hidden` 的纯托盘代理模式下也立即注册。
     // 自动联网检查仍在后面按窗口启动模式决定，避免把状态初始化和网络行为耦合。

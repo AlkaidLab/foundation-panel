@@ -309,7 +309,7 @@ pub(super) fn session_rows(sessions: &[sunshine::SessionInfo]) -> Vec<Value> {
 }
 
 /// The labels of the native menu in the person's language, by id (the menus show the same words).
-pub(super) fn labels(s: &TrayStrings) -> Value {
+pub(super) fn labels(s: &TrayStrings, connection: CoreConnectionState) -> Value {
     let mut m = serde_json::Map::new();
     let mut put = |id: &str, text: &str| {
         m.insert(id.to_string(), Value::String(text.to_string()));
@@ -361,7 +361,7 @@ pub(super) fn labels(s: &TrayStrings) -> Value {
     put("sponsor_wechat", "微信赞赏 / WeChat");
     put("sponsor_github", "GitHub Sponsors");
     put("restart", s.restart);
-    put("shutdown", s.shutdown);
+    put("shutdown", menu::shutdown_label(s, connection));
     Value::Object(m)
 }
 
@@ -597,7 +597,7 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
         "density": prefs.density,
         // the tiles and sliders the person chose for the quick panel (null = the default of the menu)
         "layout": { "tiles": prefs.tiles, "sliders": prefs.sliders },
-        "labels": labels(s),
+        "labels": labels(s, connection),
     })
 }
 
@@ -1046,7 +1046,7 @@ mod tests {
     #[test]
     fn the_menus_carry_the_words_of_the_native_menu_in_every_language() {
         for s in [&ZH_STRINGS, &EN_STRINGS, &JA_STRINGS] {
-            let labels = labels(s);
+            let labels = labels(s, CoreConnectionState::Connected);
             let map = labels.as_object().unwrap();
             for id in ITEM_IDS.iter().filter(|id| **id != "tray_status") {
                 #[cfg(not(target_os = "windows"))]
@@ -1064,8 +1064,29 @@ mod tests {
                 assert!(map.get(*id).and_then(Value::as_str).is_some_and(|t| !t.is_empty()), "no label for '{id}'");
             }
         }
-        assert_eq!(labels(&ZH_STRINGS)["vdd_create"], "创建基地虚拟显示器");
-        assert_eq!(labels(&EN_STRINGS)["vdd_settings"], "Foundation Virtual Display Settings");
+        assert_eq!(
+            labels(&ZH_STRINGS, CoreConnectionState::Connected)["vdd_create"],
+            "创建基地虚拟显示器"
+        );
+        assert_eq!(
+            labels(&EN_STRINGS, CoreConnectionState::Connected)["vdd_settings"],
+            "Foundation Virtual Display Settings"
+        );
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn popup_offers_a_local_quit_while_core_is_unreachable() {
+        for connection in [
+            CoreConnectionState::Connecting,
+            CoreConnectionState::Disconnected,
+        ] {
+            assert_eq!(labels(&ZH_STRINGS, connection)["shutdown"], "退出面板");
+        }
+        assert_eq!(
+            labels(&ZH_STRINGS, CoreConnectionState::Connected)["shutdown"],
+            "退出 Sunshine"
+        );
     }
 
     #[test]

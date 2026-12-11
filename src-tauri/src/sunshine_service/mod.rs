@@ -213,6 +213,14 @@ pub(crate) fn host_is_stopped() -> bool {
     status::host_is_stopped(&service, &process)
 }
 
+/// A startup port error is current while the Core and its service are stopped.
+#[cfg(target_os = "windows")]
+pub(crate) fn stopped_port_bind_failure() -> Option<crate::startup_port_error::PortBindFailure> {
+    let path = crate::sunshine::config_dir().join(crate::startup_port_error::FILE_NAME);
+    let failure = crate::startup_port_error::read(&path)?;
+    host_is_stopped().then_some(failure)
+}
+
 /// End every sunshine.exe of this install. An update calls this after the service has stopped,
 /// so a user-mode copy is not left beside the next service child.
 #[cfg(target_os = "windows")]
