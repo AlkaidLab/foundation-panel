@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve, join } from 'path'
 import vuePlugin from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
+import { localeChunks } from 'foundation-ui/build/locale-chunks'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname } from 'node:path'
 
@@ -129,6 +130,7 @@ export default defineConfig(() => ({
   },
   plugins: [
     compactDesktopLocales(),
+    localeChunks(foundationUi),
     vuePlugin({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('md-') } } }),
   ],
   resolve: {

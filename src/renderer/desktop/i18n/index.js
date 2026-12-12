@@ -1,5 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { LOCALE_SYSTEM, choiceOf, readLocalePref, resolveSystemLocale, watchSystemLanguage, writeLocalePref } from 'foundation-ui/locale/localePref.js'
+import * as componentTexts from 'foundation-ui/locale/texts/index.js'
 import { withUsbipOwnership } from './usbipOwnership.js'
 import { zh } from './zh.js'
 import { en } from './en.js'
@@ -38,7 +39,7 @@ export function loadLocale(locale) {
   const code = normalizeDesktopLocale(locale)
   if (hasBundle(code) || !loaders[code]) return Promise.resolve(code)
   if (!pending.has(code)) {
-    pending.set(code, loaders[code]().then((bundle) => {
+    pending.set(code, Promise.all([loaders[code](), componentTexts.loadLocale(code)]).then(([bundle]) => {
       bundles[code] = bundle
       merged.delete(code)
       bundleVersion.value += 1

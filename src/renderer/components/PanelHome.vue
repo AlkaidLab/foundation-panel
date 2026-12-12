@@ -30,7 +30,7 @@ const { state, proxyUrl, session: rawSession, uptimeMs, perfSession, restart, st
 const session = ref(state.settled ? rawSession.value : null)
 // the running time of the stream ticks every second from the session's start (a poll of three seconds only corrects it)
 const sessionClock = useSessionClock({ live: () => !!session.value, report: () => { const u = perfSession.value?.uptime_ms; return Number.isFinite(u) ? { uptimeMs: u, at: state.perfAt || Date.now() } : null } })
-const pad = useGamepadType()
+const pad = useGamepadType({ loadOverrides: false })
 
 const dashTexts = computed(() => ({ ...homeTexts(locale.value), done: h.value.done, hide: h.value.remove }))
 const announcements = useAnnouncements({ locale, version: computed(() => state.version) })
@@ -73,6 +73,9 @@ const vddInput = computed(() => {
   const rates = (set?.global?.g_refresh_rate || []).map(Number).filter(Number.isFinite)
   return { state: v.installed === false ? 'missing' : (v.running || v.state === 'ready') ? 'ready' : 'idle', text: '', width: modes[0]?.width, height: modes[0]?.height, hz: rates.length ? Math.max(...rates) : undefined, hdr: set ? !!set.colour?.HDRPlus : undefined }
 })
+const clientsInput = computed(() => state.clients ? state.clients.map((c) => ({ ...c, icon: 'devices' })) : null)
+const appsInput = computed(() => state.apps ? state.apps.map((a) => ({ id: a.name, name: a.name, cover: coverOf(a) })) : null)
+const problemsInput = computed(() => startupProblems((parseErrorLog(state.logText, Infinity)?.rows || []).filter((r) => r.level === 'Fatal').map((r) => r.text), String(locale.value)).length)
 const model = computed(() => {
   const s = session.value
   const sys = state.sys.cpu !== null || state.sys.gpu !== null || state.memory?.system_total_memory ? {
@@ -86,8 +89,8 @@ const model = computed(() => {
     codecModes: state.config && state.config.hevc_mode !== undefined ? { hevc: state.config.hevc_mode, av1: state.config.av1_mode } : null,
     pads: { text: [modeLabel.value, dsLabel.value].filter(Boolean).join(' · ') || '–', word: dsLabel.value || modeLabel.value, ready: padIsReady(props.runtime.ds?.state) },
     mic: micText.value ? { text: micText.value, ready: micIsReady({ state: props.runtime.mic?.state }) } : null,
-    clients: state.clients ? state.clients.map((c) => ({ ...c, icon: 'devices' })) : null,
-    apps: state.apps ? state.apps.map((a) => ({ id: a.name, name: a.name, cover: coverOf(a) })) : null,
+    clients: clientsInput.value,
+    apps: appsInput.value,
     logs: state.errorLog, recent: state.recent, busy: busy.value,
     usb: props.runtime.usb?.attached_devices ? props.runtime.usb.attached_devices.length : null,
     vdd: vddInput.value,
@@ -148,11 +151,11 @@ const catalogueInput = computed(() => {
     mic: props.runtime.mic,
     host: { version: state.version, update: props.updateAvailable ? h.value.update : '' },
     session: s ? { ...s, fpsMeasured: p?.frame_rates?.encoded?.fps, latencyMs: p?.host_latency?.avg_ms, latencyP95Ms: p?.host_latency?.p95_ms, ...pipelineAverages(p), ...perfExtras(p), uptimeMs: sessionClock.uptimeMs.value ?? p?.uptime_ms ?? s.uptimeMs } : null,
-    history: { samples: history.samples, sessions: history.sessions, days: history.days, last: () => history.last() },
+    history,
     sys: model.value.info.some((i) => i.id === 'memory') && state.memory ? { memTotal: state.memory.system_total_memory, memAvail: state.memory.system_available_memory } : null,
     recent: recentKeys.value, canRuntime: canRuntime.value, ds5Keys: ds5Keys.value,
-    config: state.config, audio: audioDevicesChannel.data.value?.render || null, logText: state.logText, logs: state.errorLog, clients: state.clients ? state.clients.map((c) => ({ ...c, icon: 'devices' })) : null,
-    apps: state.apps ? state.apps.map((a) => ({ id: a.name, name: a.name, cover: coverOf(a) })) : null,
+    config: state.config, audio: audioDevicesChannel.data.value?.render || null, logText: state.logText, logs: state.errorLog, clients: clientsInput.value,
+    apps: appsInput.value,
     codecModes: state.config && state.config.hevc_mode !== undefined ? { hevc: state.config.hevc_mode, av1: state.config.av1_mode } : null,
     pads: { text: [modeLabel.value, dsLabel.value].filter(Boolean).join(' · ') || '–' }, usb: props.runtime.usb?.attached_devices ? props.runtime.usb.attached_devices.length : null,
     display: vddInput.value && vddInput.value.hdr !== undefined ? { hdr: vddInput.value.hdr } : null,
@@ -170,7 +173,7 @@ const cards = computed(() => buildCards(model.value, { texts: T.value, catalogue
 const compRows = () => registeredComponentStatus()?.rows?.value || []
 const smartSignals = computed(() => ({
   pairedCount: state.clients ? state.clients.length : null, streaming: !!session.value, lastStreamAt: (void historyTick.value, history.last()?.end || 0), // ms since epoch of the end of the last finished session this interface saw (0: none): the smart overview's after-stream scenario runs 30 minutes from it
-  problems: startupProblems((parseErrorLog(state.logText, Infinity)?.rows || []).filter((r) => r.level === 'Fatal').map((r) => r.text), String(locale.value)).length, problemComponents: compRows().filter((r) => r.state === 'error' || r.state === 'warn').map((r) => r.id),
+  problems: problemsInput.value, problemComponents: compRows().filter((r) => r.state === 'error' || r.state === 'warn').map((r) => r.id),
   recentErrors: (state.errorLog?.rows || state.errorLog || []).length || 0, isNew: isNew.value,
   wifiHost: nics.defaultNic.value?.type === 'wifi', linkSlowMbps: nics.defaultNic.value?.link_speed_mbps && nics.defaultNic.value.link_speed_mbps < 1000 ? nics.defaultNic.value.link_speed_mbps : 0,
   reachBad: reachProblem.value, updateAvailable: props.updateAvailable,
