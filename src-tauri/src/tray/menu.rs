@@ -64,6 +64,17 @@ pub(super) fn tray_status_label(
     format!("Sunshine · {}", status)
 }
 
+pub(super) fn exit_menu_item(
+    s: &TrayStrings,
+    connection: CoreConnectionState,
+) -> (&'static str, &'static str) {
+    if cfg!(target_os = "windows") && connection != CoreConnectionState::Connected {
+        ("exit_panel", s.quit_panel)
+    } else {
+        ("shutdown", s.shutdown)
+    }
+}
+
 fn recovery_action_enabled(connection: CoreConnectionState, recovery_in_progress: bool) -> bool {
     connection == CoreConnectionState::Disconnected && !recovery_in_progress
 }
@@ -481,11 +492,12 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
         core_tray_state_available,
         None::<&str>,
     )?;
-    let shutdown = MenuItem::with_id(
+    let (exit_id, exit_label) = exit_menu_item(s, connection);
+    let exit = MenuItem::with_id(
         app,
-        "shutdown",
-        s.shutdown,
-        shutdown_available,
+        exit_id,
+        exit_label,
+        exit_id == "exit_panel" || shutdown_available,
         None::<&str>,
     )?;
 
@@ -519,7 +531,7 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
     items.push(&help_submenu);
     items.push(&final_separator);
     items.push(&restart);
-    items.push(&shutdown);
+    items.push(&exit);
 
     Menu::with_items(app, &items)
 }
@@ -527,6 +539,24 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn native_exit_item_binds_a_distinct_command_to_each_label() {
+        for connection in [
+            CoreConnectionState::Connecting,
+            CoreConnectionState::Disconnected,
+        ] {
+            assert_eq!(
+                exit_menu_item(&EN_STRINGS, connection),
+                ("exit_panel", "Exit Panel")
+            );
+        }
+        assert_eq!(
+            exit_menu_item(&EN_STRINGS, CoreConnectionState::Connected),
+            ("shutdown", "Exit Sunshine")
+        );
+    }
 
     #[test]
     fn recovery_is_available_only_while_core_is_disconnected() {

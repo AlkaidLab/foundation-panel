@@ -16,20 +16,21 @@ const mainRs = read('src-tauri/src/main.rs')
 const trayRs = read('src-tauri/src/tray.rs')
 
 const menuIds = [...menuRs.matchAll(/(?:MenuItem|CheckMenuItem)::with_id\(\s*app,\s*"([a-z_0-9]+)"/g)].map((m) => m[1])
-const rustIds = [...inputRs.slice(inputRs.indexOf('ITEM_IDS: [&str; 46]')).matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1]).slice(0, 46)
+const nativeExitIds = [...menuRs.matchAll(/\("(shutdown|exit_panel)", s\.(?:shutdown|quit_panel)\)/g)].map((m) => m[1])
+const rustIds = [...inputRs.slice(inputRs.indexOf('const ITEM_IDS:')).split('];')[0].matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1])
+const modelActionIds = rustIds.filter((id) => id !== 'exit_panel') // Material uses its power slot for both exit commands
 
-test('the 46 item ids are the same in menu.rs, the popup\'s list in Rust, the handler arms and the menus\' model', () => {
-  assert.equal(rustIds.length, 46)
-  // The containers are submenus; the item IDs themselves must match.
-  assert.deepEqual([...new Set(menuIds)].sort(), [...rustIds].sort())
-  assert.deepEqual([...TRAY_ITEM_IDS].sort(), [...rustIds].sort())
+test('the native items, popup allowlist and handler arms share the actual command ids', () => {
+  assert.deepEqual(new Set(nativeExitIds), new Set(['exit_panel', 'shutdown']))
+  assert.deepEqual([...new Set([...menuIds, ...nativeExitIds])].sort(), [...rustIds].sort())
+  assert.deepEqual([...TRAY_ITEM_IDS].sort(), [...modelActionIds].sort())
   for (const id of rustIds.filter((x) => x !== 'tray_status')) assert.ok(actionsRs.includes(`"${id}" =>`), `no handler arm for ${id}`)
 })
 
 for (const [name, model] of Object.entries(VARIANTS)) {
   test(`${name}: every id of the native menu can be reached in the menu, and the ids it sends are accepted by the host`, () => {
     const reached = modelIds(model)
-    for (const id of rustIds) assert.ok(reached.has(id), `${name} cannot reach ${id}`)
+    for (const id of modelActionIds) assert.ok(reached.has(id), `${name} cannot reach ${id}`)
     for (const id of reached.keys()) assert.ok(rustIds.includes(id), `${name} sends ${id}, which the host does not accept`)
   })
 }
@@ -39,6 +40,50 @@ test('an item chosen in a menu runs through handle_tray_menu_event, after the wi
   assert.match(inputRs, /if !ITEM_IDS\.contains\(&id\)/)
   assert.ok(inputRs.indexOf('ctx_popup::pick_tray') < inputRs.indexOf('handle_tray_menu_event(app, id)'))
 })
+
+test('the two exit commands have separate handlers and Sunshine still requires confirmation', () => {
+  const local = actionsRs.split('"exit_panel" => {')[1].split('"shutdown" =>')[0]
+  assert.match(local, /app\.exit\(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE\)/)
+  assert.doesNotMatch(local, /\b(?:dialog|post_tray_action|post_tray_shutdown_action|shutdown_sunshine)\b/)
+  assert.match(actionsRs, /"shutdown" => shutdown_sunshine\(app\)/)
+  const shutdown = actionsRs.split('fn shutdown_sunshine')[1].split('fn open_sunshine_web_ui')[0]
+  assert.match(shutdown, /MessageDialogButtons::YesNo[\s\S]*?if !confirmed \{\s*return;[\s\S]*?sunshine::post_tray_(?:action\("shutdown", None\)|shutdown_action\(\))/)
+  assert.doesNotMatch(shutdown, /TRAY_RUNTIME_STATE/)
+})
+
+for (const [from, to] of [['connected', 'disconnected'], ['disconnected', 'connected']]) {
+  test('Material power command stays bound when the Core goes from ' + from + ' to ' + to, async () => {
+    const handlers = new Map()
+    const calls = []
+    const t = trayTransport({
+      invoke: async (command, args) => calls.push([command, args]),
+      listen: (name, handler) => handlers.set(name, handler),
+    })
+    let shown
+    t.onOpen((payload) => { shown = payload })
+    t.onState((payload) => { shown = payload })
+    t.onClose(() => { shown = null })
+    const state = {
+      connected: { connection: 'connected', exit_action: 'shutdown', labels: { shutdown: 'Exit Sunshine' } },
+      disconnected: { connection: 'disconnected', exit_action: 'exit_panel', labels: { shutdown: 'Exit Panel' } },
+    }
+    handlers.get('tray-popup:open')({ payload: { token: 7, state: state[from] } })
+    handlers.get('tray-popup:state')({ payload: { token: 7, state: state[to] } })
+    assert.equal(shown.state.connection, to, 'live status still refreshes')
+    assert.equal(shown.state.labels.shutdown, state[from].labels.shutdown)
+    await t.act(7, 'shutdown')
+    assert.deepEqual(calls, [['tray_popup_act', { token: 7, id: state[from].exit_action }]])
+
+    handlers.get('ctx-popup:close')({ payload: { token: 7 } })
+    assert.equal(shown, null)
+    handlers.get('tray-popup:open')({ payload: { token: 8, state: state[to] } })
+    await t.act(7, 'shutdown') // a late click cannot use the new menu's exit command
+    assert.equal(calls.length, 1)
+    assert.equal(shown.state.labels.shutdown, state[to].labels.shutdown)
+    await t.act(8, 'shutdown')
+    assert.deepEqual(calls[1], ['tray_popup_act', { token: 8, id: state[to].exit_action }])
+  })
+}
 
 test('the commands and events: both sides name the same ones, and main.rs registers every command', () => {
   for (const cmd of ['tray_prefs_get', 'tray_prefs_set']) { assert.ok(mainRs.includes(`tray::${cmd}`), cmd); assert.ok(trayRs.includes(`pub fn ${cmd}`), cmd) }
@@ -157,7 +202,7 @@ test('touch density: the host tells the menu what opened it and the person\'s ch
   assert.match(prefs, /density: "auto"\.into\(\)/); assert.match(prefs, /#\[serde\(rename_all = "camelCase", default\)\]/)
   // what the state carries, and where the icon's click is read (first thing in the callback, while the message is being dispatched)
   assert.match(inputRs, /"touch": input_source::facts\(\)\.to_json\(\)/); assert.match(inputRs, /"density": prefs\.density/)
-  assert.match(inputRs, /input_source::note_icon_event\(\);\n    let Some\(app\) = ctx_popup::app\(\)/)
+  assert.match(inputRs, /input_source::note_icon_event\(\);\r?\n    let Some\(app\) = ctx_popup::app\(\)/)
   // the Win32 calls named by the documentation, and the documented constants
   for (const k of ['GetCurrentInputMessageSource', 'GetMessageExtraInfo', '0x2003', 'GetSystemMetrics(95)', '0x04 => Source::Touch', '0x08 => Source::Pen', '0x02 => Source::Mouse']) assert.ok(src.includes(k), k)
   // the same rule in JS: a finger or a pen, else slate posture when the press is unknown, a digitizer alone never
