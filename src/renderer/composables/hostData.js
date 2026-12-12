@@ -8,23 +8,28 @@ const storage = () => { try { return globalThis.localStorage ?? null } catch { r
 
 // Share only outstanding reads. A visit after an edit must see the new data.
 const pending = new Map()
+let configVersion = 0
 let logHost, readLogs
 export const hostData = {
-  read(base, path) {
+  read(base, path, { fresh = false } = {}) {
     const url = base.replace(/\/$/, '') + path
-    if (!pending.has(url)) pending.set(url, fetch(url, { signal: AbortSignal.timeout(10000) })
-      .then((response) => {
+    if (fresh || !pending.has(url)) {
+      const request = fetch(url, { signal: AbortSignal.timeout(10000) }).then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return response.json()
-      }).finally(() => pending.delete(url)))
+      }).finally(() => {
+        if (pending.get(url) === request) pending.delete(url)
+      })
+      pending.set(url, request)
+    }
     return pending.get(url)
   },
   logTail(base) {
     const host = base.replace(/\/$/, '')
     if (host !== logHost) {
       logHost = host
-      readLogs = createLogTail((offset) => fetch(`${host}/api/logs`, {
-        headers: { 'X-Log-Offset': String(offset) }, signal: AbortSignal.timeout(10000),
+      readLogs = createLogTail((_offset, headers) => fetch(`${host}/api/logs`, {
+        headers, signal: AbortSignal.timeout(10000),
       }))
     }
     return readLogs()
@@ -36,9 +41,13 @@ export const hostData = {
     try { const value = JSON.parse(storage()?.getItem(KEEP[topic]) || 'null'); return value && typeof value === 'object' ? value : null } catch { return null }
   },
   /** The fresh configuration of the host; kept for the next start. Rejects when the host does not answer. */
-  async refreshConfig() {
+  async refreshConfig({ fresh = false } = {}) {
+    if (fresh) configVersion++
+    const version = configVersion
     const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, '')
-    const value = await hostData.read(base, '/api/config')
+    if (version !== configVersion) return
+    const value = await hostData.read(base, '/api/config', { fresh })
+    if (version !== configVersion) return
     try { if (value && typeof value === 'object') storage()?.setItem(KEEP.config, JSON.stringify(value)) } catch { /* storage unavailable or full */ }
     return value
   },

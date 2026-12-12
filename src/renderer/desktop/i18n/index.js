@@ -34,10 +34,12 @@ const merged = new Map()
 // Moves when a language arrives, so a table built from the fallbacks while it was missing is built again.
 const bundleVersion = ref(0)
 const hasBundle = (code) => code === 'en' || code === 'zh' || Object.hasOwn(bundles, code)
+const localeReady = (code) => hasBundle(code) && (!loaders[code] || !!componentTexts.PARTIALS[code])
 /** Reads the file of one language (nothing for en and zh); a failed read leaves the fallbacks in place and can be asked again. */
 export function loadLocale(locale) {
   const code = normalizeDesktopLocale(locale)
-  if (hasBundle(code) || !loaders[code]) return Promise.resolve(code)
+  if (localeReady(code) || !loaders[code]) return Promise.resolve(code)
+  if (hasBundle(code)) return Promise.resolve(componentTexts.loadLocale(code)).then(() => code)
   if (!pending.has(code)) {
     pending.set(code, Promise.all([loaders[code](), componentTexts.loadLocale(code)]).then(([bundle]) => {
       bundles[code] = bundle
@@ -105,8 +107,8 @@ function updateCurrentLocale(locale, persist = false) {
     }
   }
   // the language that is shown but whose file never arrived is read again
-  if (normalized === currentLocale.value && hasBundle(normalized)) return Promise.resolve()
-  if (hasBundle(normalized)) {
+  if (normalized === currentLocale.value && localeReady(normalized)) return Promise.resolve()
+  if (localeReady(normalized)) {
     currentLocale.value = normalized
     return Promise.resolve()
   }
@@ -229,7 +231,7 @@ async function syncLocalePreferences(locale, requestId) {
 function requestLocaleChange(value) {
   const normalized = normalizeDesktopLocale(value)
   // choosing the language that is shown still cancels a switch whose file is on its way
-  if (normalized === currentLocale.value && pending.size === 0 && hasBundle(normalized)) return
+  if (normalized === currentLocale.value && pending.size === 0 && localeReady(normalized)) return
 
   const requestId = createLocaleRequestId()
   setLatestLocaleRequest(requestId)

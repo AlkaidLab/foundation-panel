@@ -211,6 +211,7 @@ import { rtssInstalled, readRtssInstall } from '../composables/rtssInstall.js'
 import { rowKeywords, parseSettingsHash } from 'foundation-ui/settings/index.js'
 import { hasUpdate } from '../composables/updateCheckError.js'
 import { useI18n } from '../desktop/i18n/index.js'
+import { LANGUAGE_KEYWORDS } from 'foundation-ui/locale/texts/index.js'
 import { DESKTOP_LOCALES, LOCALE_NAMES } from '../desktop/i18n/merge.js'
 import { PRODUCT_NAME } from '../config/brand.js'
 import { useDualSenseStatus } from '../composables/useDualSenseStatus.js'
@@ -546,13 +547,17 @@ onMounted(async () => {
 })
 const keptHostConfig = hostData.peek('config')
 if (keptHostConfig) hostConfig.value = keptHostConfig // the list draws its live lines from the last answer of the host at once; the fresh one replaces it
-const loadHostData = async () => {
+let hostRead = 0
+const loadHostData = async (fresh = false) => {
+  const version = ++hostRead
   try {
     const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, '')
+    if (version !== hostRead) return
     const [config, tuning, clients, apps] = await Promise.allSettled([
-      hostData.refreshConfig(), hostData.read(base, '/api/dualsense/tuning'),
+      hostData.refreshConfig({ fresh }), hostData.read(base, '/api/dualsense/tuning'),
       hostData.read(base, '/api/clients/list'), hostData.read(base, '/api/apps'),
     ])
+    if (version !== hostRead) return
     if (config.status === 'fulfilled' && config.value) hostConfig.value = config.value
     if (tuning.status === 'fulfilled' && tuning.value?.keys) dualsenseKeys.value = tuning.value.keys
     if (clients.status === 'fulfilled' && clients.value?.named_certs) hostClients.value = clients.value.named_certs
@@ -577,7 +582,8 @@ const currentRow = computed(() => {
 const settingsPlace = (e) => (e.route === ROUTES.PANEL_SETTINGS || e.route === ROUTES.SYNC_FEATURES || e.params?.tab === 'display' || e.params?.tab === 'audio' || e.params?.tab === 'input' ? '' : railLabel('config'))
 const localeKeywords = [...new Set([
   'locale', 'interface language', '界面语言', '中文', '英文', '英语', '英語',
-  ...DESKTOP_LOCALES.flatMap(code => [LOCALE_NAMES[code], guideTexts(code).language]),
+  ...DESKTOP_LOCALES.map((code) => LOCALE_NAMES[code]),
+  ...LANGUAGE_KEYWORDS, 'language', '语言',
 ])].join(' ')
 const syncSearchItems = computed(() => {
   const { settings, fileSharing, sidebar } = t.value
@@ -842,7 +848,7 @@ const moreGo = (action) => { moreOpen.value = false; setTimeout(action, 120) }
 const onRail = (item) => {
   if (item.id === 'settings-hub') { router.navigate(ROUTES.SETTINGS_HUB); return }
   if (item.id === 'more') { moreOpen.value = true; return }
-  if (item.id === 'config') { loadHostData(); openConfig({ tab: 'general' }); router.navigate(ROUTES.CAT_CONFIG); return }
+  if (item.id === 'config') { loadHostData(true); openConfig({ tab: 'general' }); router.navigate(ROUTES.CAT_CONFIG); return }
   // the stream rail opens on its first page: the frame has to show it
   if (item.id === 'stream') { router.navigate(ROUTES.CAT_STREAM); if (!isPhone()) emit('webui-navigate', webPathOf(ROUTES.WEB_CLIENTS)); return } // a phone has the stream hub: no page opens by itself
   router.navigate({ overview: ROUTES.HOME, settings: ROUTES.PANEL_SETTINGS, help: ROUTES.HELP, stream: ROUTES.CAT_STREAM, input: ROUTES.CAT_INPUT, audio: ROUTES.CAT_AUDIO, display: ROUTES.CAT_DISPLAY, system: ROUTES.CAT_SYSTEM, assistant: ROUTES.AI_ASSISTANT, developer: ROUTES.CAT_DEVELOPER }[item.id])

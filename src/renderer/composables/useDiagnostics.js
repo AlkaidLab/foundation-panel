@@ -39,12 +39,13 @@ export function useDiagnostics({ update, devices = async () => ({}) } = {}) {
   const gpus = ref([])
   const liveSession = ref(null)
   const clientNames = ref([])
-  let reading = false
+  let readingPanel = false
+  let readingHost = false
   let revision = null
   let timer = 0
   const combineDiagnosticsRecords = createDiagnosticsRecords()
-  const readTail = createLogTail(async (offset) => fetch(`${await proxy()}/api/logs`, {
-    headers: { 'X-Log-Offset': String(offset) }, signal: AbortSignal.timeout(6000),
+  const readTail = createLogTail(async (_offset, headers) => fetch(`${await proxy()}/api/logs`, {
+    headers, signal: AbortSignal.timeout(6000),
   }), { max: 1024 * 1024 })
 
   // One viewer, two sources: the host's text log and the panel's own LogEntry
@@ -52,18 +53,26 @@ export function useDiagnostics({ update, devices = async () => ({}) } = {}) {
   // two apart for the filter.
   const records = computed(() => combineDiagnosticsRecords(text.value, panelEntries.value))
 
-  async function refresh() {
-    if (reading) return
-    reading = true
+  async function refreshPanel() {
+    if (readingPanel) return
+    readingPanel = true
     try {
-      const [snapshot, tail] = await Promise.all([safe(() => invoke('get_logs_if_changed', { since: revision })), safe(readTail)])
+      const snapshot = await safe(() => invoke('get_logs_if_changed', { since: revision }))
       if (snapshot) {
         revision = snapshot[0]
         panelEntries.value = snapshot[1]
       }
-      if (typeof tail === 'string') text.value = tail
-    } catch { /* the viewer keeps what it has */ } finally { reading = false }
+    } finally { readingPanel = false }
   }
+  async function refreshHost() {
+    if (readingHost) return
+    readingHost = true
+    try {
+      const tail = await safe(readTail)
+      if (typeof tail === 'string') text.value = tail
+    } finally { readingHost = false }
+  }
+  const refresh = () => Promise.all([refreshPanel(), refreshHost()])
   async function pollLive() {
     liveSession.value = (await safe(async () => (await getJson('/api/runtime/sessions'))?.sessions?.[0], null)) || null
   }
