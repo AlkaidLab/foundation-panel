@@ -466,32 +466,10 @@ fn shutdown_sunshine<R: Runtime>(app: &AppHandle<R>) {
 
             let shutdown_handle = app_handle.clone();
             tauri::async_runtime::spawn(async move {
-                match sunshine::post_tray_action("shutdown", None).await {
-                    Ok(response) if response.status => {}
-                    Ok(response) => {
-                        let message = if response.error.is_empty() {
-                            "Sunshine shutdown was rejected".to_string()
-                        } else {
-                            response.error
-                        };
-                        error!("Sunshine shutdown failed: {}", message);
-                        emit_message(&shutdown_handle, "error", &message);
-                        return;
-                    }
-                    Err(error) => {
-                        #[cfg(target_os = "windows")]
-                        let host_stopped = matches!(
-                            tokio::task::spawn_blocking(crate::sunshine_service::host_is_stopped).await,
-                            Ok(true)
-                        );
-                        #[cfg(not(target_os = "windows"))]
-                        let host_stopped = false;
-                        if !host_stopped {
-                            error!("Sunshine shutdown request failed: {}", error);
-                            emit_message(&shutdown_handle, "error", &error);
-                            return;
-                        }
-                    }
+                if let Err(error) = sunshine::post_tray_shutdown_action().await {
+                    error!("Sunshine shutdown failed: {}", error);
+                    emit_message(&shutdown_handle, "error", &error);
+                    return;
                 }
                 crate::exit_state::begin("tray quit");
                 shutdown_handle.exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE);
