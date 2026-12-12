@@ -413,6 +413,7 @@ fn main() {
             update::check_cached_update,
             update::install_update,
             logger::get_all_logs,
+            logger::get_logs_if_changed,
             logger::clear_logs,
             logger::export_logs,
             moonlight_web::moonlight_web_get_status,

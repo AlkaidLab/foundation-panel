@@ -53,7 +53,7 @@ const { t, locale } = useI18n()
 
 // Refs
 const loading = ref(true)
-const sunshineUrl = ref('')
+const sunshineUrl = ref(BLANK)
 // A frame whose address is set again navigates, and a navigation adds an entry to the window's joint history: the frame's step is then the first thing Back (the mouse button, Alt+Left) undoes,
 // no popstate comes to the panel, and the person stays on the page. Every address gets a frame of its own: the first navigation of a new frame replaces its empty page and adds no entry.
 const frameKey = ref(0)
@@ -196,8 +196,6 @@ const handleNavigateFrame = (event) => {
   setFrameUrl(url)
 }
 
-// 路由切换：离开 HOME 时休眠 iframe，返回时恢复
-let savedIframeUrl = ''
 // 窗口隐藏/最小化时的 iframe URL 保存（与 tab 切换分开追踪）
 let windowSuspendedUrl = ''
 
@@ -223,40 +221,30 @@ const handleWebuiNavigate = (path) => {
   if (settingsPlaceMessage(path)) return
   requestedWebuiPath = path
   windowSuspendedUrl = ''
-  const next = webuiNavigated(path, { currentPath: currentPath.value, url: sunshineUrl.value, saved: savedIframeUrl }, { urlOf: frameUrlOf })
+  const next = webuiNavigated(path, { currentPath: currentPath.value, url: sunshineUrl.value }, { urlOf: frameUrlOf })
   // the frame is one document for the framed pages: it is told the page and swaps the view (nothing reloads, no cover; the Web keeps the chunks of the other pages ready)
   if (next.url && framePageGo(path, { goReady: frameGoReady, url: sunshineUrl.value, currentPath: currentPath.value })) {
     const origin = frameOrigin()
     const frame = sunshineIframe.value?.contentWindow
     if (origin && frame) {
       frame.postMessage({ type: 'foundation-frame-go', path }, origin)
-      savedIframeUrl = next.saved
       currentPath.value = next.currentPath
       return
     }
   }
-  savedIframeUrl = next.saved
   currentPath.value = next.currentPath
   if (next.url === null && sunshineUrl.value && sunshineUrl.value !== BLANK) return
   beginLoading()
   if (next.url) setFrameUrl(next.url, isRemoteApprovalPath(path))
 }
 
-// the overview and the pages of the panel itself: the frame sleeps behind them and wakes with the overview; a Web page is never shown over a sleeping frame (frameRoute.js)
 const handleRouteChange = ({ from, to }) => {
-  const decision = routeChanged({ from, to }, { currentPath: currentPath.value, url: sunshineUrl.value, saved: savedIframeUrl }, { urlOf: frameUrlOf, webPathOf, routeForWebPath })
+  const decision = routeChanged({ from, to }, { currentPath: currentPath.value, url: sunshineUrl.value }, { urlOf: frameUrlOf, webPathOf, routeForWebPath })
   if (decision) {
-    if (decision.kind !== 'resume') beginLoading()
+    beginLoading()
     setFrameUrl(decision.url)
-    savedIframeUrl = decision.saved
     if (decision.currentPath) currentPath.value = decision.currentPath
     console.log(`[SunshineFrame] route ${from} -> ${to}: iframe ${decision.kind}`)
-  }
-  if (decision?.kind === 'suspend' && pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  } else if (from !== 'home' && to === 'home' && !pollTimer && checkWindowStateFn) {
-    pollTimer = setInterval(checkWindowStateFn, POLL_INTERVAL)
   }
 }
 
@@ -408,14 +396,13 @@ const createMessageHandler = () => {
 
 
 // Window state monitoring
-let checkWindowStateFn = null
 let visibilityGeneration = 0
 
 const setupWindowStateMonitor = async (currentWindow) => {
   let lastMinimized = false
   let lastHidden = false
 
-  checkWindowStateFn = async () => {
+  const checkWindowStateFn = async () => {
     try {
       const [isMinimized, isVisible] = await Promise.all([currentWindow.isMinimized(), currentWindow.isVisible()])
 
@@ -471,7 +458,7 @@ const setupWindowStateMonitor = async (currentWindow) => {
         sunshineUrl.value = resumeUrl
         console.log('[SunshineFrame] 窗口恢复 → iframe 唤醒')
       }
-      if (!pollTimer && checkWindowStateFn) {
+      if (!pollTimer) {
         pollTimer = setInterval(checkWindowStateFn, POLL_INTERVAL)
       }
     }
@@ -549,7 +536,8 @@ onMounted(async () => {
       sunshineUrl.value = fullUrl
       currentPath.value = targetPath
     } else {
-      sunshineUrl.value = proxyBaseUrl + '/'
+      sunshineUrl.value = BLANK
+      finishLoading()
       currentPath.value = '/'
     }
 
@@ -581,7 +569,8 @@ onMounted(async () => {
   } catch (error) {
     console.error('初始化失败:', error)
     if (!localProxyVerified) return
-    sunshineUrl.value = proxyBase + '/'
+    if (requestedWebuiPath) setFrameUrl(proxyBase + requestedWebuiPath)
+    else finishLoading()
   }
 })
 

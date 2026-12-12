@@ -46,6 +46,7 @@ function createHarness({ pathname = '/config', hash = '', embedded = true, stora
   window.parent = embedded ? { postMessage: (...args) => messages.push(args) } : window
   window.postMessage = (...args) => messages.push(args)
   runInNewContext(script, {
+    Event,
     window,
     document,
     location,
@@ -67,6 +68,7 @@ function createHarness({ pathname = '/config', hash = '', embedded = true, stora
       ...overrides,
     })
   return {
+    window,
     document,
     messages,
     tabs,
@@ -157,4 +159,25 @@ test('embedded config tabs scroll horizontally without moving the page and resto
   h.sendContext({ data: { type: 'native-navigation-context', source: 'sunshine-control-panel', unified: false } })
   assert.equal(tab.scrollIntoView, original)
   assert.equal(h.document.documentElement.dataset.sunshineNavigation, undefined)
+})
+
+test('only the trusted parent can pause a retained frame and repeated messages are inert', () => {
+  const { sendContext, document, window } = createHarness()
+  const changes = []
+  document.dispatchEvent = (event) => changes.push([event.type, !!document.hidden])
+  const data = { type: 'foundation-frame-visible', visible: false }
+  sendContext({ data, source: {} })
+  sendContext({ data, origin: 'https://other.example' })
+  sendContext({ data: { ...data, visible: 1 } })
+  assert.deepEqual(changes, [])
+  sendContext({ data })
+  sendContext({ data })
+  assert.equal(document.visibilityState, 'hidden')
+  sendContext({ data: { ...data, visible: true } })
+  assert.deepEqual(changes, [['visibilitychange', true], ['visibilitychange', false]])
+  assert.equal(Object.hasOwn(document, 'hidden'), false)
+  const native = []
+  window.__setWebviewVisibility = (visible) => native.push(visible)
+  sendContext({ data })
+  assert.deepEqual(native, [false])
 })

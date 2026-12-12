@@ -5,7 +5,7 @@ import { sunshine } from '../tauri-adapter.js'
 import { useControllerHubConfig } from './useControllerHubConfig.js'
 import { useI18n } from '../desktop/i18n/index.js'
 
-export function useGamepadType() {
+export function useGamepadType({ loadOverrides = true } = {}) {
 
   const { t } = useI18n()
 
@@ -142,7 +142,7 @@ export function useGamepadType() {
 
   onMounted(() => {
     loadConfig()
-    loadApps()
+    if (loadOverrides) loadApps()
   })
   return {
     config, loading, unreachable, apps, appsLoading, appsError, appSavingIndex, busyKey, modeOptions, selectedMode,

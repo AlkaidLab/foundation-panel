@@ -4,7 +4,6 @@ import { registerViviAssets } from 'foundation-ui/brand-assets'
 import SunshineFrame from './components/SunshineFrame.vue'
 import { invoke } from '@tauri-apps/api/core'
 import { followPanelSurface } from './composables/panelSurface.js'
-import { startWebPrewarm, createHiddenFrameLoader } from './composables/webPrewarm.js'
 import { startSlowCallLog, installFaultLog } from './composables/slowCalls.js'
 import { followDpiCover } from './composables/dpiSettle.js'
 import { listen } from '@tauri-apps/api/event'
@@ -42,7 +41,6 @@ const afterFirstView = () => {
   followPanelSurface(invoke)
   followPageActivity(invoke)
   followDpiCover({ listen, invoke })  // the native cover after a change of scale fades out when the layout matches the window
-  prewarmWebPages()
   // the calls, frames and timers that take long are in the panel's log, with what was waiting when a timer came late
   const report = (kind, name, ms, detail) => { if (name !== 'frontend_slow') invoke('frontend_slow', { kind, name, ms, detail }).catch(() => {}) }
   configureInvokeTiming({ report })
@@ -61,21 +59,4 @@ function followPageActivity(invoke) {
     invoke('panel_activity').catch(() => {})
   }
   for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) window.addEventListener(type, note, { capture: true, passive: true })
-}
-
-// The Web UI pages load their scripts on the first visit (up to 1.6 s on the Windows test panel): load them once in a hidden frame while nobody uses the window
-function prewarmWebPages() {
-  let lastInput = performance.now()
-  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) window.addEventListener(type, () => { lastInput = performance.now() }, { capture: true, passive: true })
-  invoke('wait_for_proxy_ready').then((base) => {
-    const frame = createHiddenFrameLoader()
-    startWebPrewarm({
-      base: String(base).replace(/\/$/, ''),
-      load: frame.load,
-      visible: () => document.visibilityState === 'visible',
-      idleFor: () => performance.now() - lastInput,
-      done: frame.remove,
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    })
-  }).catch(() => {})
 }

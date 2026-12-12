@@ -1,5 +1,5 @@
 <script setup>
-import { isFrameEvent } from '../composables/frameOrigin.js'
+import { frameOrigin, isFrameEvent, postToFrame } from '../composables/frameOrigin.js'
 import { inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { MIcon, MPageLoading, playPageEnter } from 'foundation-ui/vue'
 import { invoke } from '@tauri-apps/api/core'
@@ -60,7 +60,12 @@ const cover = () => {
 // The frame is shown when its page says that it has painted its first frame (`panel-painted`, sent by the script the proxy puts into every page): the load event comes
 // 50 to 100 ms before that, and a frame shown at load showed 4 to 6 frames with nothing in them. Where no such message comes (a page the proxy does not change) the load
 // event shows the frame after a longer settle.
-const onLoad = () => { if (!waitLoad && !covered.value) return; clearTimeout(settle); settle = setTimeout(() => uncover('load'), 450) }
+const syncVisibility = () => postToFrame(frameEl(), { type: 'foundation-frame-visible', visible: !!props.page })
+const onLoad = (event) => {
+  if (event.target !== frameEl() || !syncVisibility() || (!waitLoad && !covered.value)) return
+  clearTimeout(settle)
+  settle = setTimeout(() => uncover('load'), 450)
+}
 // Back of the frame: the page draws the arrow in its title row when it has said so (`inlineBack`); the panel tells it when Back applies and goes back when the arrow is pressed.
 const inlineBack = ref(false)
 const frameEl = () => host.value?.querySelector('iframe')
@@ -92,14 +97,16 @@ onMounted(() => {
   // a frame whose address changes is a new element (SunshineFrame: a frame that navigates adds a history entry), so a frame that comes in counts like a changed `src`
   observer = new MutationObserver((records) => {
     if (!records.some((r) => r.type === 'attributes' || [...r.addedNodes].some((n) => n.tagName === 'IFRAME'))) return
+    if (!frameOrigin(frameEl())) return
     waitLoad = true; cover(); clearTimeout(settle)
   })
   observer.observe(host.value, { subtree: true, attributes: true, attributeFilter: ['src'], childList: true })
-  cover()
+  if (props.page) cover()
 })
 // A page change inside the frame that is already open (the page is told its place, nothing reloads) is not covered at all: it is instant, and a skeleton there would only flash. A change that does
 // move the frame (a new address) is covered by the observer above, and that cover shows only after 300 ms of nothing painted (CSS below).
 watch(() => props.page, (page) => {
+  syncVisibility()
   if (!page) return
   // a change that does not cover the frame (the frame answers it as another place of the same page): the enter plays now. The cover comes within a few ms of a change that moves the frame; it takes this back.
   if (!covered.value) { clearTimeout(enterTimer); enterTimer = setTimeout(() => { if (!covered.value) enter() }, 40); return }

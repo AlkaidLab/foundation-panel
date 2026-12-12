@@ -27,7 +27,7 @@
           <span v-if="msg.role === 'user'" class="ai-avatar ai-avatar--user"><MIcon name="person" /></span>
           <img v-else src="/mita-pixel.png" :alt="t.aiAssistant.mitaName" class="ai-avatar ai-avatar--pixel">
           <div class="ai-bubble">
-            <div class="ai-text" v-html="formatMessage(msg.content, msg.parsedAction)"></div>
+            <div class="ai-text" v-html="messageHtml(msg)"></div>
             <div v-if="msg.parsedAction" class="ai-action">
               <MButton size="sm" variant="tonal" @click="applyAction(msg.parsedAction)">{{ getActionButtonText(msg.parsedAction) }}</MButton>
               <span>{{ getActionHint(msg.parsedAction) }}</span>
@@ -89,9 +89,9 @@
 import { ref, nextTick, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { MPage, MGroup, MItem, MChoiceItem, MFieldItem, MSwitchItem, MButton, MIconButton, MChip, MIcon, MLoading, useSubpage } from 'foundation-ui/vue'
-import { useAiAssistant, AI_PROVIDERS, MITA_PENDING_PROMPT } from '../composables/useAiAssistant.js'
+import { useAiAssistant, AI_PROVIDERS } from '../composables/useAiAssistant.js'
 import { useI18n } from '../desktop/i18n/index.js'
-import { mitaOpened } from '../composables/mitaState.js'
+import { mitaOpened, MITA_PENDING_PROMPT } from '../composables/mitaState.js'
 
 const { t, locale } = useI18n()
 
@@ -245,6 +245,19 @@ function handleChatWheel(event) {
  * Render readable Markdown. Once an action is parsed, its machine-readable
  * JSON is represented by the action card instead of being dumped into chat.
  */
+const rendered = new WeakMap()
+function messageHtml(msg) {
+  // Streaming updates edit the same message object in place.
+  const { content, parsedAction } = msg
+  const action = !!parsedAction
+  const explanation = parsedAction?.explanation
+  const cached = rendered.get(msg)
+  if (cached && cached.content === content && cached.action === action && cached.explanation === explanation) return cached.html
+  const html = formatMessage(content, parsedAction)
+  rendered.set(msg, { content, action, explanation, html })
+  return html
+}
+
 function formatMessage(content, parsedAction) {
   if (!content) return ''
 
