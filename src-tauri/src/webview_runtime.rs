@@ -250,7 +250,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         "zh" => [
             "控制面板窗口无法显示",
             "控制面板的窗口反复崩溃，已停止自动重试",
-            "已重新加载页面，并改用软件渲染，窗口仍然崩溃。最常见的原因是 WebView2 运行时损坏或版本过旧：请点击下方按钮下载微软官方运行时，装好后重新打开面板（若安装程序提示“已安装”，请改用同页面的独立离线安装包覆盖安装，或以 /silent /install 参数运行）。同时请把日志文件 panel.log、Windows 版本（Win+R 输入 winver）和显卡型号发给我们。",
+            "已重新加载页面，并改用软件渲染，窗口仍然崩溃。最常见的原因是 WebView2 运行时损坏或版本过旧：请点击下方按钮下载 WebView2 运行时，装好后重新打开面板（若安装程序提示“已安装”，可在打开的微软页面中点击“转到页面”进入开发者页面，以管理员身份运行独立离线安装包覆盖安装，或以管理员身份带 /silent /install 参数运行安装程序）。同时请把日志文件 panel.log、Windows 版本（Win+R 输入 winver）和显卡型号发给我们。",
             "下载 WebView2 运行时",
             "打开日志文件夹",
             "关闭",
@@ -258,7 +258,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         "zh_TW" => [
             "控制面板視窗無法顯示",
             "控制面板的視窗反覆當機，已停止自動重試",
-            "已重新載入頁面，並改用軟體轉譯，視窗仍然當機。最常見的原因是 WebView2 執行階段損壞或版本過舊：請點擊下方按鈕下載微軟官方執行階段，裝好後重新開啟面板（若安裝程式提示「已安裝」，請改用同頁面的獨立離線安裝套件覆蓋安裝，或以 /silent /install 參數執行）。同時請把記錄檔 panel.log、Windows 版本（Win+R 輸入 winver）和顯示卡型號傳給我們。",
+            "已重新載入頁面，並改用軟體轉譯，視窗仍然當機。最常見的原因是 WebView2 執行階段損壞或版本過舊：請點擊下方按鈕下載 WebView2 執行階段，裝好後重新開啟面板（若安裝程式提示「已安裝」，可在開啟的微軟頁面中點擊「前往頁面」進入開發人員頁面，以系統管理員身分執行獨立離線安裝套件覆蓋安裝，或以系統管理員身分搭配 /silent /install 參數執行安裝程式）。同時請把記錄檔 panel.log、Windows 版本（Win+R 輸入 winver）和顯示卡型號傳給我們。",
             "下載 WebView2 執行階段",
             "開啟記錄檔資料夾",
             "關閉",
@@ -266,7 +266,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         "ja" => [
             "コントロールパネルのウィンドウを表示できません",
             "ウィンドウが繰り返しクラッシュしたため、自動再試行を止めました",
-            "ページを再読み込みし、ソフトウェアレンダリングに切り替えても改善しませんでした。最も多い原因は WebView2 ランタイムの破損または古いバージョンです。下のボタンから Microsoft の公式ランタイムをダウンロードしてインストールし、パネルを開き直してください（「既にインストールされています」と表示される場合は、同じページのスタンドアロン オフライン インストーラーで上書きするか、/silent /install オプションで実行してください）。あわせてログファイル panel.log、Windows のバージョン（Win+R で winver）、GPU の型番をお送りください。",
+            "ページを再読み込みし、ソフトウェアレンダリングに切り替えても改善しませんでした。最も多い原因は WebView2 ランタイムの破損または古いバージョンです。下のボタンから WebView2 ランタイムをダウンロードしてインストールし、パネルを開き直してください（「既にインストールされています」と表示される場合は、開いた Microsoft のページで「ページに移動」から開発者向けページへ進み、管理者としてスタンドアロン オフライン インストーラーで上書きするか、管理者として /silent /install オプション付きで実行してください）。あわせてログファイル panel.log、Windows のバージョン（Win+R で winver）、GPU の型番をお送りください。",
             "WebView2 ランタイムをダウンロード",
             "ログフォルダーを開く",
             "閉じる",
@@ -274,7 +274,7 @@ pub(crate) fn window_failed_text(language: &str) -> [&'static str; 6] {
         _ => [
             "The control panel window cannot be shown",
             "The control panel window keeps crashing; automatic retries have stopped",
-            "The page was reloaded and software rendering was tried, and the window still crashes. The most common cause is a broken or outdated WebView2 Runtime: download the official runtime with the button below, install it, and reopen the panel (if the installer says it is already installed, use the standalone offline installer on the same page or run it with /silent /install). Also send us the log file panel.log, your Windows version (Win+R, winver) and your graphics card model.",
+            "The page was reloaded and software rendering was tried, and the window still crashes. The most common cause is a broken or outdated WebView2 Runtime: download the WebView2 Runtime with the button below, install it, and reopen the panel (if the installer says it is already installed, click 'Go to page' on the opened Microsoft page to reach the developer page and run the standalone offline installer as Administrator to overwrite it, or run the installer as Administrator with /silent /install). Also send us the log file panel.log, your Windows version (Win+R, winver) and your graphics card model.",
             "Download the WebView2 Runtime",
             "Open the log folder",
             "Close",
