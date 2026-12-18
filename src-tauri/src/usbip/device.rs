@@ -162,6 +162,28 @@ pub(super) enum Finish {
     RestartNeeded,
 }
 
+/// The restart answer of the uninstall step: the host's helper answers 3010 when Windows finishes what it removed at
+/// the restart.
+#[cfg(target_os = "windows")]
+fn uninstall_finish(result: super::install::InstallResult) -> Finish {
+    match result {
+        super::install::InstallResult::RebootRecommended => Finish::RestartNeeded,
+        super::install::InstallResult::Ready => Finish::Done,
+    }
+}
+
+/// The restart answer of the whole cleanup. Windows may ask for the restart while the transport is uninstalled or
+/// while the nodes are removed, and the sweep only knows about the nodes it asked for itself, so the uninstaller's
+/// answer is kept beside it: either one leaves the marker that makes the next install wait for the restart.
+#[cfg(target_os = "windows")]
+fn cleanup_finish(uninstalled: Finish, swept: Finish) -> Finish {
+    if uninstalled == Finish::RestartNeeded || swept == Finish::RestartNeeded {
+        Finish::RestartNeeded
+    } else {
+        Finish::Done
+    }
+}
+
 /// Runs inside the elevated helper. Order matters: the vendor uninstaller is
 /// the only supported way to retire the driver packages, service registration,
 /// and scheduled task; the devnode sweep afterwards catches the nodes the vendor
@@ -187,18 +209,21 @@ pub(super) async fn cleanup_broken_transport() -> Result<Finish, String> {
     if helper.is_file() {
         // The same helper serializes install/uninstall and completes the hub
         // guard on cancellation. Never start a native sweep beside that child.
-        super::install::run_host_package("uninstall").await?;
+        let uninstalled = uninstall_finish(super::install::run_host_package("uninstall").await?);
         // It answers success without touching devnodes when nothing is registered any more, which is exactly the state
         // an old uninstaller leaves; the helper has finished, so the sweep no longer competes with it.
-        return sweep_devnodes(false).await;
+        let swept = sweep_devnodes(false).await?;
+        return Ok(cleanup_finish(uninstalled, swept));
     }
     let slim = super::usbip_uninstall_entries()?
         .iter()
         .any(|entry| entry.slim);
     let mut uninstall_error = None;
+    let mut uninstalled = Finish::Done;
     if !super::usbip_uninstall_entries()?.is_empty() {
-        if let Err(error) = run_registered_uninstaller().await {
-            uninstall_error = Some(error);
+        match run_registered_uninstaller().await {
+            Ok(finish) => uninstalled = finish,
+            Err(error) => uninstall_error = Some(error),
         }
     }
     if slim {
@@ -206,13 +231,13 @@ pub(super) async fn cleanup_broken_transport() -> Result<Finish, String> {
         // cleanup. On timeout it still owns the lifecycle mutex.
         return match uninstall_error {
             Some(error) => Err(error),
-            None => sweep_devnodes(false).await,
+            None => Ok(cleanup_finish(uninstalled, sweep_devnodes(false).await?)),
         };
     }
     let finish = sweep_devnodes(false).await?;
     remove_orphaned_driver_service("usbip2_ude", "usbip2_ude.sys")?;
     remove_orphaned_driver_service("usbip2_filter", "usbip2_filter.sys")?;
-    uninstall_error.map_or(Ok(finish), Err)
+    uninstall_error.map_or(Ok(cleanup_finish(uninstalled, finish)), Err)
 }
 
 /// Removes the leftover controllers and keeps the live one: the repair for a working transport that an older version
@@ -319,8 +344,25 @@ pub(super) async fn sweep_devnodes(keep_live: bool) -> Result<Finish, String> {
     Err(cleanup_error(reason, &details))
 }
 
+/// What the uninstaller's exit code means for the cleanup. Inno uninstallers exit 0 on success; any other code means
+/// the person cancelled or the uninstaller failed. The slim helper answers 3010 when Windows finishes what it removed
+/// at the restart.
 #[cfg(target_os = "windows")]
-async fn run_registered_uninstaller() -> Result<(), String> {
+fn uninstaller_finish(slim: bool, code: Option<i32>) -> Result<Finish, String> {
+    if code == Some(0) {
+        return Ok(Finish::Done);
+    }
+    if slim && code == Some(3010) {
+        return Ok(Finish::RestartNeeded);
+    }
+    let code = code.map_or_else(|| "unknown".to_string(), |value| value.to_string());
+    Err(format!(
+        "USBIP-CLEAN-001: the USB/IP uninstaller exited with code {code}"
+    ))
+}
+
+#[cfg(target_os = "windows")]
+async fn run_registered_uninstaller() -> Result<Finish, String> {
     use std::process::Stdio;
 
     let (uninstall_string, slim) = find_usbip_uninstall_string()?.ok_or_else(|| {
@@ -351,15 +393,8 @@ async fn run_registered_uninstaller() -> Result<(), String> {
         child.wait().await
     })
     .await;
-    match finished {
-        // Inno uninstallers exit 0 on success; any non-zero code means the
-        // user cancelled or a fatal error occurred.
-        Ok(Ok(status)) if status.success() || (slim && status.code() == Some(3010)) => {}
-        Ok(Ok(status)) => {
-            return Err(format!(
-                "USBIP-CLEAN-001: the USB/IP uninstaller exited with {status}"
-            ));
-        }
+    let uninstalled = match finished {
+        Ok(Ok(status)) => uninstaller_finish(slim, status.code())?,
         Ok(Err(error)) => {
             return Err(format!(
                 "USBIP-CLEAN-001: the USB/IP uninstaller failed: {error}"
@@ -368,8 +403,9 @@ async fn run_registered_uninstaller() -> Result<(), String> {
         Err(_) => {
             return Err("USBIP-CLEAN-003: the USB/IP uninstaller timed out".to_string());
         }
-    }
-    wait_for_uninstall_registration_gone().await
+    };
+    wait_for_uninstall_registration_gone().await?;
+    Ok(uninstalled)
 }
 
 #[cfg(target_os = "windows")]
@@ -421,6 +457,41 @@ fn remove_orphaned_driver_service(name: &str, expected_binary: &str) -> Result<(
 mod tests {
     #[cfg(target_os = "windows")]
     use super::*;
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn cleanup_keeps_the_restart_the_uninstaller_asked_for() {
+        assert_eq!(uninstaller_finish(true, Some(0)).unwrap(), Finish::Done);
+        assert_eq!(
+            uninstaller_finish(true, Some(3010)).unwrap(),
+            Finish::RestartNeeded
+        );
+        // A cancelled or failed uninstaller is never a restart, and Inno is not asked for a restart code here.
+        for (slim, code) in [(true, 1), (false, 3010), (false, 1)] {
+            let error = uninstaller_finish(slim, Some(code)).unwrap_err();
+            assert!(error.starts_with("USBIP-CLEAN-001:"), "{error}");
+        }
+        assert_eq!(
+            uninstall_finish(super::super::install::InstallResult::RebootRecommended),
+            Finish::RestartNeeded
+        );
+        assert_eq!(
+            uninstall_finish(super::super::install::InstallResult::Ready),
+            Finish::Done
+        );
+        for (uninstalled, swept, expected) in [
+            (Finish::Done, Finish::Done, Finish::Done),
+            (Finish::RestartNeeded, Finish::Done, Finish::RestartNeeded),
+            (Finish::Done, Finish::RestartNeeded, Finish::RestartNeeded),
+            (
+                Finish::RestartNeeded,
+                Finish::RestartNeeded,
+                Finish::RestartNeeded,
+            ),
+        ] {
+            assert_eq!(cleanup_finish(uninstalled, swept), expected);
+        }
+    }
 
     #[cfg(target_os = "windows")]
     #[test]
