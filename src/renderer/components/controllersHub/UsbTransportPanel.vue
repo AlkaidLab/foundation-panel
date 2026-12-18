@@ -26,7 +26,7 @@
     </MNotice>
     <MNotice v-if="status.externally_managed" :tone="status.ready ? 'info' : 'warn'">
       {{ status.ready ? t.deviceHub.usb.externalReuse : canReplaceLegacy ? t.deviceHub.usb.externalReplaceable : t.deviceHub.usb.externalDecision }}
-      <template v-if="canReplaceLegacy" #action><MButton size="sm" variant="danger" :loading="replacing" :disabled="transportBusy || attachedDevices.length > 0" @click="replaceLegacy">{{ t.deviceHub.usb.replaceLegacy }}</MButton></template>
+      <template v-if="canReplaceLegacy" #action><MButton size="sm" variant="tonal" :loading="replacing" :disabled="transportBusy || attachedDevices.length > 0" @click="replaceLegacy">{{ t.deviceHub.usb.replaceLegacy }}</MButton></template>
     </MNotice>
     <MNotice v-if="status.cleanup_pending_restart" tone="warn">{{ t.deviceHub.usb.restartPending }}</MNotice>
     <MNotice v-else-if="status.install_pending_restart" tone="warn">{{ t.deviceHub.usb.installRestartPending }}</MNotice>
