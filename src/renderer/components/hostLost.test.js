@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+const { createHostLossWatch } = await import(new URL('./status/hostLoss.js', import.meta.resolve('foundation-ui')))
 
 const shell = fs.readFileSync(new URL('./SidebarMenu.vue', import.meta.url), 'utf8')
 
@@ -17,6 +18,31 @@ test('the connection reads the facts of the operating system, so that a silence 
   const adapter = fs.readFileSync(new URL('../tauri-adapter.js', import.meta.url), 'utf8')
   assert.match(adapter, /getHostFacts: \(\) => invoke\('get_sunshine_host_facts'\)/)
 })
+
+test('the confirmed tray quit marks the host stop before sending the shutdown request', () => {
+  const sunshine = fs.readFileSync(new URL('../../../src-tauri/src/sunshine.rs', import.meta.url), 'utf8')
+  assert.match(sunshine, /fn post_tray_shutdown_action\(\)[^{]*\{\s*crate::host_facts::expect_stop\(30_000\);\s*let error = match post_tray_action_request\("shutdown"/)
+  const actions = fs.readFileSync(new URL('../../../src-tauri/src/tray/actions.rs', import.meta.url), 'utf8')
+  const handler = actions.slice(actions.indexOf('fn shutdown_sunshine'), actions.indexOf('fn open_sunshine_web_ui'))
+  assert.match(handler, /\.show\(move \|confirmed\| \{\s*if !confirmed \{\s*return;\s*\}[\s\S]*?if let Err\(error\) = sunshine::post_tray_shutdown_action\(\)\.await \{[\s\S]*?emit_message\(&shutdown_handle, "error", &error\)/)
+})
+
+for (const service of ['running', 'missing']) {
+  test('a confirmed tray quit does not report a disappeared Core as unexpected with SCM ' + service, async () => {
+    const running = { running: true, pid: 10056, startedMs: 1, service }
+    const gone = { running: false, pid: 0, startedMs: 0, service }
+    for (const expectedStop of [true, false]) {
+      let facts = running
+      const reports = []
+      const watch = createHostLossWatch({ facts: async () => facts, onLost: report => reports.push(report) })
+      await watch.online()
+      facts = { ...gone, expectedStop }
+      const verdict = await watch.lost(2)
+      assert.equal(verdict.kind, expectedStop ? 'expected' : 'stopped')
+      assert.equal(reports.length, expectedStop ? 0 : 1)
+    }
+  })
+}
 
 test('a host that runs and does not answer opens 「Sunshine 没有响应」 and the dialog closes when it answers again', () => {
   assert.match(shell, /onHung: \(\{ at, seconds \}\) => reportHostHung\(\{ at, seconds \}\)/)

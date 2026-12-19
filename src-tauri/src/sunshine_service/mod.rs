@@ -206,7 +206,7 @@ pub(crate) fn running_in_user_mode() -> bool {
     }
 }
 
-/// Called only after a confirmed tray shutdown request failed to reach the host.
+/// Checks whether this install's Core and service have stopped.
 #[cfg(target_os = "windows")]
 pub(crate) fn host_is_stopped() -> bool {
     let (service, process) = local_layers();
