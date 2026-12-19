@@ -20,12 +20,37 @@ export function popupTransport({ invoke, listen }) {
  */
 export function trayTransport({ invoke, listen }) {
   const quiet = (promise) => Promise.resolve(promise).catch(() => {})
+  // The Material model has one power button. Bind its label and command when that menu opens.
+  let exit = null
   return {
-    onOpen: (cb) => listen('tray-popup:open', (event) => cb(event.payload)),
-    onState: (cb) => listen('tray-popup:state', (event) => cb(event.payload)),
-    onClose: (cb) => listen('ctx-popup:close', (event) => cb(event.payload)),
+    onOpen: (cb) => listen('tray-popup:open', ({ payload }) => {
+      exit = { token: payload.token, id: payload.state?.exit_action, label: payload.state?.labels?.shutdown }
+      cb(payload)
+    }),
+    onState: (cb) => listen('tray-popup:state', ({ payload }) => {
+      if (!exit || exit.token !== payload.token) return
+      cb({
+        ...payload,
+        state: {
+          ...payload.state,
+          exit_action: exit.id,
+          labels: { ...payload.state?.labels, shutdown: exit.label },
+        },
+      })
+    }),
+    onClose: (cb) => listen('ctx-popup:close', ({ payload }) => {
+      if (!exit || exit.token !== payload.token) return
+      exit = null
+      cb(payload)
+    }),
     ready: (token, size) => quiet(invoke('ctx_popup_ready', { token, width: size.w, height: size.h, ratio: globalThis.devicePixelRatio ?? 0 })),
-    act: (token, id) => quiet(invoke('tray_popup_act', { token, id })),
+    act: (token, id) => {
+      if (id === 'shutdown') {
+        if (exit?.token !== token || !['exit_panel', 'shutdown'].includes(exit?.id)) return
+        id = exit.id
+      }
+      return quiet(invoke('tray_popup_act', { token, id }))
+    },
     // a slider was released: unlike the others this one's answer matters (the page shows the busy state and the failure), so the rejection is not swallowed
     set: (token, key, value) => invoke('tray_popup_set', { token, key, value }),
     // the quick panel was edited (the pencil): the record { tiles, sliders } (null = the default); the host stores it and sends the state back

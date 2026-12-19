@@ -133,7 +133,7 @@ pub struct ProcessLayer {
     pub error: Option<String>,
 }
 
-/// A missing process alone also occurs between service restart attempts.
+/// Only the service of this install can restart its missing Core process.
 pub(crate) fn host_is_stopped(service: &ScmLayer, process: &ProcessLayer) -> bool {
     let clean_exit = matches!(
         service.last_exit,
@@ -142,8 +142,44 @@ pub(crate) fn host_is_stopped(service: &ScmLayer, process: &ProcessLayer) -> boo
     process.error.is_none()
         && !process.running
         && service.error.is_none()
-        && (!service.installed
+        && (!service.belongs_to_install
             || (service.state == Some(ScmState::Stopped) && clean_exit))
+}
+
+#[cfg(any(target_os = "windows", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AutoStartPlan {
+    Observe,
+    Idle,
+    StartService,
+    StartProcess,
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn plan_auto_start(
+    service: &ScmLayer,
+    process: &ProcessLayer,
+    enabled: bool,
+    agent_only: bool,
+) -> Result<AutoStartPlan, String> {
+    // The service owns its hidden agent's startup, including a launch that
+    // already ended before the agent finished initializing.
+    if process.running
+        || (service.belongs_to_install && (agent_only || service.state != Some(ScmState::Stopped)))
+    {
+        return Ok(AutoStartPlan::Observe);
+    }
+    if !enabled {
+        return Ok(AutoStartPlan::Idle);
+    }
+    if let Some(error) = service.error.as_ref().or(process.error.as_ref()) {
+        return Err(error.clone());
+    }
+    Ok(if service.belongs_to_install {
+        AutoStartPlan::StartService
+    } else {
+        AutoStartPlan::StartProcess
+    })
 }
 
 /// API layer: an HTTP answer from the host web server. Any valid HTTP status,
@@ -321,6 +357,28 @@ mod tests {
     }
 
     #[test]
+    fn a_running_service_from_another_install_does_not_keep_this_core_alive() {
+        let foreign_service = ScmLayer {
+            belongs_to_install: false,
+            ..scm(ScmState::Running)
+        };
+
+        assert!(host_is_stopped(&foreign_service, &process(false)));
+        assert!(!host_is_stopped(&foreign_service, &process(true)));
+        let unreadable_process = ProcessLayer {
+            error: Some("snapshot failed".into()),
+            ..process(false)
+        };
+        assert!(!host_is_stopped(&foreign_service, &unreadable_process));
+
+        let unreadable_service = ScmLayer {
+            error: Some("service query failed".into()),
+            ..foreign_service
+        };
+        assert!(!host_is_stopped(&unreadable_service, &process(false)));
+    }
+
+    #[test]
     fn scm_states_map_from_dw_current_state() {
         let expected = [
             ScmState::Stopped,
@@ -406,6 +464,74 @@ mod tests {
         assert!(api_answers(503));
         assert!(!api_answers(0));
         assert!(!api_answers(600));
+    }
+
+    #[test]
+    fn direct_panel_open_can_start_a_manual_service_that_has_not_started_since_boot() {
+        let service = ScmLayer {
+            start_type: Some(StartType::Manual),
+            last_exit: last_exit(ERROR_SERVICE_NEVER_STARTED, 0),
+            ..scm(ScmState::Stopped)
+        };
+        assert_eq!(
+            plan_auto_start(&service, &process(false), true, false),
+            Ok(AutoStartPlan::StartService)
+        );
+        assert_eq!(
+            plan_auto_start(&service, &process(false), false, false),
+            Ok(AutoStartPlan::Idle)
+        );
+    }
+
+    #[test]
+    fn the_hidden_service_agent_observes_a_failed_or_in_progress_launch() {
+        for state in [ScmState::Stopped, ScmState::StartPending, ScmState::Running] {
+            assert_eq!(
+                plan_auto_start(&scm(state), &process(false), true, true),
+                Ok(AutoStartPlan::Observe)
+            );
+        }
+        assert_eq!(
+            plan_auto_start(&scm(ScmState::StartPending), &process(false), true, false),
+            Ok(AutoStartPlan::Observe)
+        );
+    }
+
+    #[test]
+    fn standalone_autostart_checks_this_installs_process_and_query_errors() {
+        let service = ScmLayer {
+            belongs_to_install: false,
+            ..scm(ScmState::Running)
+        };
+        assert_eq!(
+            plan_auto_start(&service, &process(false), true, false),
+            Ok(AutoStartPlan::StartProcess)
+        );
+        assert_eq!(
+            plan_auto_start(&ScmLayer::default(), &process(false), true, true),
+            Ok(AutoStartPlan::StartProcess)
+        );
+        assert_eq!(
+            plan_auto_start(&service, &process(true), true, false),
+            Ok(AutoStartPlan::Observe)
+        );
+
+        let service_error = ScmLayer {
+            error: Some("SCM unavailable".into()),
+            ..service
+        };
+        assert_eq!(
+            plan_auto_start(&service_error, &process(false), true, false),
+            Err("SCM unavailable".into())
+        );
+        let process_error = ProcessLayer {
+            error: Some("snapshot unavailable".into()),
+            ..process(false)
+        };
+        assert_eq!(
+            plan_auto_start(&ScmLayer::default(), &process_error, true, false),
+            Err("snapshot unavailable".into())
+        );
     }
 
     #[test]

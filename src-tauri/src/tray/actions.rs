@@ -103,6 +103,10 @@ pub fn handle_tray_menu_event<R: Runtime + 'static>(app: &AppHandle<R>, menu_id:
         }
         // 反馈问题…: the main panel opens the one feedback panel (the same panel every other entry opens)
         "feedback" => open_main_panel_and_emit(app, "feedback", "open-feedback", serde_json::json!({})),
+        "exit_panel" => {
+            crate::exit_state::begin("tray quit");
+            app.exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE);
+        }
         "shutdown" => shutdown_sunshine(app),
         "lang_zh" => switch_tray_locale(app, "zh"),
         "lang_en" => switch_tray_locale(app, "en"),
