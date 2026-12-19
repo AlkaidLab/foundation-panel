@@ -73,6 +73,8 @@ mod shell_context_menu;
 mod stall_watch;
 mod sparxie_open;
 mod start_guide;
+#[cfg(target_os = "windows")]
+mod startup_port_error;
 mod sunshine;
 mod version_compare;
 mod sunshine_service;

@@ -28,11 +28,11 @@ const FAILURES_BEFORE_NATIVE: u32 = 2;
 const WINDOW_WAIT: Duration = Duration::from_millis(12_000);
 
 /// Every item id of the native menu (menu.rs) except the containers: what the three menus can send back, and all that `tray_popup_act` accepts.
-pub(super) const ITEM_IDS: [&str; 46] = [
+pub(super) const ITEM_IDS: [&str; 47] = [
     "tray_status", "recover_service", "tray_notification_action", "open_main_panel", "connect_device", "download_client", "open_desktop", "auto_start", "open_sunshine", "vdd_settings", "vdd_create",
     "vdd_close", "vdd_toggle_keep_enabled", "vdd_toggle_headless_create", "reset_display", "show_toolbar", "host_performance", "rtss_control", "web_stream", "log_console", "debug_page", "lang_zh",
     "lang_en", "lang_ja", "prevent_sleep", "restart_user_mode", "import_config", "export_config", "reset_config", "clear_cache", "check_update", "about", "feedback", "star_project", "visit_project_sunshine",
-    "visit_project_moonlight", "visit_site", "visit_bilibili", "star_github", "sponsor_qiin", "sponsor_yundi339", "sponsor_skyhua", "sponsor_wechat", "sponsor_github", "restart", "shutdown",
+    "visit_project_moonlight", "visit_site", "visit_bilibili", "star_github", "sponsor_qiin", "sponsor_yundi339", "sponsor_skyhua", "sponsor_wechat", "sponsor_github", "restart", "shutdown", "exit_panel",
 ];
 
 /// Whether the icon carries the native menu now: the person asked for it, the menu window failed twice in a row, or WebView2 would not make the window at all (it is switched off, or every attempt of
@@ -309,7 +309,7 @@ pub(super) fn session_rows(sessions: &[sunshine::SessionInfo]) -> Vec<Value> {
 }
 
 /// The labels of the native menu in the person's language, by id (the menus show the same words).
-pub(super) fn labels(s: &TrayStrings) -> Value {
+pub(super) fn labels(s: &TrayStrings, exit_label: &str) -> Value {
     let mut m = serde_json::Map::new();
     let mut put = |id: &str, text: &str| {
         m.insert(id.to_string(), Value::String(text.to_string()));
@@ -361,7 +361,7 @@ pub(super) fn labels(s: &TrayStrings) -> Value {
     put("sponsor_wechat", "微信赞赏 / WeChat");
     put("sponsor_github", "GitHub Sponsors");
     put("restart", s.restart);
-    put("shutdown", s.shutdown);
+    put("shutdown", exit_label);
     Value::Object(m)
 }
 
@@ -567,6 +567,7 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
     *SHOWN_TARGET.lock().unwrap_or_else(|p| p.into_inner()) = if sliders.get("target").is_some_and(|t| !t.is_null()) { slow.target_device.clone() } else { None };
 
     let prefs = tray_prefs::current();
+    let (exit_id, exit_label) = menu::exit_menu_item(s, connection);
     json!({
         "locale": locale,
         "connection": match connection { CoreConnectionState::Connected => "connected", CoreConnectionState::Connecting => "connecting", CoreConnectionState::Disconnected => "disconnected" },
@@ -597,7 +598,8 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
         "density": prefs.density,
         // the tiles and sliders the person chose for the quick panel (null = the default of the menu)
         "layout": { "tiles": prefs.tiles, "sliders": prefs.sliders },
-        "labels": labels(s),
+        "exit_action": exit_id,
+        "labels": labels(s, exit_label),
     })
 }
 
@@ -988,7 +990,7 @@ mod tests {
 
     #[test]
     fn the_item_ids_are_the_ids_menu_rs_builds() {
-        assert_eq!(ITEM_IDS.len(), 46);
+        assert_eq!(ITEM_IDS.len(), 47);
         for id in ITEM_IDS {
             assert!(MENU.contains(&format!("\"{id}\"")), "menu.rs has no '{id}'");
         }
@@ -1046,9 +1048,10 @@ mod tests {
     #[test]
     fn the_menus_carry_the_words_of_the_native_menu_in_every_language() {
         for s in [&ZH_STRINGS, &EN_STRINGS, &JA_STRINGS] {
-            let labels = labels(s);
+            let labels = labels(s, s.shutdown);
             let map = labels.as_object().unwrap();
-            for id in ITEM_IDS.iter().filter(|id| **id != "tray_status") {
+            // Material's "shutdown" slot uses the selected exit command's label.
+            for id in ITEM_IDS.iter().filter(|id| !matches!(**id, "tray_status" | "exit_panel")) {
                 #[cfg(not(target_os = "windows"))]
                 if *id == "auto_start" {
                     continue;
@@ -1064,8 +1067,28 @@ mod tests {
                 assert!(map.get(*id).and_then(Value::as_str).is_some_and(|t| !t.is_empty()), "no label for '{id}'");
             }
         }
-        assert_eq!(labels(&ZH_STRINGS)["vdd_create"], "创建基地虚拟显示器");
-        assert_eq!(labels(&EN_STRINGS)["vdd_settings"], "Foundation Virtual Display Settings");
+        assert_eq!(
+            labels(&ZH_STRINGS, ZH_STRINGS.shutdown)["vdd_create"],
+            "创建基地虚拟显示器"
+        );
+        assert_eq!(
+            labels(&EN_STRINGS, EN_STRINGS.shutdown)["vdd_settings"],
+            "Foundation Virtual Display Settings"
+        );
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn popup_exit_label_is_derived_from_the_same_item_as_its_command() {
+        for (connection, command, text) in [
+            (CoreConnectionState::Connecting, "exit_panel", "退出面板"),
+            (CoreConnectionState::Disconnected, "exit_panel", "退出面板"),
+            (CoreConnectionState::Connected, "shutdown", "退出 Sunshine"),
+        ] {
+            let (exit_id, exit_label) = menu::exit_menu_item(&ZH_STRINGS, connection);
+            assert_eq!(exit_id, command);
+            assert_eq!(labels(&ZH_STRINGS, exit_label)["shutdown"], text);
+        }
     }
 
     #[test]
