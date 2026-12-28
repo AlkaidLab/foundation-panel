@@ -19,6 +19,7 @@ export const de = {
     wrong: "Die PIN ist nicht richtig. Bitte erneut versuchen.",
     unreachable: "Host nicht erreichbar. Bitte prüfen, ob Sunshine läuft.",
     failed: "Die Kopplung ist fehlgeschlagen. Bitte erneut versuchen.",
+    cancelFailed: "Der Abbruch konnte nicht bestätigt werden. Bitte erneut versuchen.",
     endedFinished: "Diese Kopplungsanfrage ist beendet",
     endedNoRequest: "Es wartet keine Kopplungsanfrage",
     endedHostLost: "Der Host antwortet nicht",

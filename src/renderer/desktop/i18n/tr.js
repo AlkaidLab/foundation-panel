@@ -19,6 +19,7 @@ export const tr = {
     wrong: "PIN doğru değil. Lütfen yeniden deneyin.",
     unreachable: "Ana bilgisayara ulaşılamıyor. Sunshine’ın çalıştığından emin olun.",
     failed: "Eşleştirme başarısız oldu. Lütfen yeniden deneyin.",
+    cancelFailed: "İptal doğrulanamadı. Tekrar deneyin.",
     endedFinished: "Bu eşleştirme isteği sona erdi",
     endedNoRequest: "Bekleyen eşleştirme isteği yok",
     endedHostLost: "Ana bilgisayar yanıt vermiyor",

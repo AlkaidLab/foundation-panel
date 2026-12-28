@@ -16,6 +16,7 @@ export const zh_TW = {
     "wrong": "PIN 不正確，請再試一次",
     "unreachable": "無法連線主機，請確認 Sunshine 正在執行",
     "failed": "配對未成功，請再試一次",
+    "cancelFailed": "無法確認是否已取消，請再試一次。",
     "endedFinished": "這個配對請求已結束",
     "endedNoRequest": "目前沒有等待配對的請求",
     "endedHostLost": "主機沒有回應",

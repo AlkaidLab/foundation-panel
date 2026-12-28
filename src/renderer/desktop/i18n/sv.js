@@ -19,6 +19,7 @@ export const sv = {
     wrong: "PIN-koden är fel. Försök igen.",
     unreachable: "Det går inte att nå värden. Kontrollera att Sunshine körs.",
     failed: "Parkopplingen lyckades inte. Försök igen.",
+    cancelFailed: "Det gick inte att bekräfta avbrottet. Försök igen.",
     endedFinished: "Den här parkopplingsförfrågan är avslutad",
     endedNoRequest: "Ingen parkopplingsförfrågan väntar",
     endedHostLost: "Värden svarar inte",

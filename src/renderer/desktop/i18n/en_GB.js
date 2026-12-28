@@ -22,6 +22,7 @@ export const en_GB = {
     "wrong": "That PIN is not right. Try again.",
     "unreachable": "Cannot reach the host. Make sure Sunshine is running.",
     "failed": "Pairing did not work. Try again.",
+    "cancelFailed": "Could not confirm cancellation. Try again.",
     "endedFinished": "This pairing request is over",
     "endedNoRequest": "No pairing request is waiting",
     "endedHostLost": "The host is not responding",

@@ -19,6 +19,7 @@ export const ko = {
     wrong: "PIN이 올바르지 않습니다. 다시 시도하세요.",
     unreachable: "호스트에 연결할 수 없습니다. Sunshine이 실행 중인지 확인하세요.",
     failed: "페어링하지 못했습니다. 다시 시도하세요.",
+    cancelFailed: "취소 여부를 확인할 수 없습니다. 다시 시도하세요.",
     endedFinished: "이 페어링 요청이 종료되었습니다",
     endedNoRequest: "대기 중인 페어링 요청이 없습니다",
     endedHostLost: "호스트가 응답하지 않습니다",

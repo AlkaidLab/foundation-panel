@@ -19,6 +19,7 @@ export const pt = {
     wrong: "O PIN não está correto. Tente novamente.",
     unreachable: "Não foi possível ligar ao anfitrião. Verifique se o Sunshine está em execução.",
     failed: "Não foi possível emparelhar. Tente novamente.",
+    cancelFailed: "Não foi possível confirmar o cancelamento. Tente novamente.",
     endedFinished: "Este pedido de emparelhamento terminou",
     endedNoRequest: "Não há pedidos de emparelhamento em espera",
     endedHostLost: "O anfitrião não responde",

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
-  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, stickDirection,
+  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, stickDirection,
 } from './pinFlow.js'
 import { en } from '../desktop/i18n/en.js'
 import { zh } from '../desktop/i18n/zh.js'
@@ -153,4 +153,16 @@ test('a fullscreen PIN stays on the selected request until it leaves', () => {
   assert.equal(pendingTarget([first, second], ''), null)
   assert.equal(pendingTarget([first, second], second.id), second)
   assert.equal(pendingTarget([], first.id), null)
+  assert.equal(pendingTarget([second], first.id), null)
+  assert.equal(pendingTarget([second], '', true), null)
+  assert.equal(pendingTarget([second], second.id), second)
+})
+
+test('only a confirmed rejection or a missing pending request completes cancellation', () => {
+  assert.equal(cancellationConfirmed(200, { status: true }), true)
+  assert.equal(cancellationConfirmed(404, { error: 'pending pairing request not found' }), true)
+  assert.equal(cancellationConfirmed(404, {}), false)
+  assert.equal(cancellationConfirmed(403, { status: true }), false)
+  assert.equal(cancellationConfirmed(200, { status: false }), false)
+  assert.equal(cancellationConfirmed(200, null), false)
 })
