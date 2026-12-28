@@ -92,3 +92,12 @@ test('the rail list names every rail once', () => {
   const ids = railItems(zh).map((i) => i.id)
   assert.deepEqual(ids, RAILS)
 })
+
+test('remote connection appears in the Stream list and opens its Web UI page', () => {
+  const rows = pageItems(zh, 'stream')
+  const remote = rows.find((item) => item.id === ROUTES.WEB_REMOTE_CONNECT)
+  assert.ok(remote)
+  assert.equal(remote.label, '远程连接')
+  assert.equal(webPathOf(ROUTES.WEB_REMOTE_CONNECT), '/remote-connect')
+  assert.equal(routeForWebPath('/remote-connect'), ROUTES.WEB_REMOTE_CONNECT)
+})

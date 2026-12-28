@@ -8,12 +8,13 @@ test('sidebar tracks WebUI aliases, nested pages, and query/hash navigation', ()
   assert.equal(getWebuiPage('/config#input')?.id, 'stream-settings')
   assert.equal(getWebuiPage('/apps/edit')?.id, 'apps')
   assert.equal(getWebuiPage('/pin')?.id, 'pairing')
+  assert.equal(getWebuiPage('/remote-connect')?.id, 'remote-connect')
   assert.equal(getWebuiPage('/apps-malicious'), null)
   assert.equal(getWebuiPage('/password'), null)
 })
 
 test('shell can request only known local destinations', () => {
-  for (const path of ['/', '/apps', '/pin', '/config', '/password', '/troubleshooting'])
+  for (const path of ['/', '/apps', '/pin', '/remote-connect', '/config', '/password', '/troubleshooting'])
     assert.equal(isWebuiNavigationPath(path), true)
   for (const path of [
     'https://evil.example',

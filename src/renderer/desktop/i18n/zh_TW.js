@@ -1241,7 +1241,7 @@ export const zh_TW = {
     back: '返回',
     stream: {
       title: '串流', lead: '客戶端、應用與串流引數。',
-      clients: ['客戶端', '配對客戶端，檢視已配對的裝置'], apps: ['串流應用', '管理可以串流的應用'],
+      clients: ['客戶端', '配對客戶端，檢視已配對的裝置'], remoteConnect: '遠端連線', remoteConnectDesc: '管理遠端連線服務', apps: ['串流應用', '管理可以串流的應用'],
       settings: ['主機設定', '常規、配置檔案、網路、安全與登入'], downloads: ['下載客戶端', '獲取各平臺的客戶端'],
     },
     input: { summary: '{count} / {total} 項已就緒', title: '輸入與外設', lead: '客戶端帶來的裝置：手柄、鍵盤、滑鼠與觸控、USB 裝置。', gamepad: '手柄', keyboard: '鍵盤', mouse: '滑鼠與觸控', microphone: '麥克風', usb: 'USB 轉發', usbNote: 'USB/IP 傳輸與已掛載裝置', gamepadNote: '手柄型別與 DualSense 調校', micNote: '把客戶端麥克風傳到這臺主機' },

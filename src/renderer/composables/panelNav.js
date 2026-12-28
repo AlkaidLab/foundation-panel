@@ -50,6 +50,7 @@ export function pageItems(t, rail, runtime = {}) {
     ],
     stream: [
       { id: ROUTES.WEB_CLIENTS, icon: 'devices', tone: 'tertiary', label: c.stream.clients[0], text: lines.clients },
+      { id: ROUTES.WEB_REMOTE_CONNECT, icon: 'hub', tone: 'secondary', label: c.stream.remoteConnect, text: c.stream.remoteConnectDesc },
       { id: ROUTES.WEB_APPS, icon: 'apps', tone: 'secondary', label: c.stream.apps[0], text: lines.apps },
       { id: ROUTES.WEB_DOWNLOADS, icon: 'download', tone: 'success', label: c.stream.downloads[0], text: lines.downloads },
       { id: ROUTES.LIVE_SESSION, icon: 'cast', tone: 'warn', label: c.live.title, text: lines.session },

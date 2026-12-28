@@ -3,7 +3,7 @@ import test from 'node:test'
 import { BLANK, framePageGo, routeChanged, webuiNavigated } from './frameRoute.js'
 
 // the route tables of the panel, as useRouter has them for the destinations that matter here
-const WEB = { 'web-clients': '/pin', 'web-apps': '/apps', 'web-downloads': '/downloads', 'web-config': '/config', 'web-troubleshooting': '/troubleshooting' }
+const WEB = { 'web-clients': '/pin', 'web-remote-connect': '/remote-connect', 'web-apps': '/apps', 'web-downloads': '/downloads', 'web-config': '/config', 'web-troubleshooting': '/troubleshooting' }
 const PATHS = Object.fromEntries(Object.entries(WEB).map(([route, path]) => [path, route]))
 const deps = { urlOf: (path) => (path ? `http://127.0.0.1:48081${path}` : ''), webPathOf: (route) => WEB[route] || null, routeForWebPath: (path) => PATHS[String(path).split(/[?#]/)[0]] || 'home' }
 const frame = (over = {}) => ({ currentPath: '/pin', url: 'http://127.0.0.1:48081/pin', ...over })
@@ -67,7 +67,7 @@ test('clicking the same remote approval again reloads it to check whether it is 
 
 test('another framed page is a message to the open frame when its Web can be told (one document, no new address); otherwise the address changes as before', () => {
   const open = { goReady: true, url: 'http://127.0.0.1:48081/pin', currentPath: '/pin' }
-  for (const to of ['/apps', '/downloads', '/config', '/config#tab=network', '/password']) assert.equal(framePageGo(to, open), true, to)
+  for (const to of ['/remote-connect', '/apps', '/downloads', '/config', '/config#tab=network', '/password']) assert.equal(framePageGo(to, open), true, to)
   assert.equal(framePageGo('/apps', { ...open, goReady: false }), false, 'an older Web in the frame has not said that it can be told')
   assert.equal(framePageGo('/apps', { ...open, url: BLANK }), false, 'a sleeping frame is loaded, not told')
   assert.equal(framePageGo('/apps', { ...open, url: 'tauri://localhost/x' }), false)
