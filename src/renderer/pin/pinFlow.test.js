@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
-  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, stickDirection,
+  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, stickDirection,
 } from './pinFlow.js'
 import { en } from '../desktop/i18n/en.js'
 import { zh } from '../desktop/i18n/zh.js'
@@ -144,4 +144,13 @@ test('the page starts its client-name timer only after the listener is registere
   assert.ok(registered > 0 && guard > registered && timer > guard, 'register, then check, then start the timer')
   assert.match(page, /onBeforeUnmount\(\(\) => \{\s*unmounted = true/)
   assert.match(page, /clearInterval\(nameTimer\)/)
+})
+
+test('a fullscreen PIN stays on the selected request until it leaves', () => {
+  const first = { id: 'first', device_name: 'TV' }
+  const second = { id: 'second', device_name: 'TV' }
+  assert.equal(pendingTarget([first], ''), first)
+  assert.equal(pendingTarget([first, second], ''), null)
+  assert.equal(pendingTarget([first, second], second.id), second)
+  assert.equal(pendingTarget([], first.id), null)
 })

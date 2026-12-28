@@ -33,6 +33,8 @@ export function isWebuiNavigationPath(path) {
     WEBUI_PAGES.some((page) => page.path === path) ||
     (typeof path === 'string' && CONFIG_PLACE.test(path)) ||
     isRemoteApprovalPath(path) ||
+    path === '/pin#pairing' ||
+    path === '/pin#pairing-qr' ||
     path === '/password' ||
     path === '/remote-connect' ||
     path === '/troubleshooting'
