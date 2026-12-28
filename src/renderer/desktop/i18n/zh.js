@@ -1246,7 +1246,7 @@ export const zh = {
     back: '返回',
     stream: {
       title: '串流', lead: '客户端、应用与串流参数。',
-      clients: ['客户端', '配对客户端，查看已配对的设备'], apps: ['串流应用', '管理可以串流的应用'],
+      clients: ['客户端', '配对客户端，查看已配对的设备'], remoteConnect: '远程连接', remoteConnectDesc: '管理远程连接服务', apps: ['串流应用', '管理可以串流的应用'],
       settings: ['主机设置', '常规、配置文件、网络、安全与登录'], downloads: ['下载客户端', '获取各平台的客户端'],
     },
     input: { summary: '{count} / {total} 项已就绪', title: '输入与外设', lead: '客户端带来的设备：手柄、键盘、鼠标与触控、USB 设备。', gamepad: '手柄', keyboard: '键盘', mouse: '鼠标与触控', microphone: '麦克风', usb: 'USB 转发/挂载', usbNote: 'USB/IP 传输与已挂载设备', gamepadNote: '手柄类型与 DualSense 调校', micNote: '把客户端麦克风传到这台主机' },

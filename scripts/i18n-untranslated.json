@@ -55,6 +55,8 @@
   "m3e.live.encoding",
   "m3e.live.toSettings",
   "m3e.live.values",
+  "m3e.stream.remoteConnect",
+  "m3e.stream.remoteConnectDesc",
   "sidebar.degraded",
   "stream.bitrateAuto",
   "stream.hostAudio",
