@@ -2384,6 +2384,7 @@ mod tests {
         assert!(invoke(&main, origin, "get_vdd_status").is_ok());
         // what the Web UI itself invokes in the frame (src_assets/common/assets/web): each is granted to the bound origin, none by accident of a wildcard
         for web_command in [
+            "check_foundation_star",
             "list_display_modes",
             "set_display_mode",
             "get_current_dpi",
@@ -2399,6 +2400,7 @@ mod tests {
             "https://github.com/",
             "http://localhost:48090/config",
         ] {
+            assert!(invoke(&main, wrong, "check_foundation_star").is_err());
             assert!(invoke(&main, wrong, "get_vdd_status").is_err(), "{wrong}");
         }
         for denied in [
