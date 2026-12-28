@@ -15,6 +15,7 @@
   "allow-scan-directory-for-apps",
   "allow-scan-game-libraries",
   "allow-refresh-sunshine-target",
+  "allow-check-foundation-star",
   "allow-open-external-url",
   "allow-open-device-manager",
   "allow-save-text-file",

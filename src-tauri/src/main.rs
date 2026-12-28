@@ -29,6 +29,7 @@ mod file_mapping;
 mod file_transfer;
 mod exit_state;
 mod fs_utils;
+mod github_star;
 mod gui_agent_exit;
 mod game_session;
 mod github_download;
@@ -338,6 +339,7 @@ fn main() {
             native_components::native_component_import,
             native_components::native_component_remove,
             native_components::native_component_recover,
+            github_star::check_foundation_star,
             utils::open_external_url,
             utils::open_device_manager,
             utils::open_local_path,
