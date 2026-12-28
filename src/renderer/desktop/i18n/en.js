@@ -1246,7 +1246,7 @@ Output only one short sentence, no explanation. Reply in English.`,
     back: 'Back',
     stream: {
       title: 'Stream', lead: 'Clients, apps and stream settings.',
-      clients: ['Clients', 'Pair clients and see paired devices'], remoteConnect: 'Remote connection', remoteConnectDesc: 'Manage EasyTier nodes and the host connection', apps: ['Apps', 'Manage the apps you can stream'],
+      clients: ['Clients', 'Pair clients and see paired devices'], remoteConnect: 'Remote connection', remoteConnectDesc: 'Manage the remote connection service', apps: ['Apps', 'Manage the apps you can stream'],
       settings: ['Host settings', 'General, profiles, network, security and sign-in'], downloads: ['Download clients', 'Get a client for each platform'],
     },
     input: { summary: '{count} of {total} ready', title: 'Input & devices', lead: 'Devices the client brings: controller, keyboard, mouse and touch, USB devices.', gamepad: 'Controller', keyboard: 'Keyboard', mouse: 'Mouse and touch', microphone: 'Microphone', usb: 'USB forwarding / mounting', usbNote: 'USB/IP transport and mounted devices', gamepadNote: 'Controller type and DualSense tuning', micNote: 'Send the client microphone to this host' },
