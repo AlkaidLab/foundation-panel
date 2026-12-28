@@ -14,7 +14,7 @@
         class="sunshine-iframe"
         @load="onLoad"
         frameborder="0"
-        allow="autoplay; clipboard-read; clipboard-write; fullscreen"
+        allow="autoplay; clipboard-read; clipboard-write; fullscreen; gamepad"
       ></iframe>
     </div>
   </SidebarMenu>

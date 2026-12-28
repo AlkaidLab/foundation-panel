@@ -12,7 +12,7 @@ import MButton from 'foundation-ui/vue/MButton.vue'
 import { useI18n } from '../desktop/i18n/index.js'
 import { documentLang } from '../desktop/i18n/merge.js'
 import {
-  CLOSE_AFTER_ENDED_MS, CLOSE_AFTER_SUCCESS_MS, PAD_CELLS, PIN_LENGTH, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, movePad, padEdges, stickDirection,
+  CLOSE_AFTER_ENDED_MS, CLOSE_AFTER_SUCCESS_MS, PAD_CELLS, PIN_LENGTH, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, movePad, padEdges, pendingTarget, stickDirection,
 } from './pinFlow.js'
 
 const DEFAULT_PROXY = 'http://localhost:48081'
@@ -31,23 +31,66 @@ const onPointers = () => { touchOnly.value = !!coarsePointer?.matches && !finePo
 onPointers()
 
 const pin = ref('')
-// preparing: the host's proxy is not answering yet | ready | submitting | done | ended
+// preparing: the host's proxy is not answering yet | ready | submitting | cancelling | done | ended
 const phase = ref('preparing')
 const notice = ref({ kind: '', key: '' })
 const clientName = ref('')
+const requests = ref([])
+const targetSelect = ref(null)
+const picking = ref(false)
+const highlighted = ref('')
+const requestId = ref('')
+const showSelector = computed(() => requests.value.length > 1 || (picking.value && requests.value.length > 0))
+const busy = computed(() => phase.value === 'submitting' || phase.value === 'cancelling')
+function selectRequest(request) {
+  if (phase.value !== 'ready') return
+  const id = request?.id || ''
+  if (requestId.value !== id) {
+    pin.value = ''
+    notice.value = { kind: '', key: '' }
+  }
+  // Once a choice is lost, even an empty poll followed by a single device needs confirmation.
+  picking.value = !id && (picking.value || !!requestId.value || requests.value.length > 1)
+  requestId.value = id
+  highlighted.value = id
+  clientName.value = request?.device_name || ''
+}
 // the address the host's proxy is bound to once it is ready ('' until then: nothing is sent to a guessed port)
 const proxy = ref('')
 const padCursor = ref(null)
 const root = ref(null)
 
 const heading = computed(() => headingFor(text.value, clientName.value))
-const locked = computed(() => phase.value !== 'ready')
+const locked = computed(() => phase.value !== 'ready' || (inPanel() && !requestId.value))
 const noticeText = computed(() => (phase.value === 'preparing' ? text.value.preparing : phase.value === 'submitting' ? text.value.pairing : notice.value.key ? text.value[notice.value.key] : ''))
 
 const timers = new Set()
 const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn() }, ms); timers.add(id) }
 const closeWindow = async () => { try { await getCurrentWindow().close() } catch { /* a browser preview has no window to close */ } }
-const cancel = () => { if (phase.value !== 'submitting') void closeWindow() }
+let revision = 0
+const cancel = async () => {
+  if (busy.value) return
+  const id = requestId.value
+  if (phase.value !== 'ready' || !id || !proxy.value) return closeWindow()
+  phase.value = 'cancelling'
+  revision++
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 3000)
+  let confirmed = false
+  try {
+    const response = await fetch(`${proxy.value}/api/pairing/pending/${encodeURIComponent(id)}`, { method: 'DELETE', signal: controller.signal })
+    confirmed = cancellationConfirmed(response.status, await response.json())
+  } catch { /* Refresh before retrying an unconfirmed cancellation. */ }
+  finally { clearTimeout(timer) }
+  if (unmounted || phase.value !== 'cancelling') return
+  if (confirmed) {
+    phase.value = 'ended'
+    return closeWindow()
+  }
+  phase.value = 'ready'
+  notice.value = { kind: 'error', key: 'cancelFailed' }
+  void refreshRequests()
+}
 
 const inPanel = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
@@ -64,13 +107,26 @@ async function resolveProxy() {
   return ''
 }
 
-// the client that waits for its PIN, as the host reports it (the host may report it a moment after the window opened, so it is asked again until it is known)
-async function refreshClientName() {
-  if (!inPanel()) return
+let reading = false
+async function refreshRequests() {
+  if (reading || !inPanel() || !proxy.value || phase.value !== 'ready') return
+  reading = true
+  const started = revision
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 3000)
   try {
-    const name = String((await invoke('pin_pairing_client')) || '').trim()
-    if (name && name !== clientName.value) clientName.value = name
-  } catch { /* the host is not reporting: the heading stays general */ }
+    const response = await fetch(`${proxy.value}/api/pairing/pending`, { signal: controller.signal })
+    const data = await response.json()
+    if (unmounted || started !== revision || phase.value !== 'ready' || !response.ok || !Array.isArray(data.requests)) return
+    requests.value = data.requests
+    if (picking.value) {
+      if (!requests.value.some(row => row.id === highlighted.value)) highlighted.value = ''
+      return
+    }
+    const target = pendingTarget(data.requests, requestId.value)
+    selectRequest(target)
+  } catch { /* The next read retries. Submission still requires the exact ID. */ }
+  finally { reading = false; clearTimeout(timer) }
 }
 
 async function waitForProxy() {
@@ -90,7 +146,10 @@ async function waitForProxy() {
 }
 
 async function submit(code) {
-  if (phase.value !== 'ready' || code.length !== PIN_LENGTH) return
+  if (locked.value || code.length !== PIN_LENGTH) return
+  const id = requestId.value
+  const name = clientName.value || DEFAULT_NAME
+  revision++
   phase.value = 'submitting'
   notice.value = { kind: '', key: '' }
   let answer
@@ -98,13 +157,12 @@ async function submit(code) {
     // a proxy that was not up at the start is asked for again before a PIN is given up on
     if (!proxy.value) proxy.value = await resolveProxy()
     if (!proxy.value) throw new Error('no proxy')
-    await refreshClientName()
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 10000)
     const response = await fetch(`${proxy.value}/api/pin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: code, name: clientName.value || DEFAULT_NAME }),
+      body: JSON.stringify({ pin: code, name, id }),
       signal: controller.signal,
     })
     clearTimeout(timer)
@@ -142,7 +200,23 @@ function showCursor(cell) {
 }
 function onPad(action) {
   if (action === 'cancel') return cancel()
-  if (phase.value === 'ended') return
+  if (phase.value !== 'ready') return
+  if (showSelector.value && (picking.value || (action === 'up' && cursor?.[0] === 0))) {
+    const select = targetSelect.value
+    if (!select) return
+    if (!picking.value) selectRequest(null)
+    select.focus()
+    if (action === 'press' && highlighted.value) {
+      selectRequest(requests.value.find(row => row.id === highlighted.value))
+      select.blur()
+      showCursor([0, 0])
+    } else if (action !== 'press') {
+      const delta = action === 'left' || action === 'up' ? -1 : 1
+      const index = Math.max(0, Math.min(requests.value.length - 1, select.selectedIndex - 1 + delta))
+      highlighted.value = requests.value[index].id
+    }
+    return
+  }
   if (action === 'press') {
     if (cursor === null) return showCursor([1, 1])
     const button = keyButtons()[padCursor.value]
@@ -163,7 +237,29 @@ function readPad() {
 }
 
 // ---- keys that are not the keypad's ----
-const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); cancel() } }
+const onKey = (event) => {
+  if (event.key === 'Escape') { event.preventDefault(); cancel(); return }
+  if (phase.value !== 'ready') return
+  if (event.target?.tagName === 'SELECT') {
+    if (event.key === 'Enter' && picking.value && highlighted.value) {
+      event.preventDefault()
+      selectRequest(requests.value.find(row => row.id === highlighted.value))
+      keyButtons()[0]?.focus()
+    }
+    return
+  }
+  const direction = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[event.key]
+  if (direction) {
+    event.preventDefault()
+    const index = keyButtons().indexOf(event.target)
+    if (index >= 0) cursor = PAD_CELLS[index]
+    onPad(direction)
+    if (!picking.value) keyButtons()[padCursor.value]?.focus()
+  } else if (event.key === 'Enter' && cursor && !event.target?.closest?.('button')) {
+    event.preventDefault()
+    if (!event.repeat) onPad('press')
+  }
+}
 const onScrim = (event) => { if (event.target === event.currentTarget) cancel() }
 
 // the colour scheme follows the system while the window is open (index.html sets it for the first paint)
@@ -194,14 +290,13 @@ onMounted(async () => {
   const mounted = await keepWhileMounted(() => listen('pin-pairing-ended', (event) => onEnded(event.payload)), () => !unmounted, (undo) => off.push(undo))
   // the window can close while the listener is being registered: then the listener is undone already and no timer is started
   if (!mounted) return
-  void refreshClientName()
-  nameTimer = setInterval(() => { if (phase.value !== 'done' && phase.value !== 'ended') void refreshClientName() }, 1000)
+  nameTimer = setInterval(refreshRequests, 1000)
   proxy.value = await resolveProxy()
   if (unmounted) return
   const config = await waitForProxy()
   if (unmounted) return
   if (phase.value === 'preparing') {
-    if (config) phase.value = 'ready'
+    if (config) { phase.value = 'ready'; void refreshRequests() }
     else { notice.value = { kind: 'error', key: 'unreachable' }; phase.value = 'ready' }
   }
 })
@@ -233,6 +328,10 @@ onBeforeUnmount(() => {
       <header class="pin-head">
         <span class="pin-ico" aria-hidden="true"><MIcon :name="phase === 'done' ? 'check_circle' : 'lock'" fill /></span>
         <h1 class="pin-title" data-redact="client">{{ heading }}</h1>
+        <select v-if="showSelector" ref="targetSelect" :value="highlighted" :aria-label="text.title" :disabled="phase !== 'ready'" data-redact="client" @change="selectRequest(requests.find(row => row.id === $event.target.value))">
+          <option disabled value="">{{ t.windowActions.select }}</option>
+          <option v-for="row in requests" :key="row.id" :value="row.id">{{ row.device_name }} · {{ row.id.slice(0, 6) }}</option>
+        </select>
         <p class="pin-hint">{{ text.hint }}</p>
       </header>
       <MPinPad
@@ -247,7 +346,8 @@ onBeforeUnmount(() => {
       />
       <p class="pin-notice" :class="`is-${notice.kind || 'idle'}`" role="status" aria-live="polite">{{ noticeText }}</p>
       <footer class="pin-foot" :class="{ 'is-quiet': phase === 'done' }">
-        <MButton variant="text" :disabled="phase === 'submitting'" @click="cancel">{{ text.cancel }}</MButton>
+        <MButton v-if="notice.key === 'cancelFailed'" variant="text" :disabled="busy" @click="closeWindow">{{ t.windowActions.close }}</MButton>
+        <MButton variant="text" :disabled="busy" @click="cancel">{{ text.cancel }}</MButton>
       </footer>
       <p v-if="keyboardHint && !touchOnly" class="pin-keys" :class="{ 'is-quiet': phase === 'done' }">{{ keyboardHint }}</p>
     </main>
@@ -255,6 +355,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+.pin-head select { max-width: 100%; color: inherit; background: var(--md-sys-color-surface); border-radius: 10px; padding: 8px; }
 .pin-scrim {
   position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; box-sizing: border-box;
   background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 62%, transparent);

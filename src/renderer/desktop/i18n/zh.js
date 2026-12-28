@@ -16,6 +16,7 @@ export const zh = {
     "wrong": "PIN 不对，请再试一次",
     "unreachable": "连不上主机，请确认 Sunshine 正在运行",
     "failed": "配对没有成功，请再试一次",
+    "cancelFailed": "未能确认是否已取消，请重试。",
     "endedFinished": "这个配对请求已经结束",
     "endedNoRequest": "现在没有等待配对的请求",
     "endedHostLost": "主机没有响应",

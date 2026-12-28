@@ -19,6 +19,7 @@ export const cs = {
     wrong: "PIN není správný. Zkuste to znovu.",
     unreachable: "Hostitel není dostupný. Zkontrolujte, zda Sunshine běží.",
     failed: "Párování se nezdařilo. Zkuste to znovu.",
+    cancelFailed: "Zrušení se nepodařilo potvrdit. Zkuste to znovu.",
     endedFinished: "Tato žádost o spárování skončila",
     endedNoRequest: "Nečeká žádná žádost o spárování",
     endedHostLost: "Hostitel neodpovídá",

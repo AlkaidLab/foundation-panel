@@ -19,6 +19,7 @@ export const pl = {
     wrong: "Nieprawidłowy kod PIN. Spróbuj ponownie.",
     unreachable: "Nie można połączyć się z hostem. Sprawdź, czy Sunshine działa.",
     failed: "Parowanie nie powiodło się. Spróbuj ponownie.",
+    cancelFailed: "Nie udało się potwierdzić anulowania. Spróbuj ponownie.",
     endedFinished: "To żądanie parowania zostało zakończone",
     endedNoRequest: "Brak oczekujących żądań parowania",
     endedHostLost: "Host nie odpowiada",

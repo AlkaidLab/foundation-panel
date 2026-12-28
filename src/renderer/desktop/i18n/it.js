@@ -19,6 +19,7 @@ export const it = {
     wrong: "Il PIN non è corretto. Riprova.",
     unreachable: "Impossibile raggiungere l’host. Verifica che Sunshine sia in esecuzione.",
     failed: "Abbinamento non riuscito. Riprova.",
+    cancelFailed: "Impossibile confermare l’annullamento. Riprova.",
     endedFinished: "Questa richiesta di abbinamento è terminata",
     endedNoRequest: "Nessuna richiesta di abbinamento in attesa",
     endedHostLost: "L’host non risponde",

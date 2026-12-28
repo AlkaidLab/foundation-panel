@@ -19,6 +19,7 @@ export const ja = {
     wrong: "PIN が正しくありません。もう一度お試しください。",
     unreachable: "ホストに接続できません。Sunshine が起動しているか確認してください。",
     failed: "ペアリングできませんでした。もう一度お試しください。",
+    cancelFailed: "キャンセルを確認できませんでした。もう一度お試しください。",
     endedFinished: "このペアリング要求は終了しました",
     endedNoRequest: "待機中のペアリング要求はありません",
     endedHostLost: "ホストが応答しません",

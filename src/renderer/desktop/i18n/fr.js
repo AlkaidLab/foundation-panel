@@ -19,6 +19,7 @@ export const fr = {
     wrong: "Ce PIN n’est pas correct. Réessayez.",
     unreachable: "Hôte injoignable. Vérifiez que Sunshine est en cours d’exécution.",
     failed: "Le couplage a échoué. Réessayez.",
+    cancelFailed: "Impossible de confirmer l’annulation. Réessayez.",
     endedFinished: "Cette demande de couplage est terminée",
     endedNoRequest: "Aucune demande de couplage en attente",
     endedHostLost: "L’hôte ne répond pas",

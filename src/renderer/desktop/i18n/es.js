@@ -19,6 +19,7 @@ export const es = {
     wrong: "El PIN no es correcto. Inténtelo de nuevo.",
     unreachable: "No se puede conectar con el host. Compruebe que Sunshine se está ejecutando.",
     failed: "No se pudo emparejar. Inténtelo de nuevo.",
+    cancelFailed: "No se pudo confirmar la cancelación. Inténtalo de nuevo.",
     endedFinished: "Esta solicitud de emparejamiento ha terminado",
     endedNoRequest: "No hay ninguna solicitud de emparejamiento pendiente",
     endedHostLost: "El host no responde",
