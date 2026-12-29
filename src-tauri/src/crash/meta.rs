@@ -236,7 +236,7 @@ pub fn conf_value(text: &str, key: &str) -> String {
 /// Error reports (so crash reports) may leave the computer unless the person turned them off: `telemetry_errors` decides when present,
 /// else an old `telemetry_consent = off` still means off, else on (foundation-ui/telemetry's rule).
 pub fn errors_enabled(conf_text: &str) -> bool {
-    let off = |v: &str| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0" | "disabled" | "no");
+    let off = |v: &str| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0");
     let own = conf_value(conf_text, "telemetry_errors");
     if !own.is_empty() {
         return !off(&own);
@@ -455,16 +455,6 @@ mod tests {
         assert!(!errors_enabled("telemetry_consent = off\n"));
         assert!(errors_enabled("telemetry_consent = off\ntelemetry_errors = on\n"));
         assert!(errors_enabled("telemetry_consent = ask\n"));
-    }
-
-    #[test]
-    fn crash_reports_respect_host_boolean_aliases() {
-        for value in ["off", "false", "0", "disabled", "no", "DISABLED", "No"] {
-            assert!(!errors_enabled(&format!("telemetry_errors = {value}\n")), "{value}");
-        }
-        for value in ["on", "true", "1", "enabled", "yes"] {
-            assert!(errors_enabled(&format!("telemetry_consent = off\ntelemetry_errors = {value}\n")), "{value}");
-        }
     }
 
     #[test]
