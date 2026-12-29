@@ -186,6 +186,7 @@ import ComponentStatusPage from './m3e/ComponentStatusPage.vue'
 import SunshineServicePage from './m3e/SunshineServicePage.vue'
 import { serviceTexts } from 'foundation-ui/service'
 import { createHostRestart } from '../composables/hostRestart.js'
+import { reportHostStopWithDiagnostics } from '../composables/hostStop.js'
 import { useComponentStatus } from '../composables/useComponentStatus.js'
 import ToolboxPage from './m3e/ToolboxPage.vue'
 import { useDeviceRuntime } from '../composables/useDeviceRuntime.js'
@@ -426,11 +427,8 @@ const hostConn = useHostConnection({
   restartService: () => tools.restartSunshineService(restartAck),
   restartUser: () => tools.restartSunshineInUserMode(restartAck),
   onRecovered: () => { for (const frame of document.querySelectorAll('iframe')) { const src = frame.src; frame.src = src } },
-  // A silence is not a stop. The connection reads what the operating system says about the host (the process and its start, the service, whether the panel asked for a stop) and the
-  // error surface in its 「Sunshine 意外停止」 variant opens only when the process is gone or is a new one and nobody asked (m3e status/hostLoss.js; telemetry/crash.js has the interface
-  // for the crash bundle the host leaves). A host that is silent while its process runs is 「主机无响应」 in the offline state, without the stop surface.
   facts: () => tools.getHostFacts(),
-  onLost: ({ at }) => reportHostStop({ at }),
+  onLost: (event) => reportHostStopWithDiagnostics(event, reportHostStop),
   // the process runs and has not answered for 30 s: the same dialog in its hung variant 「Sunshine 没有响应」 (继续等待 or 重启); it closes by itself when the host answers again
   onHung: ({ at, seconds }) => reportHostHung({ at, seconds }),
   onHungEnd: () => dismissHostHung(),
