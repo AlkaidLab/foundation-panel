@@ -12,7 +12,7 @@ import MButton from 'foundation-ui/vue/MButton.vue'
 import { useI18n } from '../desktop/i18n/index.js'
 import { documentLang } from '../desktop/i18n/merge.js'
 import {
-  CLOSE_AFTER_ENDED_MS, CLOSE_AFTER_SUCCESS_MS, PAD_CELLS, PIN_LENGTH, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, movePad, padEdges, pendingTarget, stickDirection,
+  CLOSE_AFTER_ENDED_MS, CLOSE_AFTER_SUCCESS_MS, PAD_CELLS, PIN_LENGTH, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, movePad, padEdges, pendingTarget, sourceLabel, stickDirection,
 } from './pinFlow.js'
 
 const DEFAULT_PROXY = 'http://localhost:48081'
@@ -60,6 +60,7 @@ const proxy = ref('')
 const padCursor = ref(null)
 const root = ref(null)
 
+const selected = computed(() => requests.value.find(row => row.id === requestId.value))
 const heading = computed(() => headingFor(text.value, clientName.value))
 const locked = computed(() => phase.value !== 'ready' || (inPanel() && !requestId.value))
 const noticeText = computed(() => (phase.value === 'preparing' ? text.value.preparing : phase.value === 'submitting' ? text.value.pairing : notice.value.key ? text.value[notice.value.key] : ''))
@@ -330,8 +331,9 @@ onBeforeUnmount(() => {
         <h1 class="pin-title" data-redact="client">{{ heading }}</h1>
         <select v-if="showSelector" ref="targetSelect" :value="highlighted" :aria-label="text.title" :disabled="phase !== 'ready'" data-redact="client" @change="selectRequest(requests.find(row => row.id === $event.target.value))">
           <option disabled value="">{{ t.windowActions.select }}</option>
-          <option v-for="row in requests" :key="row.id" :value="row.id">{{ row.device_name }} · {{ row.id.slice(0, 6) }}</option>
+          <option v-for="row in requests" :key="row.id" :value="row.id">{{ row.device_name }} · {{ row.id.slice(0, 6) }} · {{ sourceLabel(text, row.source) }}</option>
         </select>
+        <p v-if="selected" class="pin-hint" data-redact="client"><bdi>{{ sourceLabel(text, selected.source) }}</bdi></p>
         <p class="pin-hint">{{ text.hint }}</p>
       </header>
       <MPinPad
@@ -373,7 +375,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--md-sys-elevation-level3, 0 12px 40px rgba(0, 0, 0, 0.35));
   animation: pin-rise 320ms var(--m-spring-default-spatial, cubic-bezier(0.2, 0.9, 0.3, 1)) both;
 }
-.pin-head { grid-area: head; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.pin-head { min-width: 0; overflow-wrap: anywhere; grid-area: head; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .pin-pad { grid-area: pad; }
 .pin-notice { grid-area: note; }
 .pin-foot { grid-area: foot; }
