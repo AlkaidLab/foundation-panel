@@ -35,6 +35,7 @@ export function isWebuiNavigationPath(path) {
     isRemoteApprovalPath(path) ||
     path === '/pin#pairing' ||
     path === '/pin#pairing-qr' ||
+    path === '/pin#pairing-remote' ||
     path === '/password' ||
     path === '/remote-connect' ||
     path === '/troubleshooting'

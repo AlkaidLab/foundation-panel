@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
-  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, stickDirection,
+  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, sourceLabel, stickDirection,
 } from './pinFlow.js'
 import { en } from '../desktop/i18n/en.js'
 import { zh } from '../desktop/i18n/zh.js'
@@ -13,6 +13,15 @@ const MESSAGES = { en: en.pinEntry, zh: zh.pinEntry }
 
 const here = dirname(fileURLToPath(import.meta.url))
 const source = (...parts) => readFileSync(join(here, ...parts), 'utf8')
+
+test('the PIN window labels virtual addresses and supports other providers and older hosts', () => {
+  const text = MESSAGES.zh
+  const ip = '192.168.5.7'
+  assert.equal(sourceLabel(text, { kind: 'lan', ip }), '局域网 · ' + ip)
+  assert.equal(sourceLabel(text, { kind: 'overlay', provider: 'Other', ip }), '远程组网 · Other · 虚拟 IP ' + ip)
+  assert.equal(sourceLabel(text, { kind: 'overlay', invited: true, provider: 'EasyTier' }), '远程邀请 · EasyTier')
+  assert.equal(sourceLabel(text), '来源未知')
+})
 
 test('the heading names the client the host reports, and does not when it reports none', () => {
   assert.equal(headingFor(MESSAGES.en, 'Living Room TV'), '“Living Room TV” wants to pair')

@@ -14,7 +14,7 @@ test('sidebar tracks WebUI aliases, nested pages, and query/hash navigation', ()
 })
 
 test('shell can request only known local destinations', () => {
-  for (const path of ['/', '/apps', '/pin', '/pin#pairing', '/pin#pairing-qr', '/remote-connect', '/config', '/password', '/troubleshooting'])
+  for (const path of ['/', '/apps', '/pin', '/pin#pairing', '/pin#pairing-qr', '/pin#pairing-remote', '/remote-connect', '/config', '/password', '/troubleshooting'])
     assert.equal(isWebuiNavigationPath(path), true)
   for (const path of [
     'https://evil.example',
@@ -22,6 +22,7 @@ test('shell can request only known local destinations', () => {
     '/config/../../logout',
     '/unknown',
     '/pin#pairing?unexpected=1',
+    '/pin#pairing-remote?invite=unexpected',
     '/password#logout',
     '/password#logout-now',
     '/password?redirect=https://evil.example',

@@ -10,7 +10,15 @@ export const ENDED_REASONS = Object.freeze(['finished', 'no-request', 'host-lost
 
 // The texts of the card are the `pinEntry` section of every desktop language file (desktop/i18n/<code>.js); a test keeps them whole in all 20.
 /** The keys of that section, in the order of the files. */
-export const PIN_TEXT_KEYS = Object.freeze(['title', 'hint', 'named', 'unnamed', 'keyboardHint', 'cancel', 'preparing', 'pairing', 'done', 'wrong', 'unreachable', 'failed', 'cancelFailed', 'endedFinished', 'endedNoRequest', 'endedHostLost', 'backspace'])
+export const PIN_TEXT_KEYS = Object.freeze(['title', 'hint', 'named', 'unnamed', 'sourceLan', 'sourceOverlay', 'sourceInvite', 'sourceUnknown', 'virtualIp', 'keyboardHint', 'cancel', 'preparing', 'pairing', 'done', 'wrong', 'unreachable', 'failed', 'cancelFailed', 'endedFinished', 'endedNoRequest', 'endedHostLost', 'backspace'])
+
+export function sourceLabel(text, source) {
+  const overlay = source?.kind === 'overlay'
+  const label = overlay ? (source.invited ? text.sourceInvite : text.sourceOverlay)
+    : source?.kind === 'lan' ? text.sourceLan : text.sourceUnknown
+  const ip = source?.ip && (overlay ? text.virtualIp + ' ' + source.ip : source.ip)
+  return [label, overlay && source.provider, ip].filter(Boolean).join(' · ')
+}
 
 // Keep a PIN tied to the request the operator saw. Do not let a new
 // arrival replace a request in progress, even for the same device name.
