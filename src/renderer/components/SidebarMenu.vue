@@ -207,7 +207,7 @@ import PanelPending from './PanelPending.vue'
 import { helpUpdateView } from '../composables/helpUpdate.js'
 import { recordUpdateCheck, useUpdateCheckTime } from '../composables/useUpdateCheckTime.js'
 import { useHostReach } from '../composables/useHostReach.js'
-import { ROW_OF_ROUTE, railItems, pageItems, barItems, barCurrent } from '../composables/panelNav.js'
+import { pageSearchEntry, railItems, pageItems, barItems, barCurrent } from '../composables/panelNav.js'
 import { rtssInstalled, readRtssInstall } from '../composables/rtssInstall.js'
 import { rowKeywords, parseSettingsHash } from 'foundation-ui/settings/index.js'
 import { hasUpdate } from '../composables/updateCheckError.js'
@@ -600,7 +600,7 @@ const searchItems = computed(() => [
     .filter((id) => PAGES[id].list !== false && id !== ROUTES.RESET)
     .flatMap((id) => {
       const item = pageItems(t.value, PAGES[id].rail, runtimeView.value).find((p) => p.id === id)
-      return item ? [{ id, title: item.label, path: railLabel(PAGES[id].rail), icon: item.icon, route: id, keywords: rowKeywords(ROW_OF_ROUTE[id]) }] : []
+      return item ? [pageSearchEntry(item, railLabel(PAGES[id].rail))] : []
     }),
   // 米塔 AI is a destination of the rail (no list pane): a result of its own, and one for the settings behind the gear of its chat
   { id: ROUTES.AI_ASSISTANT, title: t.value.m3e.nav.assistant, path: t.value.m3e.nav.main, icon: 'smart_toy', route: ROUTES.AI_ASSISTANT, keywords: rowKeywords('assistant') },
