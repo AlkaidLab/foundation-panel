@@ -8,7 +8,7 @@ export const isBlank = (url) => !url || url === BLANK
 export function routeChanged({ to }, frame, { urlOf, webPathOf, routeForWebPath }) {
   const wanted = webPathOf(to)
   if (wanted) {
-    // a Web page: the frame shows it, whatever it was doing (asleep from the overview, left blank by a window that was hidden)
+    // The first Web route opens the frame if it is still blank.
     if (!isBlank(frame.url)) return null
     const path = frame.currentPath && routeForWebPath(frame.currentPath) === to ? frame.currentPath : wanted
     const url = urlOf(path)

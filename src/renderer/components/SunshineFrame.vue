@@ -33,6 +33,7 @@ import { ElMessage } from '../composables/notifyMessage.js'
 import { invoke } from '@tauri-apps/api/core'
 import { deliverPendingPanelPage } from '../composables/panelParts.js'
 import { deliverPendingStartGuide } from '../composables/startGuide.js'
+import { onPageShown } from '../composables/pageVisibility.js'
 import { sunshine } from '@/tauri-adapter.js'
 import { checkLocalProxyHealth } from '../utils/proxyHealth.js'
 import { isNativeControlPanelMessage, isTrustedNativeControlPanelMessage } from '../composables/nativeBridge.js'
@@ -42,7 +43,7 @@ import { proxyBlock } from '../composables/proxyBlock.js'
 import { createProxyGate } from '../composables/proxyGate.js'
 import { createOfflineWatch } from '../composables/offlineWatch.js'
 import { isRemoteApprovalPath, isWebuiNavigationPath } from '../composables/webuiNavigation.js'
-import { BLANK, framePageGo, routeChanged, webuiNavigated } from '../composables/frameRoute.js'
+import { BLANK, isBlank, framePageGo, routeChanged, webuiNavigated } from '../composables/frameRoute.js'
 import { webPathOf, routeForWebPath } from '../composables/useRouter.js'
 import { createReportLimiter, normalizeFrameReport } from '../composables/frameReport.js'
 import { SEARCH_INDEX } from '@settings-data'
@@ -59,8 +60,6 @@ const sunshineUrl = ref(BLANK)
 const frameKey = ref(0)
 // The Web in the frame says (once, after it mounted) that it can be told the page: from then on a request for another framed page is a message to this frame (handleWebuiNavigate), not a new address. A new frame has not said it yet.
 let frameGoReady = false
-let pairingActive = false
-watch(frameKey, () => { pairingActive = false }, { flush: 'sync' })
 watch(sunshineUrl, () => { frameKey.value++; frameGoReady = false; offlineWatch.stop() }, { flush: 'sync' })
 // A link inside a Web page moves the frame without `sunshineUrl` (the address the panel last gave it) changing. Asked later for the address it remembers (Back to the page the link was on), the same
 // value would change nothing and the frame would stay on the page the link led to, with the route and the list already on the other one. `setFrameUrl` loads it again in that case.
@@ -78,18 +77,15 @@ const sunshineIframe = ref(null)
 const sidebarMenuRef = ref(null)
 
 // State
-let pollTimer = null
 let unlistenVddSettings = null
 let messageHandler = null
-let visibilityHandlerRef = null
-let proxyBase = '' // 代理服务器基础 URL，用于恢复 iframe 到正确页面
+let proxyBase = ''
 let loadedFrameRevealTimer = null
 let awaitingAppReady = true
 let localProxyVerified = false
 let requestedWebuiPath = ''
 
 // Constants
-const POLL_INTERVAL = 3000
 const LOADED_FRAME_REVEAL_DELAY = 300
 
 const clearLoadedFrameReveal = () => {
@@ -128,10 +124,6 @@ const extractPathFromUrl = (url) => {
   } catch {
     return '/'
   }
-}
-
-const setAnimationsPaused = (paused) => {
-  document.body?.classList.toggle('paused-animations', paused)
 }
 
 const isWelcomePath = (url) => {
@@ -198,9 +190,6 @@ const handleNavigateFrame = (event) => {
   setFrameUrl(url)
 }
 
-// 窗口隐藏/最小化时的 iframe URL 保存（与 tab 切换分开追踪）
-let windowSuspendedUrl = ''
-
 // A place inside the page that is already open (/config#tab=av&focus=hevc_mode): the page is told, nothing reloads
 const settingsPlaceMessage = (path) => {
   const at = path.indexOf('#')
@@ -222,7 +211,6 @@ const handleWebuiNavigate = (path) => {
   if (!isWebuiNavigationPath(path)) return
   if (settingsPlaceMessage(path)) return
   requestedWebuiPath = path
-  windowSuspendedUrl = ''
   const next = webuiNavigated(path, { currentPath: currentPath.value, url: sunshineUrl.value }, { urlOf: frameUrlOf })
   // the frame is one document for the framed pages: it is told the page and swaps the view (nothing reloads, no cover; the Web keeps the chunks of the other pages ready)
   if (next.url && framePageGo(path, { goReady: frameGoReady, url: sunshineUrl.value, currentPath: currentPath.value })) {
@@ -309,9 +297,6 @@ const createMessageHandler = () => {
     'foundation-offline-page': (_data, event) => { if (isTrustedSunshineEvent(event)) offlineWatch.notice() },
     'webui-ready': () => { offlineWatch.stop(); finishLoading() },
     'foundation-frame-go-ready': (_data, event) => { if (isTrustedSunshineEvent(event)) frameGoReady = true },
-    'foundation-pairing-active': (data, event) => {
-      if (isTrustedSunshineEvent(event) && typeof data.active === 'boolean') pairingActive = data.active
-    },
     // errors, long frames and slow calls inside the page, written to the panel's log (frameReport.js); only the frame that is shown may say them
     'panel-frame-report': (data, event) => {
       if (!isTrustedSunshineEvent(event) || !frameLimiter.allow()) return
@@ -399,83 +384,11 @@ const createMessageHandler = () => {
   }
 }
 
+// PanelWebHost forwards visibility to the live frame. Refresh the proxy without navigating or replacing that document.
+const stopResume = onPageShown(() => {
+  if (localProxyVerified && !isBlank(sunshineUrl.value)) void refreshProxyTarget()
+})
 
-// Window state monitoring
-let visibilityGeneration = 0
-
-const setupWindowStateMonitor = async (currentWindow) => {
-  let lastMinimized = false
-  let lastHidden = false
-
-  const checkWindowStateFn = async () => {
-    try {
-      const [isMinimized, isVisible] = await Promise.all([currentWindow.isMinimized(), currentWindow.isVisible()])
-
-      if (isMinimized !== lastMinimized || !isVisible !== lastHidden) {
-        lastMinimized = isMinimized
-        lastHidden = !isVisible
-        setAnimationsPaused(isMinimized || !isVisible)
-      }
-    } catch (e) {
-      console.warn('⚠️ 检测窗口状态失败:', e)
-    }
-  }
-
-  pollTimer = setInterval(checkWindowStateFn, POLL_INTERVAL)
-  await checkWindowStateFn()
-
-  const visibilityHandler = async () => {
-    const generation = ++visibilityGeneration
-    const hidden = document.hidden
-    setAnimationsPaused(hidden)
-
-    if (hidden) {
-      // 窗口被最小化/隐藏 → 休眠 iframe（仅当 iframe 有实际内容时）
-      // A pairing sheet holds a short-lived invitation that cannot be fetched again.
-      if (!pairingActive && sunshineUrl.value && sunshineUrl.value !== 'about:blank') {
-        // 保存当前实际页面路径（而非初始 URL），恢复时能回到用户所在的页面
-        windowSuspendedUrl = proxyBase ? proxyBase + currentPath.value : sunshineUrl.value
-        // Prepare the shell while the native window is still hidden so the
-        // about:blank iframe is never exposed during the next activation.
-        beginLoading()
-        sunshineUrl.value = 'about:blank'
-        console.log('[SunshineFrame] 窗口隐藏 → iframe 休眠, saved:', windowSuspendedUrl)
-      }
-      if (pollTimer) {
-        clearInterval(pollTimer)
-        pollTimer = null
-      }
-    } else {
-      // 窗口恢复 → 唤醒 iframe（仅当是窗口隐藏导致的休眠时恢复）
-      if (windowSuspendedUrl) {
-        beginLoading()
-        try {
-          await refreshProxyTarget()
-        } catch (error) {
-          console.warn('[SunshineFrame] refresh proxy target on resume failed:', error)
-        }
-
-        // A second visibility transition may have happened while the proxy
-        // refresh was in flight. Keep the iframe asleep if we are hidden again.
-        if (generation !== visibilityGeneration || document.hidden) return
-
-        const resumeUrl = windowSuspendedUrl
-        windowSuspendedUrl = ''
-        sunshineUrl.value = resumeUrl
-        console.log('[SunshineFrame] 窗口恢复 → iframe 唤醒')
-      }
-      if (!pollTimer) {
-        pollTimer = setInterval(checkWindowStateFn, POLL_INTERVAL)
-      }
-    }
-  }
-  document.addEventListener('visibilitychange', visibilityHandler)
-  visibilityHandlerRef = visibilityHandler
-
-  return visibilityHandler
-}
-
-// Lifecycle
 // the frame follows the panel's root element: a new wallpaper colour, light or dark, the picture on or off
 let rootFollow = null
 // While the frame shows the offline page, the panel's own native probe waits for the host and tells the page when it answers; the page then returns by itself.
@@ -497,12 +410,11 @@ watch(locale, (value) => {
 const panelVisitActive = ref(false)
 let panelVisit
 onUnmounted(() => {
+  stopResume()
   panelVisit?.dispose()
   rootFollow?.stop()
   window.removeEventListener('navigate-frame', handleNavigateFrame)
   if (messageHandler) window.removeEventListener('message', messageHandler)
-  if (visibilityHandlerRef) document.removeEventListener('visibilitychange', visibilityHandlerRef)
-  if (pollTimer) clearInterval(pollTimer)
   offlineWatch.stop()
   clearLoadedFrameReveal()
   proxyGate.stop()
@@ -526,19 +438,10 @@ onMounted(async () => {
     messageHandler = createMessageHandler()
     window.addEventListener('message', messageHandler)
 
-    if (cmdLineUrl || requestedWebuiPath) {
-      const targetPath = requestedWebuiPath || extractPathFromUrl(cmdLineUrl)
-      const fullUrl = proxyBaseUrl + targetPath
-
-      if (isWelcomePath(fullUrl)) {
-        console.log('🔄 启动时检测到 welcome 页面，打开 Vue welcome 组件')
-        openWelcome()
-        sunshineUrl.value = 'about:blank'
-        currentPath.value = '/'
-        finishLoading()
-        return
-      }
-
+    const targetPath = requestedWebuiPath || (cmdLineUrl ? extractPathFromUrl(cmdLineUrl) : '')
+    const fullUrl = targetPath ? proxyBaseUrl + targetPath : ''
+    const welcomeRequested = isWelcomePath(fullUrl)
+    if (fullUrl && !welcomeRequested) {
       sunshineUrl.value = fullUrl
       currentPath.value = targetPath
     } else {
@@ -549,8 +452,6 @@ onMounted(async () => {
 
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
     const currentWindow = getCurrentWebviewWindow()
-
-    await setupWindowStateMonitor(currentWindow)
 
     unlistenVddSettings = await currentWindow.listen('open-vdd-settings', () => {
       sidebarMenuRef.value?.openVddSettings?.()
@@ -570,7 +471,11 @@ onMounted(async () => {
 
     await currentWindow.listen('open-welcome', openWelcome)
     await takePanelPage()
-    await takeStartGuide()
+    // Give the installer's explicit restart priority over the automatic first-run check.
+    if (!await takeStartGuide()) {
+      if (welcomeRequested) openWelcome()
+      else sidebarMenuRef.value?.checkGuideOnStartup?.()
+    }
     await invoke('main_panel_ready')
   } catch (error) {
     console.error('初始化失败:', error)
@@ -585,7 +490,7 @@ const onLoad = () => {
     const iframe = sunshineIframe.value
     const newUrl = iframe?.contentWindow?.location?.href
 
-    // 休眠导航到 about:blank 时不处理
+    // The frame can be blank before a Web page is requested.
     if (!newUrl || newUrl === 'about:blank') return
 
     const path = extractPathFromUrl(newUrl)
@@ -643,13 +548,4 @@ const onLoad = () => {
   opacity: 0;
 }
 
-</style>
-
-<style>
-.paused-animations *,
-.paused-animations *::before,
-.paused-animations *::after {
-  animation: none !important;
-  transition: none !important;
-}
 </style>

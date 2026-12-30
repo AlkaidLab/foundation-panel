@@ -259,7 +259,7 @@ const {
 } = useTools()
 const { runtime, refresh: refreshRuntime } = useDeviceRuntime()
 // First run: the guide opens by itself when the host has no setup and no paired client
-useGuideAutoOpen(openWelcome)
+const checkGuideOnStartup = useGuideAutoOpen(router)
 // `--start-guide`: a new key remounts the guide so it reads the cleared progress at the first step
 const guideRun = ref(0)
 const openStartGuide = () => {
@@ -404,7 +404,7 @@ watch(() => router.currentRoute.value, (route) => {
   if (path && props.webuiPath !== path && routeForWebPath(props.webuiPath) !== route) emit('webui-navigate', path)
 }, { flush: 'post', immediate: true })
 // The host (Sunshine) does not answer: the content area shows the offline state (Vivi, the actions, the countdown); the rail stays usable and the pages that
-// do not need the host (the panel's settings, 米塔 AI, help, about, the diagnostics) stay as they are. When the host is back the frame loads again.
+// do not need the host (the panel's settings, 米塔 AI, help, about, the diagnostics) stay as they are. Only the proxy's offline page needs to reload.
 // The probe is made by the panel's own process (sunshine.probeHost), not by a fetch of this window: at a start the window's connections to the proxy are taken by the pages' first requests,
 // and a probe queued behind them made a host that answers in milliseconds look silent.
 // While the window is still connecting (it opened with the computer, the host may be seconds from its first answer: a cold host answered in 2.5 to 4 s on a freshly started VM) a probe waits longer.
@@ -426,7 +426,7 @@ const hostConn = useHostConnection({
   probe: probeHost,
   restartService: () => tools.restartSunshineService(restartAck),
   restartUser: () => tools.restartSunshineInUserMode(restartAck),
-  onRecovered: () => { for (const frame of document.querySelectorAll('iframe')) { const src = frame.src; frame.src = src } },
+  onRecovered: () => postToFrame(sunshineFrame(), { type: 'foundation-offline-host-up' }),
   facts: () => tools.getHostFacts(),
   onLost: (event) => reportHostStopWithDiagnostics(event, reportHostStop),
   // the process runs and has not answered for 30 s: the same dialog in its hung variant 「Sunshine 没有响应」 (继续等待 or 重启); it closes by itself when the host answers again
@@ -1005,7 +1005,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', checkSharedFolders)
 })
 defineExpose({
-  openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, openPanelPage, openStartGuide,
+  openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, openPanelPage, openStartGuide, checkGuideOnStartup,
   goHome, checkForUpdates: handleCheckForUpdates, router, followFrame,
 })
 </script>

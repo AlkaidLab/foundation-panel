@@ -7,6 +7,15 @@ const frame = fs.readFileSync(new URL('../components/SunshineFrame.vue', import.
 const shell = fs.readFileSync(new URL('../components/SidebarMenu.vue', import.meta.url), 'utf8')
 const inject = fs.readFileSync(new URL('../../../src-tauri/inject-script.js', import.meta.url), 'utf8')
 
+test('visibility and host recovery never replace the live Web UI', () => {
+  assert.doesNotMatch(frame, /windowSuspendedUrl|visibilityGeneration|pairingActive|visibilitychange/)
+  const resume = frame.match(/onPageShown\(\(\) => \{([\s\S]*?)\n\}\)/)?.[1]
+  assert.match(resume, /refreshProxyTarget\(\)/)
+  assert.doesNotMatch(resume, /sunshineUrl\.value\s*=|frameKey|setFrameUrl|beginLoading/)
+  assert.match(shell, /onRecovered: \(\) => postToFrame\(sunshineFrame\(\), \{ type: 'foundation-offline-host-up' \}\)/)
+  assert.doesNotMatch(shell, /frame\.src\s*=/)
+})
+
 test('every address the frame reports (a loaded document, a link, a hash) is handed to the shell, which makes the route follow it', () => {
   const pathUpdate = frame.slice(frame.indexOf("'path-update'"), frame.indexOf("'navigation-start'"))
   assert.match(pathUpdate, /currentPath\.value = data\.path/)
