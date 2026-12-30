@@ -59,6 +59,8 @@ const sunshineUrl = ref(BLANK)
 const frameKey = ref(0)
 // The Web in the frame says (once, after it mounted) that it can be told the page: from then on a request for another framed page is a message to this frame (handleWebuiNavigate), not a new address. A new frame has not said it yet.
 let frameGoReady = false
+let pairingActive = false
+watch(frameKey, () => { pairingActive = false }, { flush: 'sync' })
 watch(sunshineUrl, () => { frameKey.value++; frameGoReady = false; offlineWatch.stop() }, { flush: 'sync' })
 // A link inside a Web page moves the frame without `sunshineUrl` (the address the panel last gave it) changing. Asked later for the address it remembers (Back to the page the link was on), the same
 // value would change nothing and the frame would stay on the page the link led to, with the route and the list already on the other one. `setFrameUrl` loads it again in that case.
@@ -307,6 +309,9 @@ const createMessageHandler = () => {
     'foundation-offline-page': (_data, event) => { if (isTrustedSunshineEvent(event)) offlineWatch.notice() },
     'webui-ready': () => { offlineWatch.stop(); finishLoading() },
     'foundation-frame-go-ready': (_data, event) => { if (isTrustedSunshineEvent(event)) frameGoReady = true },
+    'foundation-pairing-active': (data, event) => {
+      if (isTrustedSunshineEvent(event) && typeof data.active === 'boolean') pairingActive = data.active
+    },
     // errors, long frames and slow calls inside the page, written to the panel's log (frameReport.js); only the frame that is shown may say them
     'panel-frame-report': (data, event) => {
       if (!isTrustedSunshineEvent(event) || !frameLimiter.allow()) return
@@ -426,7 +431,8 @@ const setupWindowStateMonitor = async (currentWindow) => {
 
     if (hidden) {
       // 窗口被最小化/隐藏 → 休眠 iframe（仅当 iframe 有实际内容时）
-      if (sunshineUrl.value && sunshineUrl.value !== 'about:blank') {
+      // A pairing sheet holds a short-lived invitation that cannot be fetched again.
+      if (!pairingActive && sunshineUrl.value && sunshineUrl.value !== 'about:blank') {
         // 保存当前实际页面路径（而非初始 URL），恢复时能回到用户所在的页面
         windowSuspendedUrl = proxyBase ? proxyBase + currentPath.value : sunshineUrl.value
         // Prepare the shell while the native window is still hidden so the
