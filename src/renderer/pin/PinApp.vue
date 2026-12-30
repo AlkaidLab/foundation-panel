@@ -2,7 +2,7 @@
 // The full-screen PIN entry (src-tauri/src/pin_window.rs): a dimmed, transparent window over the display with one card: who asks, the keypad, Cancel.
 // Keyboard (digits, Backspace, Esc), touch and mouse press the keypad's own buttons; a controller moves over them (d-pad or left stick, A presses, B cancels).
 // The host closes the window when the pairing is over (`pin-pairing-ended`); the page says so first.
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -12,6 +12,7 @@ import MButton from 'foundation-ui/vue/MButton.vue'
 import { useI18n } from '../desktop/i18n/index.js'
 import { documentLang } from '../desktop/i18n/merge.js'
 import {
+  consentInvite,
   CLOSE_AFTER_ENDED_MS, CLOSE_AFTER_SUCCESS_MS, PAD_CELLS, PIN_LENGTH, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, movePad, padEdges, pendingTarget, sourceLabel, stickDirection,
 } from './pinFlow.js'
 
@@ -61,6 +62,8 @@ const padCursor = ref(null)
 const root = ref(null)
 
 const selected = computed(() => requests.value.find(row => row.id === requestId.value))
+const invite = computed(() => consentInvite(selected.value))
+const consentButton = () => root.value?.querySelector('.pin-consent')
 const heading = computed(() => headingFor(text.value, clientName.value))
 const locked = computed(() => phase.value !== 'ready' || (inPanel() && !requestId.value))
 const noticeText = computed(() => (phase.value === 'preparing' ? text.value.preparing : phase.value === 'submitting' ? text.value.pairing : notice.value.key ? text.value[notice.value.key] : ''))
@@ -146,7 +149,15 @@ async function waitForProxy() {
   return null
 }
 
-async function submit(code) {
+async function completePin(code) {
+  if (!invite.value) return submit(code)
+  padCursor.value = null
+  await nextTick()
+  consentButton()?.focus()
+}
+
+async function submit(code, approveInvite) {
+  if (approveInvite !== invite.value) return
   if (locked.value || code.length !== PIN_LENGTH) return
   const id = requestId.value
   const name = clientName.value || DEFAULT_NAME
@@ -163,7 +174,7 @@ async function submit(code) {
     const response = await fetch(`${proxy.value}/api/pin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: code, name, id }),
+      body: JSON.stringify({ pin: code, name, id, approveInvite }),
       signal: controller.signal,
     })
     clearTimeout(timer)
@@ -202,6 +213,17 @@ function showCursor(cell) {
 function onPad(action) {
   if (action === 'cancel') return cancel()
   if (phase.value !== 'ready') return
+  if (invite.value && document.activeElement === consentButton()) {
+    if (action === 'press') return consentButton().click()
+    showCursor([3, 0])
+    keyButtons()[padCursor.value]?.focus()
+    return
+  }
+  if (invite.value && pin.value.length === PIN_LENGTH && action === 'down' && cursor?.[0] === 3) {
+    padCursor.value = null
+    consentButton()?.focus()
+    return
+  }
   if (showSelector.value && (picking.value || (action === 'up' && cursor?.[0] === 0))) {
     const select = targetSelect.value
     if (!select) return
@@ -255,7 +277,7 @@ const onKey = (event) => {
     const index = keyButtons().indexOf(event.target)
     if (index >= 0) cursor = PAD_CELLS[index]
     onPad(direction)
-    if (!picking.value) keyButtons()[padCursor.value]?.focus()
+    if (!picking.value && padCursor.value != null) keyButtons()[padCursor.value]?.focus()
   } else if (event.key === 'Enter' && cursor && !event.target?.closest?.('button')) {
     event.preventDefault()
     if (!event.repeat) onPad('press')
@@ -334,7 +356,7 @@ onBeforeUnmount(() => {
           <option v-for="row in requests" :key="row.id" :value="row.id">{{ row.device_name }} · {{ row.id.slice(0, 6) }} · {{ sourceLabel(text, row.source) }}</option>
         </select>
         <p v-if="selected" class="pin-hint" data-redact="client"><bdi>{{ sourceLabel(text, selected.source) }}</bdi></p>
-        <p class="pin-hint">{{ text.hint }}</p>
+        <p class="pin-hint">{{ invite ? text.remoteConsent : text.hint }}</p>
       </header>
       <MPinPad
         v-model="pin"
@@ -344,12 +366,14 @@ onBeforeUnmount(() => {
         :label="text.title"
         :backspace-label="text.backspace"
         :data-cursor="padCursor"
-        @complete="submit"
+        @complete="completePin"
       />
       <p class="pin-notice" :class="`is-${notice.kind || 'idle'}`" role="status" aria-live="polite">{{ noticeText }}</p>
       <footer class="pin-foot" :class="{ 'is-quiet': phase === 'done' }">
         <MButton v-if="notice.key === 'cancelFailed'" variant="text" :disabled="busy" @click="closeWindow">{{ t.windowActions.close }}</MButton>
         <MButton variant="text" :disabled="busy" @click="cancel">{{ text.cancel }}</MButton>
+        <MButton v-if="invite" class="pin-consent" :disabled="locked || pin.length !== PIN_LENGTH"
+          @keydown.enter="$event.repeat && $event.preventDefault()" @click="submit(pin, invite)">{{ text.remotePair }}</MButton>
       </footer>
       <p v-if="keyboardHint && !touchOnly" class="pin-keys" :class="{ 'is-quiet': phase === 'done' }">{{ keyboardHint }}</p>
     </main>
@@ -391,7 +415,8 @@ onBeforeUnmount(() => {
 .pin-notice { min-height: 20px; margin: 0; font: 500 14px/20px var(--md-ref-typeface-plain, inherit); text-align: center; color: var(--md-sys-color-on-surface-variant); }
 .pin-notice.is-error { color: var(--md-sys-color-error); }
 .pin-notice.is-ok { color: var(--md-sys-color-primary); }
-.pin-foot { display: flex; justify-content: center; }
+.pin-foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.pin-consent { white-space: normal; height: auto; min-height: 44px; text-wrap: balance; }
 /* a pairing that worked closes by itself: Cancel keeps its place and goes */
 .pin-foot.is-quiet { visibility: hidden; }
 /* the controller's cursor: the key it is on (the nth key of the pad) */

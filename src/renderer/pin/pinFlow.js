@@ -10,7 +10,12 @@ export const ENDED_REASONS = Object.freeze(['finished', 'no-request', 'host-lost
 
 // The texts of the card are the `pinEntry` section of every desktop language file (desktop/i18n/<code>.js); a test keeps them whole in all 20.
 /** The keys of that section, in the order of the files. */
-export const PIN_TEXT_KEYS = Object.freeze(['title', 'hint', 'named', 'unnamed', 'sourceLan', 'sourceOverlay', 'sourceInvite', 'sourceUnknown', 'virtualIp', 'keyboardHint', 'cancel', 'preparing', 'pairing', 'done', 'wrong', 'unreachable', 'failed', 'cancelFailed', 'endedFinished', 'endedNoRequest', 'endedHostLost', 'backspace'])
+export const PIN_TEXT_KEYS = Object.freeze(['title', 'hint', 'named', 'unnamed', 'sourceLan', 'sourceOverlay', 'sourceInvite', 'remoteConsent', 'remotePair', 'sourceUnknown', 'virtualIp', 'keyboardHint', 'cancel', 'preparing', 'pairing', 'done', 'wrong', 'unreachable', 'failed', 'cancelFailed', 'endedFinished', 'endedNoRequest', 'endedHostLost', 'backspace'])
+
+export function consentInvite(request) {
+  return request?.source?.kind === 'overlay' && request.source.invited && /^[0-9a-f]{64}$/.test(request.invite_id)
+    ? request.invite_id : undefined
+}
 
 export function sourceLabel(text, source) {
   const overlay = source?.kind === 'overlay'

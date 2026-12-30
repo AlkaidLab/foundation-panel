@@ -4,12 +4,22 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
+  consentInvite,
   ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, sourceLabel, stickDirection,
 } from './pinFlow.js'
 import { en } from '../desktop/i18n/en.js'
 import { zh } from '../desktop/i18n/zh.js'
 
 const MESSAGES = { en: en.pinEntry, zh: zh.pinEntry }
+
+test('only an invited tunnel request with its local panel ID offers combined consent', () => {
+  const invite_id = 'a'.repeat(64)
+  const source = { kind: 'overlay', invited: true }
+  assert.equal(consentInvite({ source, invite_id }), invite_id)
+  assert.equal(consentInvite({ source }), undefined)
+  assert.equal(consentInvite({ source: { kind: 'lan' }, invite_id }), undefined)
+  assert.equal(consentInvite({ source: { kind: 'overlay', invited: false }, invite_id }), undefined)
+})
 
 const here = dirname(fileURLToPath(import.meta.url))
 const source = (...parts) => readFileSync(join(here, ...parts), 'utf8')

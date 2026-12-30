@@ -652,7 +652,15 @@ const connect = useConnectDialog({
 // a device waits for its PIN: the prompt comes forward on any page (the host's long poll through the proxy, docs/api/pairing-pending.md); the native notification and the tray are the host tray's own
 const failing = (r) => Object.assign(new Error(`HTTP ${r.status}`), { status: r.status })
 const pairingApi = {
-  getJson: async (path) => { const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''); const r = await fetch(`${base}${path}`); if (!r.ok) throw failing(r); return r.json() },
+  getJson: async (path) => {
+    const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, '')
+    const r = await fetch(`${base}${path}`)
+    if (!r.ok) throw failing(r)
+    const data = await r.json()
+    // The invitation sheet owns the explicit remote grant. Never cover it with a PIN-only prompt.
+    if (Array.isArray(data.requests)) data.requests = data.requests.filter(row => !row.invite_id)
+    return data
+  },
   postJson: async (path, body) => { const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''); const r = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw failing(r); return r.json() },
   delete: async (path) => { const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''); const r = await fetch(`${base}${path}`, { method: 'DELETE' }); if (!r.ok) throw failing(r); return r.json() },
 }
