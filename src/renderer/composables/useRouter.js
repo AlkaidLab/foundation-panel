@@ -218,6 +218,8 @@ export function useRouter() {
   // opts.root: the page of a push route (关于) as a first-level page, from the rail's footer: no back arrow
   const navigate = (name, params, opts) => {
     const to = ALIAS[name] || name
+    // Pushing the guide again gives the form a new key. Only --start-guide restarts it (SidebarMenu.guideRun).
+    if (to === ROUTES.WELCOME && stack.current.value === to) return
     if (CATEGORY[to]) return stack.selectRail(CATEGORY[to])
     if (!PAGES[to]) { console.warn(`route ${name} does not exist`); return }
     stack.go(to, params, opts)

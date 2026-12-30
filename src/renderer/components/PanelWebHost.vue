@@ -60,7 +60,7 @@ const cover = () => {
 // The frame is shown when its page says that it has painted its first frame (`panel-painted`, sent by the script the proxy puts into every page): the load event comes
 // 50 to 100 ms before that, and a frame shown at load showed 4 to 6 frames with nothing in them. Where no such message comes (a page the proxy does not change) the load
 // event shows the frame after a longer settle.
-const syncVisibility = () => postToFrame(frameEl(), { type: 'foundation-frame-visible', visible: !!props.page })
+const syncVisibility = () => postToFrame(frameEl(), { type: 'foundation-frame-visible', visible: !!props.page && !document.hidden })
 const onLoad = (event) => {
   if (event.target !== frameEl() || !syncVisibility() || (!waitLoad && !covered.value)) return
   clearTimeout(settle)
@@ -94,6 +94,8 @@ const onMessage = (event) => {
 onMounted(() => {
   host.value.addEventListener('load', onLoad, true)
   window.addEventListener('message', onMessage)
+  document.addEventListener('visibilitychange', syncVisibility)
+  syncVisibility()
   // a frame whose address changes is a new element (SunshineFrame: a frame that navigates adds a history entry), so a frame that comes in counts like a changed `src`
   observer = new MutationObserver((records) => {
     if (!records.some((r) => r.type === 'attributes' || [...r.addedNodes].some((n) => n.tagName === 'IFRAME'))) return
@@ -113,7 +115,16 @@ watch(() => props.page, (page) => {
   clearTimeout(settle)
   settle = setTimeout(() => { if (!waitLoad) uncover('settle') }, 320)
 })
-onBeforeUnmount(() => { host.value?.removeEventListener('load', onLoad, true); window.removeEventListener('message', onMessage); observer?.disconnect(); clearTimeout(settle); clearTimeout(ceiling); clearTimeout(enterTimer) })
+onBeforeUnmount(() => {
+  host.value?.removeEventListener('load', onLoad, true)
+  window.removeEventListener('message', onMessage)
+  document.removeEventListener('visibilitychange', syncVisibility)
+  observer?.disconnect()
+  clearTimeout(settle)
+  clearTimeout(ceiling)
+  clearTimeout(veilTimer)
+  clearTimeout(enterTimer)
+})
 </script>
 
 <template>
