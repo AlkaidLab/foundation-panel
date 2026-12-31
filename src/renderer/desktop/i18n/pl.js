@@ -2217,6 +2217,9 @@ export const pl = {
     enabled: "Włączone",
     disabled: "Niepełnosprawny",
     modelConfig: "Konfiguracja modelu",
+    connection: "Połączenie",
+    apiProtocol: "Protokół API",
+    customProvider: "Mita / Niestandardowy",
     provider: "AI Dostawca",
     apiUrl: "API Adres URL",
     apiKey: "Klucz API",
@@ -2278,6 +2281,7 @@ export const pl = {
     },
     runtime: {
       configSaved: "Konfiguracja została zapisana i zsynchronizowana z usługą",
+      configSaveFailed: "Nie udało się zapisać ustawień AI",
       modelsFetched: "Pobrano {count} dostępnych modeli",
       apiKeyRequired: "Najpierw wprowadź klucz API",
       apiKeyCleared: "Klucz API został usunięty z bezpiecznego magazynu",

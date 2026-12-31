@@ -2217,6 +2217,9 @@ export const cs = {
     enabled: "Povoleno",
     disabled: "Zakázáno",
     modelConfig: "Konfigurace modelu",
+    connection: "Připojení",
+    apiProtocol: "Protokol API",
+    customProvider: "Mita / Vlastní",
     provider: "AI Poskytovatel",
     apiUrl: "API URL",
     apiKey: "Klíč API",
@@ -2278,6 +2281,7 @@ export const cs = {
     },
     runtime: {
       configSaved: "Konfigurace uložena a synchronizována se službou",
+      configSaveFailed: "Nastavení AI se nepodařilo uložit",
       modelsFetched: "Načteno {count} dostupných modelů",
       apiKeyRequired: "Nejprve prosím zadejte klíč API",
       apiKeyCleared: "Klíč API byl odstraněn ze zabezpečeného úložiště",

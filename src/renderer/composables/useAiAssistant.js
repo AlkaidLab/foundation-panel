@@ -310,12 +310,14 @@ export function useAiAssistant() {
       })
       const result = await resp.json().catch(() => ({}))
       if (!resp.ok || result.status === 'error') {
-        throw new Error(result.error || `Failed to save AI configuration (${resp.status})`)
+        throw new Error(result.error || `HTTP ${resp.status}`)
       }
       config.apiKeyConfigured = Boolean(result.apiKeyConfigured)
       if (replacementKey && config.apiKey === replacementKey) config.apiKey = ''
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
       return result
+    }).catch((error) => {
+      throw new Error(`${ui().configSaveFailed}: ${error.message}`, { cause: error })
     })
   }
 
@@ -334,7 +336,7 @@ export function useAiAssistant() {
         })
         const result = await resp.json().catch(() => ({}))
         if (!resp.ok || result.status === 'error') {
-          throw new Error(result.error || `Failed to clear API key (${resp.status})`)
+          throw new Error(result.error || `HTTP ${resp.status}`)
         }
       })
       config.apiKey = ''
