@@ -1,8 +1,8 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
-import { appendTail, createLogByteDecoder, decodeLogBytes, findSessions, parseLog, sessionSummary } from 'foundation-ui/diagnostics'
+import { createLogTail, decodeLogBytes, findSessions, parseLog, sessionSummary } from 'foundation-ui/diagnostics'
 import { sunshine } from '../tauri-adapter.js'
-import { combineDiagnosticsRecords } from './diagnosticsRecords.js'
+import { createDiagnosticsRecords } from './diagnosticsRecords.js'
 import { SAVE_CANCELLED, saveThroughDialog } from '../shared/saveDialog.js'
 import { setVisibleInterval, clearVisibleInterval } from './pageVisibility.js'
 
@@ -32,45 +32,47 @@ export async function saveBundle(name, bytes) {
 /** `status` = { usb, dualsense, mic, vdd } readers (cached status of the device hub) for the devices part of the bundle. */
 export function useDiagnostics({ update, devices = async () => ({}) } = {}) {
   const text = ref('')
-  const panelEntries = ref([])
+  const panelEntries = shallowRef([])
   const live = ref(true)
   const config = ref(null)
   const system = ref(null)
   const gpus = ref([])
   const liveSession = ref(null)
   const clientNames = ref([])
-  let offset = 0
-  let reading = false
+  let readingPanel = false
+  let readingHost = false
+  let revision = null
   let timer = 0
-  let logBytes = createLogByteDecoder()
+  const combineDiagnosticsRecords = createDiagnosticsRecords()
+  const readTail = createLogTail(async (_offset, headers) => fetch(`${await proxy()}/api/logs`, {
+    headers, signal: AbortSignal.timeout(6000),
+  }), { max: 1024 * 1024 })
 
   // One viewer, two sources: the host's text log and the panel's own LogEntry
-  // list from get_all_logs. Both become the same records; source.id keeps the
+  // list from get_logs_if_changed. Both become the same records; source.id keeps the
   // two apart for the filter.
   const records = computed(() => combineDiagnosticsRecords(text.value, panelEntries.value))
 
-  const readLogChunk = async (response, { final = false } = {}) => {
-    if (typeof response.arrayBuffer !== 'function') return response.text()
-    return logBytes.push(new Uint8Array(await response.arrayBuffer()), { final })
-  }
-
-  async function refresh() {
-    if (reading) return
-    reading = true
+  async function refreshPanel() {
+    if (readingPanel) return
+    readingPanel = true
     try {
-      panelEntries.value = (await safe(() => invoke('get_all_logs'), [])) || []
-      const response = await fetch(`${await proxy()}/api/logs`, { headers: { 'X-Log-Offset': String(offset) }, signal: AbortSignal.timeout(6000) })
-      if (response.status === 304) return
-      if (!response.ok) return
-      const size = Number.parseInt(response.headers.get('X-Log-Size') || '0', 10)
-      const incremental = (response.headers.get('X-Log-Range') || '').trim().toLowerCase() === 'incremental'
-      if (!incremental) logBytes = createLogByteDecoder()
-      const chunk = await readLogChunk(response, { final: !incremental })
-      if (incremental && !chunk) { offset = Number.isNaN(size) ? offset : size; return }
-      text.value = appendTail(text.value, chunk, { incremental })
-      offset = Number.isNaN(size) || size < 0 ? 0 : size
-    } catch { /* the viewer keeps what it has */ } finally { reading = false }
+      const snapshot = await safe(() => invoke('get_logs_if_changed', { since: revision }))
+      if (snapshot) {
+        revision = snapshot[0]
+        panelEntries.value = snapshot[1]
+      }
+    } finally { readingPanel = false }
   }
+  async function refreshHost() {
+    if (readingHost) return
+    readingHost = true
+    try {
+      const tail = await safe(readTail)
+      if (typeof tail === 'string') text.value = tail
+    } finally { readingHost = false }
+  }
+  const refresh = () => Promise.all([refreshPanel(), refreshHost()])
   async function pollLive() {
     liveSession.value = (await safe(async () => (await getJson('/api/runtime/sessions'))?.sessions?.[0], null)) || null
   }

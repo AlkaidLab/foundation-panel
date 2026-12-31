@@ -3,7 +3,7 @@ import test from 'node:test'
 import { framedMove } from './frameFollow.js'
 
 // the answers of the panel's real tables (useRouter.js routeForWebPath / routeOfPlace) for the pages that matter here
-const PATHS = { '/pin': 'web-clients', '/clients': 'web-clients', '/apps': 'web-apps', '/downloads': 'web-downloads', '/password': 'web-password', '/troubleshooting': 'diagnostics', '/diagnostics': 'diagnostics', '/dualsense': 'gamepad', '/': 'home', '/config': 'web-config' }
+const PATHS = { '/pin': 'web-clients', '/clients': 'web-clients', '/remote-connect': 'web-remote-connect', '/apps': 'web-apps', '/downloads': 'web-downloads', '/password': 'web-password', '/troubleshooting': 'diagnostics', '/diagnostics': 'diagnostics', '/dualsense': 'gamepad', '/': 'home', '/config': 'web-config' }
 const PLACES = { 'display:output': 'web-display-output', 'display:modes': 'web-display-modes', 'display:encoders': 'web-display-encoders', 'audio:sound': 'web-audio-sound', 'input:gamepad': 'gamepad' }
 const parseHash = (hash) => { const q = new URLSearchParams(String(hash).replace(/^#/, '')); return q.get('tab') ? { tab: q.get('tab'), ...(q.get('sub') ? { sub: q.get('sub') } : {}), ...(q.get('focus') ? { focus: q.get('focus') } : {}) } : (hash === '#bind_address' ? { tab: 'network', focus: 'bind_address' } : null) }
 const deps = {
@@ -13,6 +13,10 @@ const deps = {
   routeForWebPath: (path) => PATHS[String(path).split(/[?#]/, 1)[0].replace(/\.html$/, '').replace(/\/$/, '') || '/'] || 'home',
 }
 const move = (path, route, params) => framedMove(path, { route, params }, deps)
+
+test('the remote connection page follows the Web UI page in the panel sidebar', () => {
+  assert.deepEqual(move('/remote-connect', 'web-clients'), { route: 'web-remote-connect', params: undefined })
+})
 
 test('a link in 网络 settings to the client list: the panel follows to 客户端', () => {
   assert.deepEqual(move('/pin#client-list', 'web-config', { tab: 'network' }), { route: 'web-clients', params: undefined })

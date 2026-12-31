@@ -145,23 +145,7 @@ export async function getAppsContext() {
   }
 }
 
-/**
- * 从 AI 回复中解析 JSON 操作指令
- * @returns {object|null} 解析出的操作对象，或 null
- */
-export function parseAction(message) {
-  try {
-    const jsonMatch = message.match(/```json\s*([\s\S]*?)\s*```/) || message.match(/(\{[\s\S]*"action"[\s\S]*\})/)
-    if (!jsonMatch) return null
-
-    const action = JSON.parse(jsonMatch[1])
-    const validActions = ['add_menu_cmd', 'add_prep_cmd', 'modify_config', 'enhance_apps']
-    if (validActions.includes(action.action)) return action
-    return null
-  } catch {
-    return null
-  }
-}
+export { parseAction } from './aiMessage.js'
 
 /**
  * 执行 AI 建议的操作

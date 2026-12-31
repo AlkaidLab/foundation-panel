@@ -2,6 +2,7 @@ export const WEBUI_PAGES = Object.freeze([
   { id: 'overview', path: '/', label: 'overview' },
   { id: 'downloads', path: '/downloads', label: 'clientDownloads' },
   { id: 'pairing', path: '/pin', label: 'clientPairing' },
+  { id: 'remote-connect', path: '/remote-connect', label: 'remoteConnect' },
   { id: 'apps', path: '/apps', label: 'applications' },
   { id: 'stream-settings', path: '/config', label: 'streamSettings' },
 ])
@@ -32,7 +33,11 @@ export function isWebuiNavigationPath(path) {
     WEBUI_PAGES.some((page) => page.path === path) ||
     (typeof path === 'string' && CONFIG_PLACE.test(path)) ||
     isRemoteApprovalPath(path) ||
+    path === '/pin#pairing' ||
+    path === '/pin#pairing-qr' ||
+    path === '/pin#pairing-remote' ||
     path === '/password' ||
+    path === '/remote-connect' ||
     path === '/troubleshooting'
   )
 }

@@ -25,24 +25,35 @@ export function createSurfaceReporter({ read, send, schedule }) {
       cancel = schedule(run)
     },
     flush: run,
+    stop() { cancel?.(); cancel = null },
   }
 }
 
-function rgbOfSurface(doc) {
+function surfaceReader(doc) {
+  // Keep a non-layout probe. A root attribute change often leaves the colour
+  // alone, so the canvas readback is needed only for a new computed colour.
   const probe = doc.createElement('i')
-  probe.style.cssText = 'position:fixed;width:0;height:0;pointer-events:none;background-color:var(--md-sys-color-surface)'
+  probe.style.cssText = 'position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;background-color:var(--md-sys-color-surface)'
+  probe.setAttribute('aria-hidden', 'true')
   doc.body.appendChild(probe)
-  const css = doc.defaultView.getComputedStyle(probe).backgroundColor
-  probe.remove()
   const canvas = doc.createElement('canvas')
   canvas.width = canvas.height = 1
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return null
-  ctx.clearRect(0, 0, 1, 1)
-  ctx.fillStyle = css
-  ctx.fillRect(0, 0, 1, 1)
-  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-  return a === 255 ? [r, g, b] : null
+  let previous
+  return {
+    remove: () => probe.remove(),
+    read() {
+      if (!ctx) return null
+      const css = doc.defaultView.getComputedStyle(probe).backgroundColor
+      if (css === previous) return null
+      previous = css
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillStyle = css
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+      return a === 255 ? [r, g, b] : null
+    },
+  }
 }
 
 /** Starts reporting the document's surface colour; `invoke` is Tauri's invoke. Returns a stop function. */
@@ -51,13 +62,14 @@ export function followPanelSurface(invoke, doc = document) {
     const id = setTimeout(fn, 200)
     return () => clearTimeout(id)
   }
+  const surface = surfaceReader(doc)
   const reporter = createSurfaceReporter({
-    read: () => rgbOfSurface(doc),
+    read: surface.read,
     send: ([r, g, b]) => invoke('panel_set_surface', { r, g, b }).catch(() => {}),
     schedule: idle,
   })
   const observer = new MutationObserver(() => reporter.request())
   observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-bs-theme'] })
   reporter.request()
-  return () => observer.disconnect()
+  return () => { observer.disconnect(); reporter.stop(); surface.remove() }
 }

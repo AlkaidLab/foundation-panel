@@ -4,7 +4,7 @@
 // The route tables are passed in (`routeForWebPath`, `routeOfPlace`, `parseHash`): the module itself needs no bundler, so the rules can be tested with the real tables' answers.
 
 // the Web pages the panel has a place for; any other address of the frame (login, welcome, a download) is not a move of the panel
-const KNOWN = [/^\/(?:pin|clients)$/, /^\/apps$/, /^\/config$/, /^\/downloads$/, /^\/password$/, /^\/(?:troubleshooting|diagnostics)$/, /^\/dualsense$/, /^\/(?:index)?$/]
+const KNOWN = [/^\/(?:pin|clients)$/, /^\/remote-connect$/, /^\/apps$/, /^\/config$/, /^\/downloads$/, /^\/password$/, /^\/(?:troubleshooting|diagnostics)$/, /^\/dualsense$/, /^\/(?:index)?$/]
 const pathnameOf = (path) => String(path || '').split(/[?#]/, 1)[0].replace(/\.html$/, '').replace(/\/+$/, '') || '/'
 
 /**

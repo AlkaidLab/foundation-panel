@@ -2,7 +2,7 @@
   <MPage :title="text.title">
     <div class="m-stream-timer" :style="{ '--stream-timer-scale': scale }" role="timer" aria-live="off" :aria-label="`${date} ${time}`">
       <div class="m-stream-timer__face">
-        <MClockDial :at="at" :size="260" />
+        <MClockDial sweep :at="at" :size="260" />
         <div class="m-stream-timer__read">
           <strong>{{ time }}</strong>
           <span>{{ date }}</span>
@@ -17,27 +17,19 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { MClockDial, MGroup, MItem, MPage, MSliderItem } from 'foundation-ui/vue'
+import { computed, ref } from 'vue'
+import { MClockDial, MGroup, MItem, MPage, MSliderItem, useStreamClock } from 'foundation-ui/vue'
 import { useI18n } from '../../desktop/i18n/index.js'
 
-// 串流计时器: a Material clock (dial, time, date) whose size the person sets. The dial sweeps on animation frames while the page is visible; with 动画 减少 it ticks once a second.
+// 串流计时器: a Material clock (dial, time, date) whose size the person sets. CSS sweeps the seconds hand; with 动画 减少 it ticks once a second.
 const MIN_PERCENT = 60
 const MAX_PERCENT = 140
 const STEP_PERCENT = 20
 const { t, locale } = useI18n()
 const text = computed(() => ({ title: t.value.sidebar.streamTimer, scale: t.value.timer.scale, reset: t.value.timer.reset }))
-const at = ref(Date.now())
 const percent = ref(100)
 const scale = computed(() => percent.value / 100)
-let raf = 0
-const tick = () => { at.value = Date.now(); raf = requestAnimationFrame(tick) }
-const loc = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en'))
-const time = computed(() => new Intl.DateTimeFormat(loc.value, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(at.value))
-const date = computed(() => new Intl.DateTimeFormat(loc.value, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(at.value))
-const onVisible = () => { cancelAnimationFrame(raf); raf = 0; if (!document.hidden) raf = requestAnimationFrame(tick) }
-onMounted(() => { raf = requestAnimationFrame(tick); document.addEventListener('visibilitychange', onVisible) })
-onBeforeUnmount(() => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisible) })
+const { at, time, date } = useStreamClock(computed(() => locale.value === 'zh' ? 'zh-CN' : 'en'))
 </script>
 
 <style scoped>

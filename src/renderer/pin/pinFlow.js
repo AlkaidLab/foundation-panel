@@ -10,7 +10,33 @@ export const ENDED_REASONS = Object.freeze(['finished', 'no-request', 'host-lost
 
 // The texts of the card are the `pinEntry` section of every desktop language file (desktop/i18n/<code>.js); a test keeps them whole in all 20.
 /** The keys of that section, in the order of the files. */
-export const PIN_TEXT_KEYS = Object.freeze(['title', 'hint', 'named', 'unnamed', 'keyboardHint', 'cancel', 'preparing', 'pairing', 'done', 'wrong', 'unreachable', 'failed', 'endedFinished', 'endedNoRequest', 'endedHostLost', 'backspace'])
+export const PIN_TEXT_KEYS = Object.freeze(['title', 'hint', 'named', 'unnamed', 'sourceLan', 'sourceOverlay', 'sourceInvite', 'remoteConsent', 'remotePair', 'sourceUnknown', 'virtualIp', 'keyboardHint', 'cancel', 'preparing', 'pairing', 'done', 'wrong', 'unreachable', 'failed', 'cancelFailed', 'endedFinished', 'endedNoRequest', 'endedHostLost', 'backspace'])
+
+export function consentInvite(request) {
+  return request?.source?.kind === 'overlay' && request.source.invited && /^[0-9a-f]{64}$/.test(request.invite_id)
+    ? request.invite_id : undefined
+}
+
+export function sourceLabel(text, source) {
+  const overlay = source?.kind === 'overlay'
+  const label = overlay ? (source.invited ? text.sourceInvite : text.sourceOverlay)
+    : source?.kind === 'lan' ? text.sourceLan : text.sourceUnknown
+  const ip = source?.ip && (overlay ? text.virtualIp + ' ' + source.ip : source.ip)
+  return [label, overlay && source.provider, ip].filter(Boolean).join(' · ')
+}
+
+// Keep a PIN tied to the request the operator saw. Do not let a new
+// arrival replace a request in progress, even for the same device name.
+export function pendingTarget(list, selectedId, picking = false) {
+  if (picking) return null
+  if (selectedId) return list.find(row => row.id === selectedId) ?? null
+  return list.length === 1 ? list[0] : null
+}
+
+export function cancellationConfirmed(status, body) {
+  if (status === 404) return body?.error === 'pending pairing request not found'
+  return status >= 200 && status < 300 && body?.status === true
+}
 
 /** The heading: the client's name when the host reports it. */
 export function headingFor(text, clientName) {

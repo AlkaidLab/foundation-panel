@@ -977,7 +977,6 @@
     "vddSettings.vrr"
   ],
   "zh": [
-    "aiAssistant.apiKey",
     "controllersHub.emulation.xbox360",
     "controllersHub.eyebrow",
     "deviceHub.eyebrow",
@@ -1031,7 +1030,6 @@
     "vddSettings.sdr10bit"
   ],
   "zh_TW": [
-    "aiAssistant.apiKey",
     "controllersHub.emulation.xbox360",
     "controllersHub.eyebrow",
     "deviceHub.eyebrow",

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { effectScope, nextTick, onScopeDispose, reactive, shallowRef, watch } from 'vue'
+import { postToFrame } from './frameOrigin.js'
 
 const script = readFileSync(new URL('../../../src-tauri/inject-script.js', import.meta.url), 'utf8')
 
@@ -46,6 +48,7 @@ function createHarness({ pathname = '/config', hash = '', embedded = true, stora
   window.parent = embedded ? { postMessage: (...args) => messages.push(args) } : window
   window.postMessage = (...args) => messages.push(args)
   runInNewContext(script, {
+    Event,
     window,
     document,
     location,
@@ -67,6 +70,7 @@ function createHarness({ pathname = '/config', hash = '', embedded = true, stora
       ...overrides,
     })
   return {
+    window,
     document,
     messages,
     tabs,
@@ -157,4 +161,73 @@ test('embedded config tabs scroll horizontally without moving the page and resto
   h.sendContext({ data: { type: 'native-navigation-context', source: 'sunshine-control-panel', unified: false } })
   assert.equal(tab.scrollIntoView, original)
   assert.equal(h.document.documentElement.dataset.sunshineNavigation, undefined)
+})
+
+test('only the trusted parent can pause a retained frame and repeated messages are inert', () => {
+  const { sendContext, document, window } = createHarness()
+  const changes = []
+  document.dispatchEvent = (event) => changes.push([event.type, !!document.hidden])
+  const data = { type: 'foundation-frame-visible', visible: false }
+  sendContext({ data, source: {} })
+  sendContext({ data, origin: 'https://other.example' })
+  sendContext({ data: { ...data, visible: 1 } })
+  assert.deepEqual(changes, [])
+  sendContext({ data })
+  sendContext({ data })
+  assert.equal(document.visibilityState, 'hidden')
+  sendContext({ data: { ...data, visible: true } })
+  assert.deepEqual(changes, [['visibilitychange', true], ['visibilitychange', false]])
+  assert.equal(Object.hasOwn(document, 'hidden'), false)
+  const native = []
+  window.__setWebviewVisibility = (visible) => native.push(visible)
+  sendContext({ data })
+  assert.deepEqual(native, [false])
+})
+
+test('the Web host forwards both window and route visibility to the same embedded document', async (t) => {
+  const child = createHarness({ pathname: '/remote-connect' })
+  const changes = []
+  child.document.dispatchEvent = () => changes.push(!!child.document.hidden)
+  child.location.reload = () => assert.fail('visibility must not reload the document')
+  const iframe = Object.freeze({
+    src: 'http://127.0.0.1:48081/remote-connect',
+    contentWindow: { postMessage: (data, origin) => {
+      assert.equal(origin, 'http://127.0.0.1:48081')
+      child.sendContext({ data })
+    } },
+  })
+  const document = new EventTarget()
+  const setHidden = (hidden) => {
+    document.hidden = hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  const props = reactive({ page: 'web-remote-connect' })
+  const host = Object.assign(new EventTarget(), { querySelector: () => iframe })
+  const source = readFileSync(new URL('../components/PanelWebHost.vue', import.meta.url), 'utf8')
+    .split('<script setup>')[1].split('</script>')[0].replace(/^import .*\n/gm, '')
+  let mount
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  const hostRef = scope.run(() => runInNewContext(source + '\nhost', {
+    ref: shallowRef, watch, nextTick, inject: () => null, defineProps: () => props,
+    onMounted: fn => { mount = fn }, onBeforeUnmount: onScopeDispose,
+    postToFrame, document, window: new EventTarget(), setTimeout, clearTimeout, performance,
+    MutationObserver: class { observe() {} disconnect() {} },
+  }))
+  hostRef.value = host
+  document.hidden = true
+  mount()
+  setHidden(false)
+  setHidden(true)
+  setHidden(true)
+  props.page = ''
+  await nextTick()
+  setHidden(false)
+  assert.deepEqual(changes, [true, false, true], 'the window returned to a native page')
+  props.page = 'web-remote-connect'
+  await nextTick()
+  assert.deepEqual(changes, [true, false, true, false])
+  scope.stop()
+  setHidden(true)
+  assert.equal(changes.length, 4)
 })

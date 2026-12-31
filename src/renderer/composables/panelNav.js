@@ -1,4 +1,6 @@
 import { ROUTES, RAILS } from './useRouter.js'
+import { getAliases } from 'foundation-ui/settings/provider.js'
+import { rowKeywords } from 'foundation-ui/settings/rowLines.js'
 
 /**
  * What the list pane of the panel shows: the pages of a category with the icon, tone and a second line (`runtime.lines`, from foundation-ui's rowLines: the live
@@ -19,6 +21,21 @@ export const ROW_OF_ROUTE = {
   [ROUTES.PANEL_SETTINGS]: 'panel', [ROUTES.HELP]: 'help', [ROUTES.AI_ASSISTANT]: 'assistant',
   [ROUTES.LIVE_SESSION]: 'session', [ROUTES.RTSS]: 'rtss', [ROUTES.SUNSHINE_SERVICE]: 'service',
   [ROUTES.CFG_APPEARANCE]: 'appearance-theme', [ROUTES.CFG_FROST]: 'appearance-frost', [ROUTES.CFG_OVERVIEW]: 'appearance-home', [ROUTES.CFG_TRAY]: 'appearance-tray',
+}
+
+// Only these product pages have matching Panel destinations. Keep the Panel route on the result.
+const PAGE_ALIAS_KEY = {
+  [ROUTES.WEB_REMOTE_CONNECT]: 'page:remote-connect',
+  [ROUTES.WEB_CLIENTS]: 'page:pin',
+  [ROUTES.NETWORK_OVERVIEW]: 'page:network',
+}
+const remoteFallback = ['远程串流', '异地串流', '远程邀请', '添加节点', 'easytier', 'et', 'remote connection', 'remote streaming']
+
+export function pageSearchEntry({ id, label, icon }, path, aliases = getAliases()) {
+  const key = PAGE_ALIAS_KEY[id]
+  const entry = { id, title: label, path, icon, route: id, keywords: rowKeywords(ROW_OF_ROUTE[id]) }
+  if (key) entry.aliases = aliases[key] ?? (id === ROUTES.WEB_REMOTE_CONNECT ? remoteFallback : undefined)
+  return entry
 }
 
 export function pageItems(t, rail, runtime = {}) {
@@ -50,6 +67,7 @@ export function pageItems(t, rail, runtime = {}) {
     ],
     stream: [
       { id: ROUTES.WEB_CLIENTS, icon: 'devices', tone: 'tertiary', label: c.stream.clients[0], text: lines.clients },
+      { id: ROUTES.WEB_REMOTE_CONNECT, icon: 'hub', tone: 'secondary', label: c.stream.remoteConnect, text: c.stream.remoteConnectDesc },
       { id: ROUTES.WEB_APPS, icon: 'apps', tone: 'secondary', label: c.stream.apps[0], text: lines.apps },
       { id: ROUTES.WEB_DOWNLOADS, icon: 'download', tone: 'success', label: c.stream.downloads[0], text: lines.downloads },
       { id: ROUTES.LIVE_SESSION, icon: 'cast', tone: 'warn', label: c.live.title, text: lines.session },

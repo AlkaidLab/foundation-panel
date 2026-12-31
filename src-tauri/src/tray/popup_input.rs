@@ -346,6 +346,7 @@ pub(super) fn labels(s: &TrayStrings) -> Value {
     put("export_config", s.export_config);
     put("reset_config", s.reset_config);
     put("clear_cache", s.clear_cache);
+    put("end_stream", s.end_stream);
     put("check_update", s.check_update);
     put("about", s.about);
     put("feedback", s.feedback);
@@ -598,6 +599,7 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
         // the tiles and sliders the person chose for the quick panel (null = the default of the menu)
         "layout": { "tiles": prefs.tiles, "sliders": prefs.sliders },
         "labels": labels(s),
+        "canEndStream": tray_state.as_ref().and_then(|state| state.can_end_stream),
     })
 }
 
@@ -715,7 +717,8 @@ async fn change_mode(want_size: Option<(u32, u32)>, want_hz: Option<u32>, only_d
 
 /// The page of the menu window chose an item: the window closes and the item runs through the native menu's handler.
 pub(super) fn act(app: &AppHandle, token: u64, id: &str) {
-    if !ITEM_IDS.contains(&id) || id == "tray_status" {
+    // The status header action exists only in the popup, outside the native menu.
+    if !ITEM_IDS.contains(&id) && id != "end_stream" || id == "tray_status" {
         warn!("tray: the menu window sent an unknown item '{}'", id);
         ctx_popup::pick_tray(app, token);
         return;

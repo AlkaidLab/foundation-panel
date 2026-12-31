@@ -45,7 +45,7 @@ export function activeScopeRoot() {
   return topScope() || document.querySelector('.desktop-window') || document.body
 }
 
-function isVisible(element) {
+function isVisible(element, bounds) {
   if (!element || element.isConnected === false || element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true' || element.getAttribute('aria-hidden') === 'true') {
     return false
   }
@@ -53,6 +53,7 @@ function isVisible(element) {
   if (element.getAttribute('tabindex') === '-1' && !element.matches?.('button[role="radio"]')) return false
   if (element.closest?.('[hidden], [inert], [aria-hidden="true"]')) return false
   const rect = element.getBoundingClientRect()
+  bounds?.set(element, rect)
   if (rect.width <= 0 || rect.height <= 0) return false
   // 视口外的元素（例如横向条里滚走的部分）仍然可聚焦，只排除被隐藏的
   const style = window.getComputedStyle(element)
@@ -61,9 +62,9 @@ function isVisible(element) {
 
 export const isFocusVisible = isVisible
 
-export function collectFocusables(root = activeScopeRoot()) {
+export function collectFocusables(root = activeScopeRoot(), bounds) {
   if (!root) return []
-  return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isVisible)
+  return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter((element) => isVisible(element, bounds))
 }
 
 function edgeGap(aStart, aEnd, bStart, bEnd) {
@@ -139,17 +140,17 @@ export function readingOrderIndexes(rects) {
     .map((entry) => entry.index)
 }
 
-function bestCandidate(direction, current, candidates) {
-  const from = current.getBoundingClientRect()
+function bestCandidate(direction, current, candidates, bounds) {
+  const from = bounds.get(current)
   const rects = candidates.map((element) =>
-    element === current ? null : element.getBoundingClientRect()
+    element === current ? null : bounds.get(element)
   )
   const index = chooseByDirection(direction, from, rects)
   return index === -1 ? null : candidates[index]
 }
 
-function readingOrder(candidates) {
-  const rects = candidates.map((element) => element.getBoundingClientRect())
+function readingOrder(candidates, bounds) {
+  const rects = candidates.map((element) => bounds?.get(element) ?? element.getBoundingClientRect())
   return readingOrderIndexes(rects).map((index) => candidates[index])
 }
 
@@ -197,8 +198,9 @@ export function focusElement(element, { direction = null } = {}) {
 }
 
 export function focusFirst(root = activeScopeRoot()) {
-  const focusables = collectFocusables(root)
-  return focusElement(readingOrder(focusables)[0] || null)
+  const bounds = new Map()
+  const focusables = collectFocusables(root, bounds)
+  return focusElement(readingOrder(focusables, bounds)[0] || null)
 }
 
 /** Is this a slider (MSlider's handle, or a native range input)? */
@@ -240,12 +242,13 @@ function nudgeSlider(slider, direction) {
 }
 
 export function navigateFocus(direction, root = activeScopeRoot()) {
-  const focusables = collectFocusables(root)
+  const bounds = new Map()
+  const focusables = collectFocusables(root, bounds)
   if (focusables.length === 0) return false
 
   const current = document.activeElement
   if (!current || current === document.body || !focusables.includes(current)) {
-    return focusFirst(root)
+    return focusElement(readingOrder(focusables, bounds)[0] || null)
   }
 
   if ((direction === 'left' || direction === 'right') && isSliderElement(current)) return nudgeSlider(current, direction)
@@ -255,12 +258,12 @@ export function navigateFocus(direction, root = activeScopeRoot()) {
   // last visible row and the rows under it can never be reached.
   // The rail's RIGHT goes into the page the same way: the page's own controls, not the docked bar that happens to sit at the height of the rail's last items.
   const page = current.closest('.desktop-window-main') || (direction === 'right' && current.closest('.desktop-sidebar') ? document.querySelector('.desktop-window-main') : null)
-  const target = (page && bestCandidate(direction, current, focusables.filter((element) => page.contains(element)))) || bestCandidate(direction, current, focusables)
+  const target = (page && bestCandidate(direction, current, focusables.filter((element) => page.contains(element)), bounds)) || bestCandidate(direction, current, focusables, bounds)
   if (target) return focusElement(target, { direction })
 
   // 行末/列尾按左右时按阅读顺序换行，避免「卡住不动」
   if (direction === 'left' || direction === 'right') {
-    const ordered = readingOrder(focusables)
+    const ordered = readingOrder(focusables, bounds)
     const index = ordered.indexOf(current)
     const next = ordered[direction === 'right' ? index + 1 : index - 1]
     if (next) return focusElement(next, { direction })

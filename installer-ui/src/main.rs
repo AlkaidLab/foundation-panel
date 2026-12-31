@@ -402,6 +402,51 @@ fn arg_value(name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
 }
 
+/// The DPI the page is drawn at: the system's number for the window, as the Panel's tray menu reads it
+/// (ctx_popup.rs `monitor_now`). It is the monitor's scale times the accessibility text size
+/// (「辅助功能 › 文本大小」, docs/tray-menu-window.md), while tao converted the builder's logical size with the
+/// monitor's scale alone when it created the window.
+/// Authority: installer-ms-getdpiforwindow.
+#[cfg(windows)]
+fn window_dpi(window: &WebviewWindow) -> u32 {
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    hwnd_of(window).map(|hwnd| unsafe { GetDpiForWindow(hwnd) }).unwrap_or(96).max(96)
+}
+
+/// Sizes the window at the DPI its page is drawn at, inside the monitor's work area, and centers it there.
+/// The page lays out for 820×560 and down to 480×360 (the container queries of installer.css), so a work area
+/// that is too small takes a window as small as the smallest layout, and the whole work area below that.
+#[cfg(windows)]
+fn fit_window(window: &WebviewWindow, dpi: u32) {
+    use tauri::{PhysicalPosition, PhysicalSize};
+    let scale = f64::from(dpi) / 96.0;
+    let pixels = |css: f64| (css * scale).round().max(1.0) as u32;
+    let wanted = (pixels(WIDTH + 2.0 * ROOM), pixels(HEIGHT + 2.0 * ROOM));
+    let smallest = (pixels(MIN_WIDTH + 2.0 * ROOM), pixels(MIN_HEIGHT + 2.0 * ROOM));
+    let size = match window.current_monitor() {
+        Ok(Some(monitor)) => {
+            let area = monitor.work_area();
+            let (width, height) = (area.size.width, area.size.height);
+            let size = (
+                wanted.0.min(width).max(smallest.0.min(width)),
+                wanted.1.min(height).max(smallest.1.min(height)),
+            );
+            if !test_offscreen() {
+                let x = area.position.x + (width as i32 - size.0 as i32) / 2;
+                let y = area.position.y + (height as i32 - size.1 as i32) / 2;
+                let _ = window.set_position(PhysicalPosition::new(x, y));
+            }
+            size
+        }
+        _ => wanted,
+    };
+    // The smallest layout goes first: a work area smaller than it takes the window's own size as the floor, and a
+    // floor set afterwards would leave the window taller than the work area.
+    let smallest = (smallest.0.min(size.0), smallest.1.min(size.1));
+    let _ = window.set_min_size(Some(PhysicalSize::new(smallest.0, smallest.1)));
+    let _ = window.set_size(PhysicalSize::new(size.0, size.1));
+}
+
 #[cfg(windows)]
 fn hwnd_of(window: &WebviewWindow) -> Option<windows::Win32::Foundation::HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -517,6 +562,9 @@ fn main() {
                 builder = builder.data_directory(dir);
             }
             let window = builder.build()?;
+            // Before anything is shown: tao created the window at the monitor's scale, the page is drawn at the window's.
+            #[cfg(windows)]
+            fit_window(&window, window_dpi(&window));
             if test_offscreen() {
                 let _ = window.set_position(offscreen_position(app));
                 #[cfg(windows)]
@@ -677,5 +725,26 @@ mod tests {
             corners.contains("DWMNCRENDERINGPOLICY") && corners.contains("DWMWINDOWATTRIBUTE(2)"),
             "the system's square frame over the transparent margins is switched off"
         );
+    }
+
+    /// tao created the window at the monitor's scale, without the accessibility text size the page is drawn at:
+    /// the window is sized again at the window's own DPI before anything is shown, and never beyond the work area.
+    #[test]
+    fn the_window_is_sized_at_the_dpi_its_page_is_drawn_at() {
+        let source = include_str!("main.rs");
+        let after_build = source
+            .split("let window = builder.build()?;")
+            .nth(1)
+            .and_then(|rest| rest.split("if test_offscreen()").next())
+            .expect("after build");
+        assert!(after_build.contains("fit_window(&window, window_dpi(&window));"), "the window is fitted right after it is built");
+        let dpi = source.split("fn window_dpi").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("window_dpi");
+        assert!(dpi.contains("GetDpiForWindow"), "the DPI is the system's number for the window, not a monitor factor");
+        let fit = source.split("fn fit_window").nth(1).and_then(|rest| rest.split("\n}\n\n#[cfg(windows)]\nfn hwnd_of").next()).expect("fit_window");
+        assert!(fit.contains("window.set_size(PhysicalSize::new("), "the size is set in physical pixels at that DPI");
+        assert!(fit.contains("monitor.work_area()"), "the window never exceeds the work area");
+        let floor = fit.find("window.set_min_size(").expect("the smallest layout");
+        let size = fit.find("window.set_size(").expect("the size");
+        assert!(floor < size, "the floor is lowered before the size is applied, so a small work area is not overridden");
     }
 }

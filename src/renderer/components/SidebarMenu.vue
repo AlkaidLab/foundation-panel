@@ -97,7 +97,7 @@
       </template>
       <template #overlay>
         <!-- the frame stays mounted while the host is away (it only is hidden): it loads again when the host is back -->
-        <div v-show="!offlineShown" class="panel-web-keep" :inert="offlineShown ? '' : undefined"><PanelWebHost :sub="frameSub" :page="isWebPage ? router.currentRoute.value : ''"><slot /></PanelWebHost></div>
+        <div v-show="!offlineShown" class="panel-web-keep" :inert="offlineShown ? '' : undefined"><PanelWebHost :sub="frameSub" :page="isWebPage && !offlineShown ? router.currentRoute.value : ''"><slot /></PanelWebHost></div>
         <MHostOffline v-if="offlineShown" :cause="offlineCause" :state="offlineState" :locale="locale" :port="hostPort" :can-restart="offlineCause !== 'proxy'" :can-user-mode="offlineCause !== 'proxy'" can-logs can-doctor @retry="retryOffline" @restart="confirmedRestart('service')" @user-mode="confirmedRestart('user')" @logs="jumpTo(ROUTES.DIAGNOSTICS)" @doctor="openDoctor" />
         <div v-if="offlineShown" class="panel-sim-end"><DevSimChip :locale="locale" /></div>
       </template>
@@ -172,39 +172,23 @@ import PanelHome from './PanelHome.vue'
 import PanelBusyLayer from './PanelBusyLayer.vue'
 import UpdateDownloadChip from './UpdateDownloadChip.vue'
 import PanelWebHost from './PanelWebHost.vue'
-import VddSettings from './VddSettings.vue'
 import Welcome from './welcome.vue'
 import { armStartGuide } from '../composables/startGuide.js'
 import WebStreamSettings from './WebStreamSettings.vue'
-import AiAssistant from './AiAssistant.vue'
-import { mitaState } from '../composables/mitaState.js'
+import { mitaState, MITA_PENDING_PROMPT } from '../composables/mitaState.js'
 import SettingsHubPage from './m3e/SettingsHubPage.vue'
 import StreamHubPage from './m3e/StreamHubPage.vue'
-import HdrEnhancedManager from './HdrEnhancedManager.vue'
 import ControlPanelPage from './ControlPanelPage.vue'
-import SyncSettingsPage from './SyncSettingsPage.vue'
 import MicrophonePage from './m3e/MicrophonePage.vue'
-import AppearancePage from './m3e/AppearancePage.vue'
 import UsbPage from './m3e/UsbPage.vue'
-import AboutPage from './m3e/AboutPage.vue'
-import DeveloperPages from './m3e/DeveloperPages.vue'
 import { registerPanelReport } from '../composables/developerReport.js'
 import ComponentStatusPage from './m3e/ComponentStatusPage.vue'
 import SunshineServicePage from './m3e/SunshineServicePage.vue'
 import { serviceTexts } from 'foundation-ui/service'
 import { createHostRestart } from '../composables/hostRestart.js'
+import { reportHostStopWithDiagnostics } from '../composables/hostStop.js'
 import { useComponentStatus } from '../composables/useComponentStatus.js'
 import ToolboxPage from './m3e/ToolboxPage.vue'
-import LatencyClockPage from './m3e/LatencyClockPage.vue'
-import StreamTimerPage from './m3e/StreamTimerPage.vue'
-import TestToolsPage from './m3e/TestToolsPage.vue'
-import LiveSessionPage from './m3e/LiveSessionPage.vue'
-import RtssPage from './m3e/RtssPage.vue'
-import NetworkOverviewPage from './m3e/NetworkOverviewPage.vue'
-import DiagnosticsPage from './m3e/DiagnosticsPage.vue'
-import ResetSettingsPage from './m3e/ResetSettingsPage.vue'
-import DoctorPage from './m3e/DoctorPage.vue'
-import { MITA_PENDING_PROMPT } from '../composables/useAiAssistant.js'
 import { useDeviceRuntime } from '../composables/useDeviceRuntime.js'
 import { useGuideAutoOpen } from '../composables/useGuideAutoOpen.js'
 import { useSidebarState } from '../composables/useSidebarState.js'
@@ -223,11 +207,12 @@ import PanelPending from './PanelPending.vue'
 import { helpUpdateView } from '../composables/helpUpdate.js'
 import { recordUpdateCheck, useUpdateCheckTime } from '../composables/useUpdateCheckTime.js'
 import { useHostReach } from '../composables/useHostReach.js'
-import { ROW_OF_ROUTE, railItems, pageItems, barItems, barCurrent } from '../composables/panelNav.js'
+import { pageSearchEntry, railItems, pageItems, barItems, barCurrent } from '../composables/panelNav.js'
 import { rtssInstalled, readRtssInstall } from '../composables/rtssInstall.js'
 import { rowKeywords, parseSettingsHash } from 'foundation-ui/settings/index.js'
 import { hasUpdate } from '../composables/updateCheckError.js'
 import { useI18n } from '../desktop/i18n/index.js'
+import { LANGUAGE_KEYWORDS } from 'foundation-ui/locale/texts/index.js'
 import { DESKTOP_LOCALES, LOCALE_NAMES } from '../desktop/i18n/merge.js'
 import { PRODUCT_NAME } from '../config/brand.js'
 import { useDualSenseStatus } from '../composables/useDualSenseStatus.js'
@@ -236,6 +221,22 @@ let rtssRefresh = 0
 const refreshRtssInstall = () => import('@tauri-apps/api/core')
   .then(({ invoke }) => readRtssInstall(invoke))
   .catch(() => { if (rtssInstalled.value === null) rtssInstalled.value = false })
+const AiAssistant = defineAsyncComponent(() => import('./AiAssistant.vue'))
+const HdrEnhancedManager = defineAsyncComponent(() => import('./HdrEnhancedManager.vue'))
+const RtssPage = defineAsyncComponent(() => import('./m3e/RtssPage.vue'))
+const LiveSessionPage = defineAsyncComponent(() => import('./m3e/LiveSessionPage.vue'))
+const LatencyClockPage = defineAsyncComponent(() => import('./m3e/LatencyClockPage.vue'))
+const StreamTimerPage = defineAsyncComponent(() => import('./m3e/StreamTimerPage.vue'))
+const TestToolsPage = defineAsyncComponent(() => import('./m3e/TestToolsPage.vue'))
+const DiagnosticsPage = defineAsyncComponent(() => import('./m3e/DiagnosticsPage.vue'))
+const ResetSettingsPage = defineAsyncComponent(() => import('./m3e/ResetSettingsPage.vue'))
+const DoctorPage = defineAsyncComponent(() => import('./m3e/DoctorPage.vue'))
+const DeveloperPages = defineAsyncComponent(() => import('./m3e/DeveloperPages.vue'))
+const NetworkOverviewPage = defineAsyncComponent(() => import('./m3e/NetworkOverviewPage.vue'))
+const AboutPage = defineAsyncComponent(() => import('./m3e/AboutPage.vue'))
+const AppearancePage = defineAsyncComponent(() => import('./m3e/AppearancePage.vue'))
+const SyncSettingsPage = defineAsyncComponent(() => import('./SyncSettingsPage.vue'))
+const VddSettings = defineAsyncComponent(() => import('./VddSettings.vue'))
 const UpdateDialog = defineAsyncComponent(() => import('./UpdateDialog.vue'))
 const props = defineProps({ webuiPath: { type: String, default: '/' } })
 const emit = defineEmits(['route-change', 'webui-navigate'])
@@ -258,7 +259,7 @@ const {
 } = useTools()
 const { runtime, refresh: refreshRuntime } = useDeviceRuntime()
 // First run: the guide opens by itself when the host has no setup and no paired client
-useGuideAutoOpen(openWelcome)
+const checkGuideOnStartup = useGuideAutoOpen(router)
 // `--start-guide`: a new key remounts the guide so it reads the cleared progress at the first step
 const guideRun = ref(0)
 const openStartGuide = () => {
@@ -403,7 +404,7 @@ watch(() => router.currentRoute.value, (route) => {
   if (path && props.webuiPath !== path && routeForWebPath(props.webuiPath) !== route) emit('webui-navigate', path)
 }, { flush: 'post', immediate: true })
 // The host (Sunshine) does not answer: the content area shows the offline state (Vivi, the actions, the countdown); the rail stays usable and the pages that
-// do not need the host (the panel's settings, 米塔 AI, help, about, the diagnostics) stay as they are. When the host is back the frame loads again.
+// do not need the host (the panel's settings, 米塔 AI, help, about, the diagnostics) stay as they are. Only the proxy's offline page needs to reload.
 // The probe is made by the panel's own process (sunshine.probeHost), not by a fetch of this window: at a start the window's connections to the proxy are taken by the pages' first requests,
 // and a probe queued behind them made a host that answers in milliseconds look silent.
 // While the window is still connecting (it opened with the computer, the host may be seconds from its first answer: a cold host answered in 2.5 to 4 s on a freshly started VM) a probe waits longer.
@@ -425,12 +426,9 @@ const hostConn = useHostConnection({
   probe: probeHost,
   restartService: () => tools.restartSunshineService(restartAck),
   restartUser: () => tools.restartSunshineInUserMode(restartAck),
-  onRecovered: () => { for (const frame of document.querySelectorAll('iframe')) { const src = frame.src; frame.src = src } },
-  // A silence is not a stop. The connection reads what the operating system says about the host (the process and its start, the service, whether the panel asked for a stop) and the
-  // error surface in its 「Sunshine 意外停止」 variant opens only when the process is gone or is a new one and nobody asked (m3e status/hostLoss.js; telemetry/crash.js has the interface
-  // for the crash bundle the host leaves). A host that is silent while its process runs is 「主机无响应」 in the offline state, without the stop surface.
+  onRecovered: () => postToFrame(sunshineFrame(), { type: 'foundation-offline-host-up' }),
   facts: () => tools.getHostFacts(),
-  onLost: ({ at }) => reportHostStop({ at }),
+  onLost: (event) => reportHostStopWithDiagnostics(event, reportHostStop),
   // the process runs and has not answered for 30 s: the same dialog in its hung variant 「Sunshine 没有响应」 (继续等待 or 重启); it closes by itself when the host answers again
   onHung: ({ at, seconds }) => reportHostHung({ at, seconds }),
   onHungEnd: () => dismissHostHung(),
@@ -487,7 +485,14 @@ const errorBack = () => { if (nav.canPop.value) nav.pop(); else router.navigate(
 const osName = () => (typeof navigator === 'undefined' ? '' : String(navigator.userAgentData?.platform || navigator.platform || ''))
 // the last host log lines go along with a report (scrubbed by buildReport): read once at start, as the Web UI does
 const recentLogText = ref('')
-const refreshLogs = async () => { try { const r = await fetch(`${String((await sunshine.getProxyUrl()) || '').replace(/\/$/, '')}/api/logs`); if (r.ok) recentLogText.value = (await r.text()).split('\n').slice(-60).join('\n') } catch { /* a report without log lines */ } }
+const refreshLogs = async () => {
+  try {
+    const text = await hostData.logTail((await sunshine.getProxyUrl()) || '')
+    let start = text.length
+    for (let i = 0; i < 60 && start > 0; i++) start = text.lastIndexOf('\n', start - 1)
+    recentLogText.value = text.slice(start + 1)
+  } catch { /* a report without log lines */ }
+}
 const errorContext = () => ({ product: 'panel', version: currentVersion.value || '', os: osName(), page: String(router.currentRoute.value || ''), locale: String(locale.value), logs: String(recentLogText.value || '').split('\n').slice(-40).join('\n'), components: `panel=${currentVersion.value || '?'}` })
 setErrorContext(errorContext)
 // the report and sign-in sheets of foundation-ui get what only this window has (the capture, the log, the environment, saving a file, the browser, the anonymous send)
@@ -540,13 +545,19 @@ onMounted(async () => {
 })
 const keptHostConfig = hostData.peek('config')
 if (keptHostConfig) hostConfig.value = keptHostConfig // the list draws its live lines from the last answer of the host at once; the fresh one replaces it
-const loadHostData = async () => {
+let hostRead = 0
+const loadHostData = async (fresh = false) => {
+  const version = ++hostRead
   try {
     const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, '')
-    const [config, tuning] = await Promise.allSettled([hostData.refreshConfig(), fetch(`${base}/api/dualsense/tuning`).then((r) => (r.ok ? r.json() : null))])
+    if (version !== hostRead) return
+    const [config, tuning, clients, apps] = await Promise.allSettled([
+      hostData.refreshConfig({ fresh }), hostData.read(base, '/api/dualsense/tuning'),
+      hostData.read(base, '/api/clients/list'), hostData.read(base, '/api/apps'),
+    ])
+    if (version !== hostRead) return
     if (config.status === 'fulfilled' && config.value) hostConfig.value = config.value
     if (tuning.status === 'fulfilled' && tuning.value?.keys) dualsenseKeys.value = tuning.value.keys
-    const [clients, apps] = await Promise.allSettled([fetch(`${base}/api/clients/list`).then((r) => (r.ok ? r.json() : null)), fetch(`${base}/api/apps`).then((r) => (r.ok ? r.json() : null))])
     if (clients.status === 'fulfilled' && clients.value?.named_certs) hostClients.value = clients.value.named_certs
     if (apps.status === 'fulfilled' && Array.isArray(apps.value?.apps)) hostApps.value = apps.value.apps
   } catch { /* the list shows no live lines and the search the pages only */ }
@@ -569,7 +580,8 @@ const currentRow = computed(() => {
 const settingsPlace = (e) => (e.route === ROUTES.PANEL_SETTINGS || e.route === ROUTES.SYNC_FEATURES || e.params?.tab === 'display' || e.params?.tab === 'audio' || e.params?.tab === 'input' ? '' : railLabel('config'))
 const localeKeywords = [...new Set([
   'locale', 'interface language', '界面语言', '中文', '英文', '英语', '英語',
-  ...DESKTOP_LOCALES.flatMap(code => [LOCALE_NAMES[code], guideTexts(code).language]),
+  ...DESKTOP_LOCALES.map((code) => LOCALE_NAMES[code]),
+  ...LANGUAGE_KEYWORDS, 'language', '语言',
 ])].join(' ')
 const syncSearchItems = computed(() => {
   const { settings, fileSharing, sidebar } = t.value
@@ -588,7 +600,7 @@ const searchItems = computed(() => [
     .filter((id) => PAGES[id].list !== false && id !== ROUTES.RESET)
     .flatMap((id) => {
       const item = pageItems(t.value, PAGES[id].rail, runtimeView.value).find((p) => p.id === id)
-      return item ? [{ id, title: item.label, path: railLabel(PAGES[id].rail), icon: item.icon, route: id, keywords: rowKeywords(ROW_OF_ROUTE[id]) }] : []
+      return item ? [pageSearchEntry(item, railLabel(PAGES[id].rail))] : []
     }),
   // 米塔 AI is a destination of the rail (no list pane): a result of its own, and one for the settings behind the gear of its chat
   { id: ROUTES.AI_ASSISTANT, title: t.value.m3e.nav.assistant, path: t.value.m3e.nav.main, icon: 'smart_toy', route: ROUTES.AI_ASSISTANT, keywords: rowKeywords('assistant') },
@@ -640,7 +652,15 @@ const connect = useConnectDialog({
 // a device waits for its PIN: the prompt comes forward on any page (the host's long poll through the proxy, docs/api/pairing-pending.md); the native notification and the tray are the host tray's own
 const failing = (r) => Object.assign(new Error(`HTTP ${r.status}`), { status: r.status })
 const pairingApi = {
-  getJson: async (path) => { const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''); const r = await fetch(`${base}${path}`); if (!r.ok) throw failing(r); return r.json() },
+  getJson: async (path) => {
+    const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, '')
+    const r = await fetch(`${base}${path}`)
+    if (!r.ok) throw failing(r)
+    const data = await r.json()
+    // The invitation sheet owns the explicit remote grant. Never cover it with a PIN-only prompt.
+    if (Array.isArray(data.requests)) data.requests = data.requests.filter(row => !row.invite_id)
+    return data
+  },
   postJson: async (path, body) => { const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''); const r = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw failing(r); return r.json() },
   delete: async (path) => { const base = String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''); const r = await fetch(`${base}${path}`, { method: 'DELETE' }); if (!r.ok) throw failing(r); return r.json() },
 }
@@ -834,7 +854,7 @@ const moreGo = (action) => { moreOpen.value = false; setTimeout(action, 120) }
 const onRail = (item) => {
   if (item.id === 'settings-hub') { router.navigate(ROUTES.SETTINGS_HUB); return }
   if (item.id === 'more') { moreOpen.value = true; return }
-  if (item.id === 'config') { loadHostData(); openConfig({ tab: 'general' }); router.navigate(ROUTES.CAT_CONFIG); return }
+  if (item.id === 'config') { loadHostData(true); openConfig({ tab: 'general' }); router.navigate(ROUTES.CAT_CONFIG); return }
   // the stream rail opens on its first page: the frame has to show it
   if (item.id === 'stream') { router.navigate(ROUTES.CAT_STREAM); if (!isPhone()) emit('webui-navigate', webPathOf(ROUTES.WEB_CLIENTS)); return } // a phone has the stream hub: no page opens by itself
   router.navigate({ overview: ROUTES.HOME, settings: ROUTES.PANEL_SETTINGS, help: ROUTES.HELP, stream: ROUTES.CAT_STREAM, input: ROUTES.CAT_INPUT, audio: ROUTES.CAT_AUDIO, display: ROUTES.CAT_DISPLAY, system: ROUTES.CAT_SYSTEM, assistant: ROUTES.AI_ASSISTANT, developer: ROUTES.CAT_DEVELOPER }[item.id])
@@ -985,7 +1005,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', checkSharedFolders)
 })
 defineExpose({
-  openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, openPanelPage, openStartGuide,
+  openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, openPanelPage, openStartGuide, checkGuideOnStartup,
   goHome, checkForUpdates: handleCheckForUpdates, router, followFrame,
 })
 </script>
