@@ -96,6 +96,7 @@
 <script setup>
 import { ref, nextTick, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import MarkdownIt from 'markdown-it'
+import { messageText } from '../composables/aiMessage.js'
 import { ElMessage } from '../composables/notifyMessage.js'
 import { MPage, MGroup, MItem, MPickSheet, MFieldItem, MSwitchItem, MButton, MIconButton, MChip, MIcon, MLoading, useSubpage } from 'foundation-ui/vue'
 import { useAiAssistant, AI_PROVIDERS } from '../composables/useAiAssistant.js'
@@ -281,18 +282,6 @@ function messageHtml(msg) {
   const html = markdown.render(messageText(msg))
   rendered.set(msg, { content, action, explanation, html })
   return html
-}
-
-function messageText({ content, parsedAction }) {
-  if (!content) return ''
-
-  let displayContent = content
-  if (parsedAction) {
-    displayContent = displayContent.replace(/```json\s*[\s\S]*?\s*```/i, '').trim()
-    if (!displayContent) displayContent = parsedAction.explanation || ''
-  }
-
-  return displayContent
 }
 
 async function copyMessage(msg) {

@@ -316,6 +316,8 @@ export function useAiAssistant() {
       if (replacementKey && config.apiKey === replacementKey) config.apiKey = ''
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
       return result
+    }).catch((error) => {
+      throw new Error(`${ui().configSaveFailed}: ${error.message}`, { cause: error })
     })
   }
 
@@ -367,7 +369,7 @@ export function useAiAssistant() {
       if (notify) ElMessage.success(ui().configSaved)
       return true
     } catch (error) {
-      if (notify) ElMessage.error(`${ui().configSaveFailed}: ${error.message}`)
+      if (notify) ElMessage.error(error.message)
       return false
     }
   }
