@@ -2217,6 +2217,9 @@ export const fr = {
     enabled: "Activé",
     disabled: "Désactivé",
     modelConfig: "Configuration du modèle",
+    connection: "Connexion",
+    apiProtocol: "Protocole API",
+    customProvider: "Mita / Personnalisé",
     provider: "AI Fournisseur",
     apiUrl: "APIURL",
     apiKey: "Clé API",
@@ -2278,6 +2281,7 @@ export const fr = {
     },
     runtime: {
       configSaved: "Configuration enregistrée et synchronisée avec le service",
+      configSaveFailed: "Impossible d’enregistrer les paramètres de l’IA",
       modelsFetched: "Récupéré {count} modèles disponibles",
       apiKeyRequired: "Veuillez d'abord saisir une clé API",
       apiKeyCleared: "La clé API a été supprimée du stockage sécurisé",

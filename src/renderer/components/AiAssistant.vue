@@ -32,8 +32,13 @@
               <MButton size="sm" variant="tonal" @click="applyAction(msg.parsedAction)">{{ getActionButtonText(msg.parsedAction) }}</MButton>
               <span>{{ getActionHint(msg.parsedAction) }}</span>
             </div>
-            <span class="ai-time">{{ formatTime(msg.timestamp) }}</span>
-            <MButton v-if="msg.isError" size="sm" variant="text" icon="refresh" @click="retryLastMessage">{{ t.aiAssistant.retry }}</MButton>
+            <div class="ai-footer">
+              <span class="ai-time">{{ formatTime(msg.timestamp) }}</span>
+              <MIconButton size="xs" icon="content_copy" :label="t.webStream.copy" @click="copyMessage(msg)" />
+              <button v-if="msg.isError" type="button" class="ai-retry" :disabled="isLoading" @click="retryLastMessage">
+                <MIcon name="refresh" />{{ t.aiAssistant.retry }}
+              </button>
+            </div>
           </div>
         </div>
         <div v-if="isLoading" class="ai-msg assistant"><img src="/mita-pixel.png" :alt="t.aiAssistant.mitaName" class="ai-avatar ai-avatar--pixel"><div class="ai-bubble"><MLoading size="28px" /></div></div>
@@ -53,8 +58,9 @@
     <template v-if="current === 'config'">
       <MGroup>
         <MSwitchItem v-model="config.enabled" icon="smart_toy" :title="t.aiAssistant.title" :text="config.enabled ? t.aiAssistant.enabled : t.aiAssistant.disabled" :disabled="isClearingApiKey" @update:model-value="saveConfig(false)" />
-        <MChoiceItem v-model="config.provider" icon="cloud" :title="t.aiAssistant.provider" :options="providers" :cancel-label="t.common.cancel" @update:model-value="onProviderChange" />
-        <MItem action icon="link" :title="labels.connection" :text="connectionLine" @click="open('connection')" />
+        <MItem action icon="cloud" :title="t.aiAssistant.provider" :value="activeProviderLabel" @click="providerOpen = true" />
+        <MPickSheet v-model="config.provider" v-model:open="providerOpen" class="ai-picker ai-picker--provider" :title="t.aiAssistant.provider" :options="providers" v-bind="choiceLabels" @update:model-value="onProviderChange" />
+        <MItem action icon="link" :title="t.aiAssistant.connection" :text="connectionLine" @click="open('connection')" />
         <MItem action icon="memory" :title="t.aiAssistant.model" :text="config.model || t.aiAssistant.modelPlaceholder" @click="open('model')" />
       </MGroup>
       <div class="m-actions-row">
@@ -68,7 +74,8 @@
       <MGroup>
         <MFieldItem v-model="config.apiBase" :label="t.aiAssistant.apiUrl" placeholder="https://api.openai.com/v1" />
         <MFieldItem v-model="config.apiKey" type="password" :label="t.aiAssistant.apiKey" :placeholder="config.apiKeyConfigured ? '••••••••' : 'sk-...'" :supporting="t.aiAssistant.apiKeyHint" />
-        <MChoiceItem v-model="config.compatibility" icon="swap_horiz" title="Compatibility" :options="[{ value: 'openai-chat', label: 'OpenAI Chat Completions' }, { value: 'anthropic-messages', label: 'Anthropic Messages' }]" :cancel-label="t.common.cancel" />
+        <MItem action icon="swap_horiz" :title="t.aiAssistant.apiProtocol" :value="protocolLabel" @click="protocolOpen = true" />
+        <MPickSheet v-model="config.compatibility" v-model:open="protocolOpen" class="ai-picker ai-picker--protocol" :title="t.aiAssistant.apiProtocol" :options="protocols" v-bind="choiceLabels" />
         <MItem v-if="config.apiKeyConfigured" action icon="delete" :title="t.aiAssistant.clearApiKey" :disabled="isClearingApiKey" @click="clearApiKey" />
       </MGroup>
       <div class="m-actions-row"><MButton icon="save" :disabled="isClearingApiKey" @click="saveConfig()">{{ t.aiAssistant.saveConfig }}</MButton></div>
@@ -77,7 +84,8 @@
     <template v-else-if="current === 'model'">
       <MGroup>
         <MFieldItem v-model="config.model" :label="t.aiAssistant.model" :placeholder="t.aiAssistant.modelPlaceholder" :supporting="t.aiAssistant.modelHint" />
-        <MChoiceItem v-if="availableModels.length" :model-value="config.model" icon="list" :title="t.aiAssistant.availableModels" :options="availableModels.map((m) => ({ value: m, label: m }))" :cancel-label="t.common.cancel" @update:model-value="(v) => { config.model = v }" />
+        <MItem v-if="availableModels.length" action icon="list" :title="t.aiAssistant.availableModels" :value="config.model" @click="modelOpen = true" />
+        <MPickSheet v-model="config.model" v-model:open="modelOpen" class="ai-picker ai-picker--model" :title="t.aiAssistant.availableModels" :options="modelOptions" v-bind="choiceLabels" />
         <MItem action icon="refresh" :title="t.aiAssistant.fetchModels" :disabled="isFetchingModels" @click="fetchRemoteModels" />
       </MGroup>
       <div class="m-actions-row"><MButton icon="save" @click="saveConfig()">{{ t.aiAssistant.saveConfig }}</MButton></div>
@@ -88,12 +96,13 @@
 <script setup>
 import { ref, nextTick, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { MPage, MGroup, MItem, MChoiceItem, MFieldItem, MSwitchItem, MButton, MIconButton, MChip, MIcon, MLoading, useSubpage } from 'foundation-ui/vue'
+import { ElMessage } from '../composables/notifyMessage.js'
+import { MPage, MGroup, MItem, MPickSheet, MFieldItem, MSwitchItem, MButton, MIconButton, MChip, MIcon, MLoading, useSubpage } from 'foundation-ui/vue'
 import { useAiAssistant, AI_PROVIDERS } from '../composables/useAiAssistant.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { mitaOpened, MITA_PENDING_PROMPT } from '../composables/mitaState.js'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const {
   config,
@@ -116,7 +125,24 @@ const {
   saveConfig,
 } = useAiAssistant()
 
-const providers = AI_PROVIDERS
+const providerOpen = ref(false)
+const protocolOpen = ref(false)
+const modelOpen = ref(false)
+const protocols = [
+  { value: 'openai-chat', label: 'OpenAI Chat Completions' },
+  { value: 'anthropic-messages', label: 'Anthropic Messages' },
+]
+const protocolLabel = computed(() => protocols.find((p) => p.value === config.compatibility)?.label)
+const modelOptions = computed(() => availableModels.value.map((value) => ({ value, label: value })))
+const choiceLabels = computed(() => ({
+  searchLabel: t.value.m3e.search,
+  emptyText: t.value.m3e.noResults,
+  closeLabel: t.value.updateDialog.close,
+}))
+const providers = computed(() => AI_PROVIDERS.map(({ value, label }) => ({
+  value,
+  label: value === 'custom' ? t.value.aiAssistant.customProvider : label,
+})))
 // the caption bar's Mita button shows an unread answer only while the chat is closed
 onMounted(() => {
   mitaOpened(true)
@@ -130,14 +156,13 @@ const scrolled = ref(false) // the header gains its surface only when the conver
 const chatInput = ref(null)
 const { current, open, back } = useSubpage('ai')
 // the chat page opens first; a banner on it leads to the settings when the assistant is not set up yet
-const labels = computed(() => (/^zh/i.test(String(locale.value)) ? { connection: '连接' } : { connection: 'Connection' }))
 const connectionLine = computed(() => {
   let host = ''
   try { host = new URL(config.apiBase).host } catch { host = config.apiBase || '' }
   return [host, config.apiKeyConfigured ? '••••' : ''].filter(Boolean).join(' · ') || '—'
 })
 const headLine = computed(() => (config.enabled ? [activeProviderLabel.value, config.model].filter(Boolean).join(' · ') : t.value.aiAssistant.disabled))
-const pageTitle = computed(() => ({ config: t.value.aiAssistant.modelConfig, connection: labels.value.connection, model: t.value.aiAssistant.model }[current.value] || t.value.aiAssistant.title))
+const pageTitle = computed(() => ({ config: t.value.aiAssistant.modelConfig, connection: t.value.aiAssistant.connection, model: t.value.aiAssistant.model }[current.value] || t.value.aiAssistant.title))
 const markdown = new MarkdownIt({
   breaks: true,
   html: false,
@@ -147,7 +172,7 @@ const markdown = new MarkdownIt({
 
 const isChatting = computed(() => chatHistory.value.length > 0 || isLoading.value)
 const activeProviderLabel = computed(
-  () => providers.find((provider) => provider.value === config.provider)?.label || config.provider,
+  () => providers.value.find((provider) => provider.value === config.provider)?.label || config.provider,
 )
 
 // 示例问题
@@ -253,12 +278,12 @@ function messageHtml(msg) {
   const explanation = parsedAction?.explanation
   const cached = rendered.get(msg)
   if (cached && cached.content === content && cached.action === action && cached.explanation === explanation) return cached.html
-  const html = formatMessage(content, parsedAction)
+  const html = markdown.render(messageText(msg))
   rendered.set(msg, { content, action, explanation, html })
   return html
 }
 
-function formatMessage(content, parsedAction) {
+function messageText({ content, parsedAction }) {
   if (!content) return ''
 
   let displayContent = content
@@ -267,7 +292,16 @@ function formatMessage(content, parsedAction) {
     if (!displayContent) displayContent = parsedAction.explanation || ''
   }
 
-  return markdown.render(displayContent)
+  return displayContent
+}
+
+async function copyMessage(msg) {
+  try {
+    await navigator.clipboard.writeText(messageText(msg))
+    ElMessage.success(t.value.webStream.copied)
+  } catch {
+    ElMessage.warning(t.value.webStream.copyFailed)
+  }
 }
 
 /**

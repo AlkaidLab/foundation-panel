@@ -2218,6 +2218,9 @@ export const en_GB = {
     "enabled": "Enabled",
     "disabled": "Disabled",
     "modelConfig": "Model Configuration",
+    "connection": "Connection",
+    "apiProtocol": "API protocol",
+    "customProvider": "Mita / Custom",
     "provider": "AI Provider",
     "apiUrl": "API URL",
     "apiKey": "API Key",
@@ -2279,6 +2282,7 @@ export const en_GB = {
     },
     "runtime": {
       "configSaved": "Configuration saved and synced to the service",
+      "configSaveFailed": "Failed to save AI configuration",
       "modelsFetched": "Fetched {count} available models",
       "apiKeyRequired": "Please enter an API Key first",
       "apiKeyCleared": "The API Key was removed from secure storage",

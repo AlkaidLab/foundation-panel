@@ -310,7 +310,7 @@ export function useAiAssistant() {
       })
       const result = await resp.json().catch(() => ({}))
       if (!resp.ok || result.status === 'error') {
-        throw new Error(result.error || `Failed to save AI configuration (${resp.status})`)
+        throw new Error(result.error || `HTTP ${resp.status}`)
       }
       config.apiKeyConfigured = Boolean(result.apiKeyConfigured)
       if (replacementKey && config.apiKey === replacementKey) config.apiKey = ''
@@ -334,7 +334,7 @@ export function useAiAssistant() {
         })
         const result = await resp.json().catch(() => ({}))
         if (!resp.ok || result.status === 'error') {
-          throw new Error(result.error || `Failed to clear API key (${resp.status})`)
+          throw new Error(result.error || `HTTP ${resp.status}`)
         }
       })
       config.apiKey = ''
@@ -367,7 +367,7 @@ export function useAiAssistant() {
       if (notify) ElMessage.success(ui().configSaved)
       return true
     } catch (error) {
-      if (notify) ElMessage.error(error.message)
+      if (notify) ElMessage.error(`${ui().configSaveFailed}: ${error.message}`)
       return false
     }
   }

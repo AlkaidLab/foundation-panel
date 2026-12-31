@@ -2218,6 +2218,9 @@ export const ja = {
     enabled: "有効",
     disabled: "無効",
     modelConfig: "モデル構成",
+    connection: "接続",
+    apiProtocol: "API プロトコル",
+    customProvider: "ミタ / カスタム",
     provider: "AI プロバイダー",
     apiUrl: "API URL",
     apiKey: "API キー",
@@ -2279,6 +2282,7 @@ export const ja = {
     },
     runtime: {
       configSaved: "構成が保存され、サービスに同期されました",
+      configSaveFailed: "AI 設定を保存できませんでした",
       modelsFetched: "フェッチされた {count} 利用可能なモデル",
       apiKeyRequired: "最初に API キーを入力してください",
       apiKeyCleared: "API キーが安全なストレージから削除されました",
