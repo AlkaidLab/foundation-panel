@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve, join } from 'path'
 import vuePlugin from '@vitejs/plugin-vue'
+import { trayEndStream } from './scripts/trayEndStream.js'
 import { defineConfig } from 'vite'
 import { localeChunks } from 'foundation-ui/build/locale-chunks'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -131,6 +132,7 @@ export default defineConfig(() => ({
   plugins: [
     compactDesktopLocales(),
     localeChunks(foundationUi),
+    trayEndStream(),
     vuePlugin({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('md-') } } }),
   ],
   resolve: {
