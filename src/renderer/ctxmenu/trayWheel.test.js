@@ -1,22 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTrayWheelHandler } from './trayWheel.js'
+import { readFileSync } from 'node:fs'
+import { createNav, V1, V3 } from 'foundation-ui/tray'
+import { trayWheel } from '../../../scripts/trayWheel.js'
+import { onTrayWheel } from './trayWheel.js'
 
-function pager(handler = createTrayWheelHandler()) {
-  let page = 1
-  const tabs = [0, 1, 2].map(i => ({
-    click() { page = i },
-    get nextElementSibling() { return tabs[i + 1] },
-    get previousElementSibling() { return tabs[i - 1] },
-  }))
-  const menu = { querySelector: selector => selector.includes('dots') ? tabs[page] : null }
+function pager(model = V3, editing = false) {
+  const nav = createNav(model)
+  nav.go(1)
+  const menu = { nav, editing, go: (i) => nav.go(i) }
   return (deltaX, timeStamp, extra = {}) => {
     let prevented = false
-    handler({ target: { closest: () => menu }, deltaX, deltaY: 0, deltaMode: 0, timeStamp,
-      preventDefault() { prevented = true }, ...extra })
-    return [page, prevented]
+    onTrayWheel({ deltaX, deltaY: 0, deltaMode: 0, timeStamp,
+      preventDefault() { prevented = true }, ...extra }, menu)
+    return [nav.index, prevented]
   }
 }
+
+test('the popup binds wheel to the keyed menu and uses its exposed navigation', () => {
+  const read = path => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8')
+  const dir = 'node_modules/foundation-ui/src/vue/'
+  const file = dir + 'MTrayPopup.vue'
+  const popup = trayWheel().transform(read(file), file)
+  assert.match(popup, /<MTrayMenu :key="gen" ref="wheelMenu" @wheel="onTrayWheel\(\$event, wheelMenu\)"/)
+  const menu = read(dir + 'MTrayMenu.vue')
+  assert.match(menu, /defineExpose\(\{[^}]*\bnav\b[^}]*\bgo\b[^}]*\bediting\b/)
+})
+
+test('tiny reversals do not rearm momentum, deliberate reversals still work', () => {
+  const wheel = pager()
+  assert.deepEqual(wheel(-40, 0), [0, true])
+  assert.deepEqual(wheel(40, 200), [1, true])
+  assert.deepEqual(wheel(-1, 215), [1, true])
+  assert.deepEqual(wheel(30, 230), [1, true])
+  assert.deepEqual(wheel(-12, 240), [1, true])
+  assert.deepEqual(wheel(-12, 250), [0, true])
+})
 
 test('horizontal wheel moves one page in either direction without wrapping', () => {
   const wheel = pager()
@@ -28,21 +47,21 @@ test('horizontal wheel moves one page in either direction without wrapping', () 
 })
 
 test('smooth deltas accumulate, momentum cannot skip pages, reopening resets the gesture', () => {
-  const handler = createTrayWheelHandler()
-  const wheel = pager(handler)
+  const wheel = pager()
   assert.deepEqual(wheel(-40, 0), [0, true])
   assert.deepEqual(wheel(12, 10), [0, true])
   assert.deepEqual(wheel(15, 20), [1, true])
   assert.deepEqual(wheel(50, 50), [1, true])
-  assert.deepEqual(pager(handler)(50, 60), [2, true])
+  assert.deepEqual(pager()(50, 60), [2, true])
   assert.deepEqual(wheel(50, 250), [2, true])
 })
 
 test('vertical scroll, zoom, dragging, editing and other menus keep their own behavior', () => {
   const wheel = pager()
+  assert.deepEqual(pager(V1)(100, 0), [0, false])
+  assert.deepEqual(pager(V3, true)(100, 0), [1, false])
   for (const extra of [{ deltaY: 110 }, { ctrlKey: true }, { metaKey: true }, { buttons: 1 },
-    { defaultPrevented: true }, { target: { closest: () => null } },
-    { target: { closest: () => ({ querySelector: () => ({}) }) } }]) {
+    { defaultPrevented: true }]) {
     assert.deepEqual(wheel(100, 0, extra), [1, false])
   }
 })
