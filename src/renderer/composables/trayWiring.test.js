@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { trayEndStream } from '../../../scripts/trayEndStream.js'
 import { installTrayTheme } from './trayTheme.js'
 import { trayTransport } from './menuPopupTransport.js'
 import { SLIDER_KEYS, TILE_IDS, TRAY_DENSITIES, TRAY_ITEM_IDS, VARIANTS, modelIds, normalizeLayout, openingDensity, tileItemIds } from 'foundation-ui/tray/trayModel.js'
@@ -14,6 +15,19 @@ const inputRs = read('src-tauri/src/tray/popup_input.rs')
 const ctxRs = read('src-tauri/src/ctx_popup.rs')
 const mainRs = read('src-tauri/src/main.rs')
 const trayRs = read('src-tauri/src/tray.rs')
+
+test('all three status headers offer a separately confirmed End Stream, including paused hosts with no live rows', () => {
+  const file = 'node_modules/foundation-ui/src/vue/MTrayRow.vue'
+  const row = trayEndStream().transform(read(file), file)
+  for (const header of ['head', 'card-top', 'strip']) {
+    const section = row.split(`class="m-tray__${header}"`)[1].split('<!--')[0]
+    assert.match(section, /@click="act\('end_stream'\)"/)
+    assert.match(section, /:disabled="s.connection !== 'connected' \|\| !s.canEndStream"/)
+  }
+  assert.ok(inputRs.includes('state.can_end_stream'))
+  assert.ok(actionsRs.includes('confirm_tray_action(app, s.end_stream, s.end_stream_confirm, "end_stream")'))
+  assert.ok(actionsRs.includes('confirm_tray_action(app, s.clear_cache, s.clear_cache_confirm, "clear_app")'))
+})
 
 const menuIds = [...menuRs.matchAll(/(?:MenuItem|CheckMenuItem)::with_id\(\s*app,\s*"([a-z_0-9]+)"/g)].map((m) => m[1])
 const rustIds = [...inputRs.slice(inputRs.indexOf('ITEM_IDS: [&str; 46]')).matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1]).slice(0, 46)
