@@ -27,6 +27,32 @@ test('the popup binds wheel to the keyed menu and uses its exposed navigation', 
   assert.match(menu, /defineExpose\(\{[^}]*\bnav\b[^}]*\bgo\b[^}]*\bediting\b/)
 })
 
+test('two horizontal notches 80 ms apart advance twice even in pixel mode', () => {
+  for (const extra of [{ wheelDeltaX: -120 }, {}]) {
+    const wheel = pager()
+    assert.deepEqual(wheel(-40, 0), [0, true])
+    assert.deepEqual(wheel(100, 200, extra), [1, true])
+    assert.deepEqual(wheel(100, 280, extra), [2, true])
+  }
+})
+
+test('whole wheel ticks can repeat faster than the fallback pause', () => {
+  const wheel = pager()
+  wheel(100, 0)
+  assert.deepEqual(wheel(-100, 200, { wheelDeltaX: 120 }), [1, true])
+  assert.deepEqual(wheel(-100, 235, { wheelDeltaX: 120 }), [0, true])
+})
+
+test('continuous, fractional and decaying pixel input stay in one gesture', () => {
+  for (const [gap, second, extra] of [[16, 100, {}], [80, 100, { wheelDeltaX: -60 }], [80, 70, {}]]) {
+    const wheel = pager()
+    wheel(-40, 0)
+    assert.deepEqual(wheel(100, 200, extra), [1, true])
+    assert.deepEqual(wheel(second, 200 + gap, extra), [1, true])
+    assert.deepEqual(wheel(second, 280 + gap, extra), [1, true])
+  }
+})
+
 test('tiny reversals do not rearm momentum, deliberate reversals still work', () => {
   const wheel = pager()
   assert.deepEqual(wheel(-40, 0), [0, true])
