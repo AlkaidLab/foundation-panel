@@ -2213,6 +2213,23 @@ export const es = {
     restartSunshineFailed: "Error al reiniciar: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "Automático",
+      "temperature": "Temperatura",
+      "limit": "Máximo de tokens de salida",
+      "omit": "Usar la temperatura predeterminada del modelo",
+      "auth": "Autenticación",
+      "tokens": "Parámetro de límite de tokens",
+      "effort": "Esfuerzo de razonamiento",
+      "thinking": "Modo de razonamiento",
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto",
+      "privacy": "Usar solo proveedores que no recopilen datos",
+      "fallbacks": "Permitir proveedores de respaldo",
+      "range": "Comprueba la temperatura y el límite de tokens",
+      "newKey": "La dirección de la API ha cambiado. Introduce una clave nueva o borra la guardada."
+    },
     title: "Mita AI",
     enabled: "Habilitado",
     disabled: "Deshabilitado",

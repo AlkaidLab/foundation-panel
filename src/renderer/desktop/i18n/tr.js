@@ -2213,6 +2213,23 @@ export const tr = {
     restartSunshineFailed: "Yeniden başlatma başarısız oldu: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "Otomatik",
+      "temperature": "Sıcaklık",
+      "limit": "En fazla çıktı belirteci",
+      "omit": "Modelin varsayılan sıcaklığını kullan",
+      "auth": "Kimlik doğrulama",
+      "tokens": "Belirteç sınırı parametresi",
+      "effort": "Akıl yürütme düzeyi",
+      "thinking": "Düşünme modu",
+      "low": "Düşük",
+      "medium": "Orta",
+      "high": "Yüksek",
+      "privacy": "Yalnızca veri toplamayan sağlayıcıları kullan",
+      "fallbacks": "Yedek sağlayıcılara izin ver",
+      "range": "Sıcaklığı ve belirteç sınırını kontrol edin",
+      "newKey": "API adresi değişti. Yeni bir anahtar girin veya kayıtlı anahtarı silin."
+    },
     title: "Mita AI",
     enabled: "Etkin",
     disabled: "Devre dışı",

@@ -1,8 +1,8 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from './notifyMessage.js'
-import { callLLM, fetchModels } from './aiClient.js'
+import { callLLM, fetchModels, isApiKeyRequired } from './aiClient.js'
 import { getAppsContext, getLogsContext, parseAction, executeAction } from './aiActions.js'
-import { AI_PROVIDERS, DEFAULT_CONFIG, STORAGE_KEY } from './aiProviders.js'
+import { AI_PROVIDERS, DEFAULT_CONFIG, STORAGE_KEY, numericSettings } from './aiProviders.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { mitaBegin, mitaEnd } from './mitaState.js'
 
@@ -16,7 +16,10 @@ function normalizeConfig(input = {}) {
   }
 
   const provider = AI_PROVIDERS.find((p) => p.value === cfg.provider)
-  if (!cfg.compatibility) {
+  cfg.providerOptions = { ...input.providerOptions }
+  if (/^https:\/\/api\.anthropic\.com(?:\/|$)/i.test(cfg.apiBase)) {
+    cfg.compatibility = 'anthropic-messages'
+  } else if (!input.compatibility || cfg.provider === 'anthropic') {
     cfg.compatibility = provider?.compatibility || DEFAULT_CONFIG.compatibility
   }
   return cfg
@@ -26,20 +29,12 @@ function isMaskedKey(key) {
   return typeof key === 'string' && key.includes('****')
 }
 
-function isApiKeyRequired(cfg) {
-  const apiBase = cfg.apiBase || ''
-  return cfg.provider !== 'ollama' &&
-    !apiBase.includes('localhost') &&
-    !apiBase.includes('127.0.0.1') &&
-    !apiBase.includes('[::1]')
-}
-
 function hasApiKey(cfg) {
   return Boolean(cfg.apiKey || cfg.apiKeyConfigured)
 }
 
 function persistableConfig(cfg) {
-  const { apiKey, ...safe } = { ...cfg }
+  const { apiKey, supportsChatSession, ...safe } = { ...cfg }
   return safe
 }
 
@@ -212,6 +207,7 @@ export function useAiAssistant() {
 
   // 配置
   const config = reactive(loadConfig())
+  let savedBase = config.apiBase
   const isConnected = ref(false)
   const isLoading = ref(false)
   const isClearingApiKey = ref(false)
@@ -222,6 +218,8 @@ export function useAiAssistant() {
   // 聊天记录（从 sessionStorage 恢复，切换页面不丢失）
   const CHAT_STORAGE_KEY = 'sunshine-ai-chat-history'
   const chatHistory = ref(loadChatHistory())
+  // Keep the session alive even when retry temporarily removes the only turn.
+  let sessionId = chatHistory.value[0]?.sessionId
   const currentInput = ref('')
 
   function loadChatHistory() {
@@ -259,17 +257,19 @@ export function useAiAssistant() {
    * 从服务端拉取 AI 配置并合并到当前 config（服务端为真实来源）。
    * GET 只返回 apiKeyConfigured，不返回密钥内容。
    */
-  async function syncFromServer() {
+  async function syncFromServer(migrateLegacyKey = false) {
+    const legacyKey = migrateLegacyKey ? config.apiKey : ''
+    const legacyBase = config.apiBase
     try {
       const proxyUrl = await getProxyUrl()
       const resp = await fetch(`${proxyUrl}/api/ai/config`)
       if (!resp.ok) return
       const remote = await resp.json()
-      const localKey = config.apiKey || ''
+      savedBase = remote.apiBase
       Object.assign(config, normalizeConfig(remote))
       config.apiKey = ''
-      if (!remote.apiKeyConfigured && localKey && !isMaskedKey(localKey)) {
-        config.apiKey = localKey
+      if (legacyKey && !isMaskedKey(legacyKey) && !remote.apiKeyConfigured && legacyBase === remote.apiBase) {
+        config.apiKey = legacyKey
         await syncToServer()
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
@@ -288,15 +288,24 @@ export function useAiAssistant() {
 
   /** 将当前 config 推送到服务端保存。所有写入共用一个队列。 */
   async function syncToServer() {
+    const numbers = numericSettings(config)
+    if (!numbers) throw new Error(t.value.aiAssistant.advanced.range)
+    if (!config.apiBase.trim()) throw new Error(t.value.aiAssistant.apiUrl)
     const replacementKey = !isMaskedKey(config.apiKey) ? config.apiKey : ''
+    // Older hosts do not enforce the origin check on credential reuse.
+    if (!replacementKey && config.apiKeyConfigured && savedBase !== config.apiBase.trim()) {
+      let sameOrigin = false
+      try { sameOrigin = new URL(savedBase).origin === new URL(config.apiBase).origin } catch { /* invalid endpoint */ }
+      if (!sameOrigin) throw new Error(t.value.aiAssistant.advanced.newKey)
+    }
     const payload = {
       enabled: config.enabled,
       provider: config.provider,
-      apiBase: config.apiBase,
+      apiBase: config.apiBase.trim(),
       model: config.model,
       compatibility: config.compatibility,
-      temperature: Number(config.temperature) || DEFAULT_CONFIG.temperature,
-      max_tokens: Number(config.max_tokens) || DEFAULT_CONFIG.max_tokens,
+      providerOptions: { ...config.providerOptions },
+      ...numbers,
       apiKeyAction: replacementKey ? 'replace' : 'keep',
       ...(replacementKey && { apiKey: replacementKey }),
     }
@@ -309,9 +318,11 @@ export function useAiAssistant() {
         body: JSON.stringify(payload),
       })
       const result = await resp.json().catch(() => ({}))
-      if (!resp.ok || result.status === 'error') {
+      if (result.errorCode === 'api_key_origin_changed') throw new Error(t.value.aiAssistant.advanced.newKey)
+      if (!resp.ok || result.status !== 'ok') {
         throw new Error(result.error || `HTTP ${resp.status}`)
       }
+      savedBase = payload.apiBase
       config.apiKeyConfigured = Boolean(result.apiKeyConfigured)
       if (replacementKey && config.apiKey === replacementKey) config.apiKey = ''
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
@@ -323,6 +334,8 @@ export function useAiAssistant() {
 
   async function clearApiKey() {
     if (isClearingApiKey.value) return false
+    revision++
+    isConnected.value = false
     isClearingApiKey.value = true
     config.apiKey = ''
     localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
@@ -369,40 +382,66 @@ export function useAiAssistant() {
       if (notify) ElMessage.success(ui().configSaved)
       return true
     } catch (error) {
-      if (notify) ElMessage.error(error.message)
+      ElMessage.error(error.message)
       return false
     }
   }
 
   // 初始化时从服务端同步（不阻塞 UI）
-  syncFromServer()
+  syncFromServer(true)
+
+  // A key typed for one destination must not follow edits to the endpoint.
+  watch(() => config.apiBase, () => { config.apiKey = '' }, { flush: 'sync' })
 
   function onProviderChange(providerValue) {
+    if (providerValue === config.provider) return
     const provider = AI_PROVIDERS.find((p) => p.value === providerValue)
     if (provider) {
+      config.provider = providerValue
+      config.apiKey = ''
+      config.providerOptions = {}
       config.apiBase = provider.base
       config.compatibility = provider.compatibility || DEFAULT_CONFIG.compatibility
-      if (provider.models.length > 0) {
-        config.model = provider.models[0]
-      }
+      if (config.compatibility === 'anthropic-messages' && Number(config.temperature) > 1) config.temperature = DEFAULT_CONFIG.temperature
+      config.model = provider.models[0] || ''
     }
     remoteModels.value = []
-    fetchRemoteModels()
   }
+
+  watch(() => [config.apiBase, config.compatibility, config.provider], () => {
+    remoteModels.value = []
+  })
+  let revision = 0
+  watch(() => [config.provider, config.compatibility, config.apiBase, config.model, config.enabled,
+    config.temperature, config.max_tokens, config.providerOptions], () => {
+    revision++
+    isConnected.value = false
+  }, { deep: true, flush: 'sync' })
+  watch(() => config.apiKey, (key) => {
+    if (key) revision++
+    isConnected.value = false
+  }, { flush: 'sync' })
 
   // ===== 模型列表 =====
 
   async function fetchRemoteModels() {
-    if (!config.apiBase) return
+    if (isFetchingModels.value || isClearingApiKey.value) return
+    if (!config.enabled) return ElMessage.warning(ui().enableFirst)
+    if (!hasApiKey(config) && isApiKeyRequired(config)) return ElMessage.warning(ui().apiKeyRequired)
+    const source = revision
     isFetchingModels.value = true
     try {
-      const models = await fetchModels(config.apiBase, config.apiKey, config.provider, syncToServer)
+      await syncToServer()
+      if (source !== revision) return
+      const models = await fetchModels()
+      if (source !== revision) return
       remoteModels.value = models
       if (models.length > 0) {
         ElMessage.success(ui().modelsFetched.replace('{count}', models.length))
       }
     } catch (error) {
-      console.warn('拉取模型列表失败:', error.message)
+      if (source !== revision) return
+      ElMessage.error(ui().connectionFailed.replace('{error}', error.message))
       remoteModels.value = []
     } finally {
       isFetchingModels.value = false
@@ -423,19 +462,29 @@ export function useAiAssistant() {
   // ===== 连接测试 =====
 
   async function testConnection() {
+    if (isClearingApiKey.value || isLoading.value) return false
+    if (!config.enabled) {
+      ElMessage.warning(ui().enableFirst)
+      return false
+    }
     if (!hasApiKey(config) && isApiKeyRequired(config)) {
       ElMessage.warning(ui().apiKeyRequired)
       return false
     }
 
+    const source = revision
     isLoading.value = true
     try {
       await syncToServer()
-      await callLLM(config, [{ role: 'user', content: 'hi' }], 5)
+      if (source !== revision) return false
+      const connected = await callLLM(config, [{ role: 'user', content: 'hi' }], 5, { probe: true })
+      if (source !== revision) return false
+      if (!connected) throw new Error(ui().emptyResponse)
       isConnected.value = true
       ElMessage.success(ui().connectionSuccess)
       return true
     } catch (error) {
+      if (source !== revision) return false
       ElMessage.error(ui().connectionFailed.replace('{error}', error.message))
       isConnected.value = false
       return false
@@ -448,11 +497,13 @@ export function useAiAssistant() {
 
   async function sendMessage(userMessage) {
     if (!userMessage.trim()) return false
+    const history = chatHistory.value
 
     // Chat should consume the shared Sunshine AI config, not overwrite it with
     // stale localStorage from an already-open window.
     await syncFromServer()
 
+    if (history !== chatHistory.value) return false
     if (!config.enabled) {
       ElMessage.warning(ui().enableFirst)
       return false
@@ -463,7 +514,9 @@ export function useAiAssistant() {
       return false
     }
 
-    chatHistory.value.push({ role: 'user', content: userMessage, timestamp: Date.now() })
+    sessionId ??= globalThis.crypto?.randomUUID?.()
+    history.push({ role: 'user', content: userMessage, timestamp: Date.now() })
+    history[0].sessionId = sessionId
     currentInput.value = ''
     isLoading.value = true
     mitaBegin()
@@ -471,12 +524,14 @@ export function useAiAssistant() {
 
     try {
       const [appsContext, logsContext] = await Promise.all([getAppsContext(), getLogsContext()])
+      if (history !== chatHistory.value) return false
       const messages = [
         { role: 'system', content: getLocalizedSystemPrompt(locale.value) + appsContext + logsContext },
         ...chatHistory.value.slice(-10).map((m) => ({ role: m.role, content: m.content })),
       ]
 
-      const assistantMessage = await callLLM(config, messages)
+      const assistantMessage = await callLLM(config, messages, undefined, { sessionId })
+      if (history !== chatHistory.value) return false
       if (!assistantMessage) throw new Error(ui().emptyResponse)
 
       const msg = { role: 'assistant', content: assistantMessage, timestamp: Date.now() }
@@ -488,6 +543,7 @@ export function useAiAssistant() {
       chatHistory.value.push(msg)
       answered = true
     } catch (error) {
+      if (history !== chatHistory.value) return false
       chatHistory.value.push({
         role: 'assistant',
         content: ui().requestError.replace('{error}', error.message),
@@ -538,6 +594,7 @@ export function useAiAssistant() {
   }
 
   function clearHistory() {
+    sessionId = undefined
     chatHistory.value = []
     sessionStorage.removeItem(CHAT_STORAGE_KEY)
   }

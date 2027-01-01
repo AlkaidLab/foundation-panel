@@ -1959,6 +1959,23 @@ export const zh = {
 
   // === AI 助手 ===
   aiAssistant: {
+    "advanced": {
+      "auto": "自动",
+      "temperature": "温度",
+      "limit": "最大输出 Token 数",
+      "omit": "使用模型默认温度",
+      "auth": "鉴权方式",
+      "tokens": "输出上限参数",
+      "effort": "推理强度",
+      "thinking": "思考模式",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "privacy": "仅使用不收集数据的服务商",
+      "fallbacks": "允许切换到备用服务商",
+      "range": "请检查温度和输出上限的取值范围",
+      "newKey": "服务地址已更改，请输入新密钥或清除原密钥"
+    },
     title: '米塔 AI',
     enabled: '已启用',
     disabled: '未启用',

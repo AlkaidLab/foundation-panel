@@ -8,9 +8,11 @@ export const DEFAULT_CONFIG = {
   provider: 'openai',
   apiKey: '',
   apiKeyConfigured: false,
+  supportsChatSession: false,
   apiBase: 'https://api.openai.com/v1',
   model: 'gpt-4.1-mini',
   compatibility: 'openai-chat',
+  providerOptions: {},
   temperature: 0.3,
   max_tokens: 2048,
   enabled: false,
@@ -22,6 +24,23 @@ export const AI_PROVIDERS = [
     value: 'openai',
     base: 'https://api.openai.com/v1',
     models: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'],
+    apiType: 'openai',
+    compatibility: 'openai-chat',
+  },
+  {
+    label: 'Azure OpenAI v1',
+    value: 'azure',
+    base: '',
+    placeholder: 'https://YOUR-RESOURCE.openai.azure.com/openai/v1',
+    models: [],
+    apiType: 'openai',
+    compatibility: 'openai-chat',
+  },
+  {
+    label: 'OpenCode Go',
+    value: 'opencode-go',
+    base: 'https://opencode.ai/inference/go/v1',
+    models: ['deepseek-v4.1-flash', 'deepseek-v4-pro', 'glm-5.3'],
     apiType: 'openai',
     compatibility: 'openai-chat',
   },
@@ -82,3 +101,27 @@ export const AI_PROVIDERS = [
     compatibility: 'openai-chat',
   },
 ]
+
+// Empty choice means use the upstream default and omit the option entirely.
+export function advancedChoices({ provider, compatibility }) {
+  const messages = compatibility === 'anthropic-messages' || provider === 'anthropic'
+  const fields = {}
+  if (messages || ['custom', 'azure'].includes(provider)) fields.auth = ['bearer', 'api-key', 'x-api-key']
+  if (messages) {
+    fields.version = ['2023-06-01', '2026-10-21']
+    return fields
+  }
+  if (['openai', 'azure', 'ollama', 'custom'].includes(provider)) fields.tokens = ['max_tokens', 'max_completion_tokens']
+  if (['openai', 'azure', 'gemini', 'ollama', 'custom'].includes(provider)) fields.effort = ['low', 'medium', 'high']
+  if (['qwen', 'deepseek'].includes(provider)) fields.thinking = ['enabled', 'disabled']
+  return fields
+}
+
+export function numericSettings(config) {
+  const temperature = config.providerOptions?.omitTemperature ? DEFAULT_CONFIG.temperature : Number(config.temperature)
+  const max_tokens = Number(config.max_tokens)
+  if ((!config.providerOptions?.omitTemperature && (config.temperature == null || String(config.temperature).trim() === '')) || !Number.isFinite(temperature) ||
+      temperature < 0 || temperature > (config.compatibility === 'anthropic-messages' ? 1 : 2) ||
+      !Number.isInteger(max_tokens) || max_tokens < 1 || max_tokens > 1048576) return null
+  return { temperature, max_tokens }
+}

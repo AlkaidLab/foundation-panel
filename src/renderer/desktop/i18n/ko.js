@@ -2213,6 +2213,23 @@ export const ko = {
     restartSunshineFailed: "다시 시작 실패: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "자동",
+      "temperature": "온도",
+      "limit": "최대 출력 토큰 수",
+      "omit": "모델 기본 온도 사용",
+      "auth": "인증 방식",
+      "tokens": "토큰 제한 매개변수",
+      "effort": "추론 강도",
+      "thinking": "사고 모드",
+      "low": "낮음",
+      "medium": "중간",
+      "high": "높음",
+      "privacy": "데이터를 수집하지 않는 공급자만 사용",
+      "fallbacks": "예비 공급자 허용",
+      "range": "온도와 출력 토큰 범위를 확인하세요",
+      "newKey": "API 주소가 변경되었습니다. 새 키를 입력하거나 저장된 키를 삭제하세요."
+    },
     title: "Mita AI",
     enabled: "활성화",
     disabled: "비활성화",

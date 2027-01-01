@@ -2213,6 +2213,23 @@ export const cs = {
     restartSunshineFailed: "Restart se nezdařil: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "Automaticky",
+      "temperature": "Teplota",
+      "limit": "Maximální počet výstupních tokenů",
+      "omit": "Použít výchozí teplotu modelu",
+      "auth": "Ověření",
+      "tokens": "Parametr limitu tokenů",
+      "effort": "Úroveň uvažování",
+      "thinking": "Režim přemýšlení",
+      "low": "Nízká",
+      "medium": "Střední",
+      "high": "Vysoká",
+      "privacy": "Pouze poskytovatelé, kteří neshromažďují data",
+      "fallbacks": "Povolit záložní poskytovatele",
+      "range": "Zkontrolujte teplotu a limit tokenů",
+      "newKey": "Adresa API se změnila. Zadejte nový klíč nebo smažte uložený."
+    },
     title: "Mita AI",
     enabled: "Povoleno",
     disabled: "Zakázáno",

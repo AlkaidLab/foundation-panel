@@ -2213,6 +2213,23 @@ export const pl = {
     restartSunshineFailed: "Ponowne uruchomienie nie powiodło się: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "Automatycznie",
+      "temperature": "Temperatura",
+      "limit": "Maksymalna liczba tokenów wyjściowych",
+      "omit": "Użyj domyślnej temperatury modelu",
+      "auth": "Uwierzytelnianie",
+      "tokens": "Parametr limitu tokenów",
+      "effort": "Poziom rozumowania",
+      "thinking": "Tryb myślenia",
+      "low": "Niski",
+      "medium": "Średni",
+      "high": "Wysoki",
+      "privacy": "Tylko dostawcy, którzy nie zbierają danych",
+      "fallbacks": "Zezwól na dostawców zapasowych",
+      "range": "Sprawdź temperaturę i limit tokenów",
+      "newKey": "Adres API się zmienił. Wprowadź nowy klucz lub usuń zapisany."
+    },
     title: "Mita AI",
     enabled: "Włączone",
     disabled: "Niepełnosprawny",
