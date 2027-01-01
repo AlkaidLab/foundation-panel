@@ -446,22 +446,25 @@ mod tests {
     async fn failed_observation_reannounces_capability_before_retrying() {
         let shared = Arc::new(Shared::new());
         let generation = shared.begin();
-        shared.ready(generation, false, true);
+        shared.ready(generation, true, true);
         let mut observation = super::super::tests::observation("uia", true);
         observation.generation = generation;
         shared.publish(observation);
         let mut pane = super::super::tests::observation("input_pane", true);
         pane.generation = generation;
-        shared.publish(pane);
+        shared.publish(pane.clone());
+        let publisher = shared.clone();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let mut failed = false;
         let worker = tokio::spawn(async move {
-            network_loop(shared, move |path, _| {
-                tx.send(path).unwrap();
+            network_loop(shared, move |path, body| {
+                tx.send((path, body)).unwrap();
                 let fail = path.ends_with("/observation") && !failed;
-                if fail {
-                    failed = true;
+                if failed && path.ends_with("/capability") {
+                    // Only a fresh pane event can follow a failed edge.
+                    publisher.publish(pane.clone());
                 }
+                failed |= fail;
                 async move {
                     if fail {
                         Err("connection reset".into())
@@ -473,14 +476,16 @@ mod tests {
             .await;
         });
         let result = tokio::time::timeout(Duration::from_secs(3), async {
-            for endpoint in [
-                "/capability",
-                "/observation",
-                "/capability",
-                "/observation",
-                "/observation",
+            for (endpoint, source) in [
+                ("/capability", None),
+                ("/observation", Some("input_pane")),
+                ("/capability", None),
+                ("/observation", Some("input_pane")),
+                ("/observation", Some("uia")),
             ] {
-                assert!(rx.recv().await.unwrap().ends_with(endpoint));
+                let (path, body) = rx.recv().await.unwrap();
+                assert!(path.ends_with(endpoint));
+                assert_eq!(body["source"].as_str(), source);
             }
         })
         .await;

@@ -6,7 +6,7 @@
       <template #version><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" :update="notice.version" @copied="onVersionCopied" @open-update="openUpdates" /></template>
       <template #brand><MBrand class="panel-caption__brand" :name="PRODUCT_NAME" :size="20" data-tauri-drag-region /></template>
       <template #announcements><UpdateDownloadChip @open="showUpdateDialog = true" /><MStatusBell :locale="locale" /><MFeedbackButton :locale="locale" /><MAnnouncementButton :unread="announcements.unread.value" :locale="locale" @open="router.navigate(ROUTES.ANNOUNCEMENTS)" /></template>
-      <template #search><div class="panel-caption__search" data-tauri-drag-region><MUnifiedSearch :search="uni" :texts="searchT" :compact="compactSearch || caption.tight.value" :height="38" /></div></template>
+      <template #search><div class="panel-caption__search" data-tauri-drag-region><MUnifiedSearch :search="searchFocus.view" :texts="searchT" :compact="compactSearch || caption.tight.value" :height="38" /></div></template>
       <template #connect><button type="button" class="m-caption-connect" :aria-label="connectT.title" :data-tip="connectT.title" :disabled="hostUnusable" @click="connect.show('pair')"><MIcon name="person_add" /><span>{{ connectT.title }}</span></button></template>
       <template #controls><div class="panel-caption__controls">
         <button type="button" class="panel-caption__btn" :aria-label="t.sidebar.minimize" :data-tip="t.sidebar.minimize" @click="minimizeWindow"><MIcon name="remove" /></button>
@@ -157,6 +157,7 @@ import { audioDevicesChannel } from '../composables/deviceStatusStore.js'
 import { openBigScreenWithNotice } from '../composables/openBigScreen.js'
 import { installMenuPopup } from '../composables/menuPopup.js'
 import { installSearchShortcut } from '../composables/searchShortcut.js'
+import { useSearchFocus } from '../composables/searchFocus.js'
 import { installTrayTheme } from '../composables/trayTheme.js'
 import { announcementTexts, feedbackTexts, MFeedbackButton, openFeedbackHere, askDevReport, devReport, DevSimChip, MContextProvider, contextTexts, pinSpecForPage, pinTexts, useTelemetryConsent, MErrorHost, installErrorHandlers, setErrorContext, startAutoReport, reportHostStop, reportHostHung, dismissHostHung, useNotify, useSystemNotices, useFeedbackReplies, MStatusBell, connectTexts, guideTexts, filterHash, MConnectDialog, MPairPrompt, pinToHome, unpinFromHome, isPinnedOnHome, createPairingPending, MSnackbar, useConnectDialog, MAnnouncementButton, MAnnouncementPage, MAnnouncementPopup, ackedAt, useAnnouncements, MCaption, MCoachMarks, MRemoteWindow, MUnifiedSearch, useUnifiedSearch, searchTexts, actionDocs, settingDocs, clientDocs, appDocs, tileDocs, addTileToHome, MHostOffline, useHostConnection, MSheet, MGroup, MItem, MSupportSheet, MBrand, MScene, MNavList, resetTexts, MCaptionVersion, MCaptionBack, MBackChip, useCaptionRoom, createJumpHistory, useBackVariant, showsButton, showsChip, captionTexts, MIconButton, MIcon, MContextMenu, aboutTexts, statusTexts, diagnosticsTexts, doctorTexts, useAnnouncementBadge, useSettingsList, useAppearance, registerModeHandler, MSponsorButton, scopeRecent, hostRecentKey, useErrors, useDeveloperMode, useDialogs, DevReportHost, DevHub, devmodeTexts, useDevActivity } from 'foundation-ui/vue'
 import { developerOverlays, developerTexts, DEFAULT_FLAGS } from 'foundation-ui/developer'
@@ -751,6 +752,7 @@ const onUnifiedChoose = (doc) => jumps.jump(() => {
   else if (doc.type === 'tile') { addTileToHome('panel-home', doc.tile); router.navigate(ROUTES.HOME) }
 })
 const uni = useUnifiedSearch({ docs: searchDocs, onPin: (doc) => pinToHome('panel-home', doc.pin), isPinned: (doc) => isPinnedOnHome('panel-home', doc.pin), recentSettings: recentSettingDocs, onChoose: onUnifiedChoose, shortcuts: false })
+const searchFocus = useSearchFocus(uni)
 // the shared search judges a field by the event target, which is the host element of a Material field; this guard looks through the whole path
 let removeSearchShortcut = () => {}
 onMounted(() => { removeSearchShortcut = installSearchShortcut(uni) })
@@ -759,7 +761,8 @@ let searchBeforeHide = null
 
 // Capture on Window before the search component handles the outside press
 // on Document (panel-memory-dom-dispatch, Dispatching events).
-function captureHideIntent(event) {
+function capturePanelPress(event) {
+  searchFocus.onPointerDown(event)
   searchBeforeHide = event.button === 0 && event.target?.closest?.('[data-panel-hide]')
     ? uni.query.value : null
 }
@@ -774,11 +777,11 @@ async function hidePanel(event) {
 }
 
 onMounted(() => {
-  window.addEventListener('pointerdown', captureHideIntent, true)
+  window.addEventListener('pointerdown', capturePanelPress, true)
   window.addEventListener('pointercancel', clearHideIntent, true)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', captureHideIntent, true)
+  window.removeEventListener('pointerdown', capturePanelPress, true)
   window.removeEventListener('pointercancel', clearHideIntent, true)
 })
 // Where an error of the diagnostics page leads

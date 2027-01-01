@@ -152,6 +152,8 @@ struct FocusSignature {
     control_type: i32,
     rect: WireRect,
     password: bool,
+    // The native style survives a blink even if editability depends on the caret.
+    multiline: bool,
     editable: bool,
     caret_rect: Option<WireRect>,
 }
@@ -163,6 +165,7 @@ struct FocusLogKey {
     control_type: i32,
     rect: WireRect,
     password: bool,
+    multiline: bool,
     editable: bool,
     has_caret: bool,
 }
@@ -173,6 +176,7 @@ impl From<&FocusSignature> for FocusLogKey {
             control_type: signature.control_type,
             rect: signature.rect,
             password: signature.password,
+            multiline: signature.multiline,
             editable: signature.editable,
             has_caret: signature.caret_rect.is_some(),
         }
@@ -199,6 +203,7 @@ fn is_caret_blink(
                 && previous.control_type == current.control_type
                 && previous.rect == current.rect
                 && previous.password == current.password
+                && previous.multiline == current.multiline
                 && now.duration_since(confirmed_at) <= CARET_BLINK_GRACE
         })
 }
@@ -211,6 +216,7 @@ struct NativeFocus {
     caret_rect: Option<WireRect>,
     read_only_edit: bool,
     password_edit: bool,
+    multiline_edit: bool,
     focus_hwnd: Option<HWND>,
 }
 
@@ -254,7 +260,7 @@ fn process_name(pid: u32) -> Option<String> {
 
 #[derive(Default)]
 struct PendingObservations {
-    input_pane: Option<Observation>,
+    input_pane: Option<(Instant, Observation)>,
     uia: Option<Observation>,
 }
 
@@ -275,7 +281,7 @@ impl ObservationQueue {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         match observation.source {
-            "input_pane" => pending.input_pane = Some(observation),
+            "input_pane" => pending.input_pane = Some((Instant::now(), observation)),
             _ => pending.uia = Some(observation),
         }
         drop(pending);
@@ -287,26 +293,26 @@ impl ObservationQueue {
             .pending
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        [pending.input_pane.take(), pending.uia.take()]
-            .into_iter()
-            .flatten()
-            .collect()
+        // A pane edge held across transport backoff must not attach to a
+        // later touch. UIA, in contrast, describes the current focus.
+        let pane = pending
+            .input_pane
+            .take()
+            .filter(|(at, _)| at.elapsed() < PANE_POLL_INTERVAL)
+            .map(|(_, observation)| observation);
+        [pane, pending.uia.take()].into_iter().flatten().collect()
     }
 
     fn requeue_if_empty(&self, observation: Observation) {
-        let mut pending = self
-            .pending
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let slot = if observation.source == "input_pane" {
-            &mut pending.input_pane
-        } else {
-            &mut pending.uia
-        };
-        if slot.is_none() {
-            *slot = Some(observation);
+        // A failed POST may already have reached the host. Never replay an edge.
+        if observation.source == "uia" {
+            self.pending
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .uia
+                .get_or_insert(observation);
         }
-        drop(pending);
+        // The transport still needs to reannounce capabilities on failure.
         self.notify.notify_one();
     }
 }
@@ -489,25 +495,40 @@ fn inspect_native_focus(event_thread: Option<u32>) -> Option<NativeFocus> {
             })
             .flatten();
 
+        let focus_class = window_class_name(info.hwndFocus);
+        let caret_class = window_class_name(info.hwndCaret);
+        let focus = edit_style(focus_class.as_deref(), || {
+            GetWindowLongPtrW(info.hwndFocus, GWL_STYLE)
+        });
+        let caret = if info.hwndCaret == info.hwndFocus {
+            focus
+        } else {
+            edit_style(caret_class.as_deref(), || {
+                GetWindowLongPtrW(info.hwndCaret, GWL_STYLE)
+            })
+        };
         Some(NativeFocus {
-            focus_class: window_class_name(info.hwndFocus),
-            caret_class: window_class_name(info.hwndCaret),
+            focus_class,
+            caret_class,
             focus_rect: native_window_rect(info.hwndFocus),
             caret_rect,
-            read_only_edit: native_window_is_read_only_edit(info.hwndFocus)
-                || native_window_is_read_only_edit(info.hwndCaret),
-            password_edit: native_window_is_password_edit(info.hwndFocus)
-                || native_window_is_password_edit(info.hwndCaret),
+            read_only_edit: focus.read_only || caret.read_only,
+            password_edit: focus.password || caret.password,
+            multiline_edit: focus.multiline,
             focus_hwnd: (!info.hwndFocus.is_invalid()).then_some(info.hwndFocus),
         })
     }
 }
 
-fn is_native_text_class(class: &str) -> bool {
-    let class = class.trim().to_ascii_lowercase();
+fn is_native_edit_class(class: &str) -> bool {
     class == "edit"
         || class.starts_with("richedit")
         || class.starts_with("windowsforms10.edit")
+}
+
+fn is_native_text_class(class: &str) -> bool {
+    let class = class.trim().to_ascii_lowercase();
+    is_native_edit_class(&class)
         || class == "scintilla"
         || class == "mintty"
         || class == "consolewindowclass"
@@ -529,33 +550,25 @@ fn is_self_drawn_text_class(class: &str) -> bool {
         || (class.starts_with("xshell") && class.ends_with("::coreapp"))
 }
 
-/// Only real Edit/RichEdit windows honor ES_READONLY; terminals and
-/// self-drawn controls ignore the style, so it is only consulted for those
-/// classes.
-fn native_window_is_read_only_edit(hwnd: HWND) -> bool {
-    let Some(class) = window_class_name(hwnd) else {
-        return false;
-    };
-    let class = class.trim().to_ascii_lowercase();
-    let is_edit_like = class == "edit"
-        || class.starts_with("richedit")
-        || class.starts_with("windowsforms10.edit");
-    is_edit_like && unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) } & (ES_READONLY as isize) != 0
+#[derive(Clone, Copy, Default)]
+struct EditStyle {
+    read_only: bool,
+    password: bool,
+    multiline: bool,
 }
 
-/// ES_PASSWORD is only honored by single-line Edit controls, so the style is
-/// only consulted there. The native fallback otherwise reports every control
-/// as a plain text field, including password boxes.
-fn native_window_is_password_edit(hwnd: HWND) -> bool {
-    let Some(class) = window_class_name(hwnd) else {
-        return false;
-    };
-    let class = class.trim().to_ascii_lowercase();
-    if class != "edit" {
-        return false;
+fn edit_style(class: Option<&str>, read: impl FnOnce() -> isize) -> EditStyle {
+    let class = class.unwrap_or_default().trim().to_ascii_lowercase();
+    if !is_native_edit_class(&class) {
+        return EditStyle::default();
     }
-    let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) };
-    style & (ES_PASSWORD as isize) != 0 && style & (ES_MULTILINE as isize) == 0
+    let style = read();
+    let multiline = style & (ES_MULTILINE as isize) != 0;
+    EditStyle {
+        read_only: style & (ES_READONLY as isize) != 0,
+        password: class == "edit" && !multiline && style & (ES_PASSWORD as isize) != 0,
+        multiline,
+    }
 }
 
 /// The native focus snapshot is captured before the UIA element is read. If
@@ -752,6 +765,7 @@ fn inspect_focused_element(
         control_type,
         rect,
         password,
+        multiline: native.is_some_and(|focus| focus.multiline_edit),
         editable,
         caret_rect: caret.rect,
     };
@@ -761,21 +775,7 @@ fn inspect_focused_element(
         text_edit: Some(has_text_edit_pattern),
         value_read_only,
     };
-    let observation = Observation {
-        version: 1,
-        agent_id: agent_id(),
-        generation,
-        source: "uia",
-        active: true,
-        editable,
-        password,
-        multiline: false,
-        pane_visible: false,
-        auto_show: false,
-        element_rect: Some(rect),
-        caret_rect: caret.rect,
-    };
-    Some((signature, observation))
+    Some((signature, signature.observation(generation)))
 }
 
 fn inspect_native_focused_element(
@@ -812,24 +812,30 @@ fn build_native_observation(
         control_type: -1,
         rect,
         password,
+        multiline: native.multiline_edit,
         editable,
         caret_rect,
     };
-    let observation = Observation {
-        version: 1,
-        agent_id: agent_id(),
-        generation,
-        source: "uia",
-        active: true,
-        editable,
-        password,
-        multiline: false,
-        pane_visible: false,
-        auto_show: false,
-        element_rect: Some(rect),
-        caret_rect,
-    };
-    Some((signature, observation))
+    Some((signature, signature.observation(generation)))
+}
+
+impl FocusSignature {
+    fn observation(&self, generation: u64) -> Observation {
+        Observation {
+            version: 1,
+            agent_id: agent_id(),
+            generation,
+            source: "uia",
+            active: true,
+            editable: self.editable,
+            password: self.password,
+            multiline: self.editable && self.multiline,
+            pane_visible: false,
+            auto_show: false,
+            element_rect: Some(self.rect),
+            caret_rect: self.caret_rect,
+        }
+    }
 }
 
 thread_local! {
@@ -1111,7 +1117,7 @@ fn observer_loop(generation: u64, stop: Arc<StopSignal>, shared: Arc<agent::Shar
                             let logged = FocusLogKey::from(&signature);
                             if logged_focus != Some(logged) {
                                 info!(
-                                    "text context focus: source={} active={} editable={} password={} control_type={} caret={} process={} class={} rect={} text_edit={} value_read_only={}",
+                                    "text context focus: source={} active={} editable={} password={} control_type={} caret={} process={} class={} rect={} text_edit={} value_read_only={} multiline={}",
                                     observation.source,
                                     observation.active,
                                     observation.editable,
@@ -1126,6 +1132,7 @@ fn observer_loop(generation: u64, stop: Arc<StopSignal>, shared: Arc<agent::Shar
                                         .unwrap_or_default(),
                                     flag(details.text_edit),
                                     flag(details.value_read_only),
+                                    observation.multiline,
                                 );
                                 logged_focus = Some(logged);
                             }
@@ -1252,6 +1259,7 @@ mod tests {
             control_type: UIA_PaneControlTypeId.0,
             rect,
             password: false,
+            multiline: false,
             editable: true,
             caret_rect: Some(WireRect {
                 left: 1,
@@ -1553,8 +1561,82 @@ mod tests {
             caret_rect,
             read_only_edit: false,
             password_edit: false,
+            multiline_edit: false,
             focus_hwnd: None,
         }
+    }
+
+    #[test]
+    fn multiline_requires_a_writable_native_edit_and_changes_the_signature() {
+        for class in [
+            "Edit",
+            "RichEdit20W",
+            "RICHEDIT50W",
+            "WindowsForms10.EDIT.app",
+        ] {
+            let style = edit_style(Some(class), || ES_MULTILINE as isize);
+            assert!(style.multiline);
+            let caret = WireRect {
+                left: 10,
+                top: 10,
+                right: 11,
+                bottom: 24,
+            };
+            let mut native = native_focus(class, Some(caret));
+            let (single, first) = build_native_observation(&native, 1).unwrap();
+            native.multiline_edit = style.multiline;
+            let (multi, second) = build_native_observation(&native, 1).unwrap();
+            assert!(!first.multiline && second.multiline);
+            assert_ne!(single, multi);
+            assert_ne!(FocusLogKey::from(&single), FocusLogKey::from(&multi));
+            let blink = FocusSignature {
+                editable: false,
+                caret_rect: None,
+                ..single
+            };
+            let now = Instant::now();
+            assert!(!is_caret_blink(Some(&multi), &blink, Some(now), now));
+            native.read_only_edit = true;
+            let (read_only, wire) = build_native_observation(&native, 1).unwrap();
+            assert!(read_only.multiline);
+            assert!(!wire.multiline);
+        }
+        for class in [
+            "Scintilla",
+            "Qt6QWindowIcon",
+            "mintty",
+            "Chrome_RenderWidgetHostHWND",
+        ] {
+            assert!(!edit_style(Some(class), || panic!("unexpected style query")).multiline);
+        }
+    }
+
+    #[test]
+    fn multiline_style_survives_a_temporary_loss_of_caret_evidence() {
+        let caret = WireRect {
+            left: 10,
+            top: 10,
+            right: 11,
+            bottom: 24,
+        };
+        let mut native = native_focus("Edit", Some(caret));
+        native.multiline_edit = true;
+        let (mut confirmed, _) = build_native_observation(&native, 1).unwrap();
+        confirmed.control_type = UIA_EditControlTypeId.0;
+        let hidden = FocusSignature {
+            editable: false,
+            caret_rect: None,
+            ..confirmed
+        };
+        assert!(confirmed.observation(1).multiline);
+        assert!(!hidden.observation(1).multiline);
+        let now = Instant::now();
+        assert!(is_caret_blink(
+            Some(&confirmed),
+            &hidden,
+            Some(now),
+            now + Duration::from_millis(200),
+        ));
     }
 
     #[test]
@@ -1682,6 +1764,20 @@ mod tests {
         let pending = queue.take();
         assert_eq!(pending.len(), 1);
         assert!(!pending[0].active);
+    }
+
+    #[test]
+    fn expired_or_failed_pane_edge_is_not_replayed() {
+        let queue = ObservationQueue::default();
+        let pane = observation("input_pane", true);
+        queue.pending.lock().unwrap().input_pane =
+            Some((Instant::now() - PANE_POLL_INTERVAL, pane.clone()));
+        queue.publish(observation("uia", true));
+        let pending = queue.take();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].source, "uia");
+        queue.requeue_if_empty(pane);
+        assert!(queue.take().is_empty());
     }
 
     #[test]
