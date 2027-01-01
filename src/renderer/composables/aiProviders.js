@@ -111,7 +111,10 @@ export function advancedChoices({ provider, compatibility }) {
     return fields
   }
   if (['openai', 'azure', 'ollama', 'custom'].includes(provider)) fields.tokens = ['max_tokens', 'max_completion_tokens']
-  if (['openai', 'azure', 'gemini', 'ollama', 'custom'].includes(provider)) fields.effort = ['low', 'medium', 'high']
+  if (['openai', 'azure', 'gemini', 'ollama', 'custom'].includes(provider)) {
+    fields.effort = ['low', 'medium', 'high']
+    if (['openai', 'azure'].includes(provider)) fields.effort.unshift('none')
+  }
   if (['qwen', 'deepseek'].includes(provider)) fields.thinking = ['enabled', 'disabled']
   return fields
 }

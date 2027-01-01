@@ -17,7 +17,7 @@ function normalizeConfig(input = {}) {
 
   const provider = AI_PROVIDERS.find((p) => p.value === cfg.provider)
   cfg.providerOptions = { ...input.providerOptions }
-  if (/^https:\/\/api\.anthropic\.com(?:\/|$)/i.test(cfg.apiBase)) {
+  if (/^https:\/\/api\.anthropic\.com(?::443)?(?:\/|$)/i.test(cfg.apiBase)) {
     cfg.compatibility = 'anthropic-messages'
   } else if (!input.compatibility || cfg.provider === 'anthropic') {
     cfg.compatibility = provider?.compatibility || DEFAULT_CONFIG.compatibility
@@ -210,6 +210,8 @@ export function useAiAssistant() {
   const isConnected = ref(false)
   const isLoading = ref(false)
   const isClearingApiKey = ref(false)
+  const isToggling = ref(false)
+  let revision = 0
   const needsConfiguration = computed(
     () => !config.enabled || !config.model || (isApiKeyRequired(config) && !hasApiKey(config)),
   )
@@ -257,6 +259,7 @@ export function useAiAssistant() {
    * GET 只返回 apiKeyConfigured，不返回密钥内容。
    */
   async function syncFromServer(migrateLegacyKey = false) {
+    const source = revision
     const legacyKey = migrateLegacyKey ? config.apiKey : ''
     const legacyBase = config.apiBase
     try {
@@ -264,13 +267,14 @@ export function useAiAssistant() {
       const resp = await fetch(`${proxyUrl}/api/ai/config`)
       if (!resp.ok) return
       const remote = await resp.json()
+      if (migrateLegacyKey && source !== revision) return
       Object.assign(config, normalizeConfig(remote))
       config.apiKey = ''
       if (legacyKey && !isMaskedKey(legacyKey) && !remote.apiKeyConfigured && legacyBase === remote.apiBase) {
         config.apiKey = legacyKey
         await syncToServer()
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
+      cacheConfig()
     } catch (e) {
       console.warn('从服务端同步 AI 配置失败:', e.message)
     }
@@ -302,6 +306,10 @@ export function useAiAssistant() {
       ...(replacementKey && { apiKey: replacementKey }),
     }
 
+    return postConfig(payload)
+  }
+
+  function postConfig(payload) {
     return enqueueConfigWrite(async () => {
       const proxyUrl = await getProxyUrl()
       const resp = await fetch(`${proxyUrl}/api/ai/config`, {
@@ -315,12 +323,28 @@ export function useAiAssistant() {
         throw new Error(result.error || `HTTP ${resp.status}`)
       }
       config.apiKeyConfigured = Boolean(result.apiKeyConfigured)
-      if (replacementKey && config.apiKey === replacementKey) config.apiKey = ''
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
+      if (payload.apiKey && config.apiKey === payload.apiKey) config.apiKey = ''
+      cacheConfig()
       return result
     }).catch((error) => {
       throw new Error(`${ui().configSaveFailed}: ${error.message}`, { cause: error })
     })
+  }
+
+  async function setEnabled(enabled) {
+    if (isToggling.value || isClearingApiKey.value || config.enabled === enabled) return
+    isToggling.value = true
+    const previous = config.enabled
+    config.enabled = enabled
+    try {
+      if (enabled) await syncToServer()
+      else await postConfig({ enabled: false })
+    } catch (error) {
+      config.enabled = previous
+      ElMessage.error(error.message)
+    } finally {
+      isToggling.value = false
+    }
   }
 
   async function clearApiKey() {
@@ -329,7 +353,7 @@ export function useAiAssistant() {
     isConnected.value = false
     isClearingApiKey.value = true
     config.apiKey = ''
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
+    cacheConfig()
     try {
       await enqueueConfigWrite(async () => {
         const proxyUrl = await getProxyUrl()
@@ -345,7 +369,7 @@ export function useAiAssistant() {
       })
       config.apiKey = ''
       config.apiKeyConfigured = false
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
+      cacheConfig()
       ElMessage.success(ui().apiKeyCleared)
       return true
     } catch (error) {
@@ -357,17 +381,21 @@ export function useAiAssistant() {
   }
 
   let saveTimer = null
+  function cacheConfig() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
+    } catch { /* A failed local cache write must not undo a successful server update. */ }
+  }
+
   function autoSaveConfig() {
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
-    }, 300)
+    saveTimer = setTimeout(cacheConfig, 300)
   }
 
   async function saveConfig(notify = true) {
     if (isClearingApiKey.value) return false
     clearTimeout(saveTimer)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
+    cacheConfig()
     try {
       await syncToServer()
       if (notify) ElMessage.success(ui().configSaved)
@@ -377,9 +405,6 @@ export function useAiAssistant() {
       return false
     }
   }
-
-  // 初始化时从服务端同步（不阻塞 UI）
-  syncFromServer(true)
 
   // A key typed for one destination must not follow edits to the endpoint.
   watch(() => config.apiBase, () => { config.apiKey = '' }, { flush: 'sync' })
@@ -402,7 +427,6 @@ export function useAiAssistant() {
   watch(() => [config.apiBase, config.compatibility, config.provider], () => {
     remoteModels.value = []
   })
-  let revision = 0
   watch(() => [config.provider, config.compatibility, config.apiBase, config.model, config.enabled,
     config.temperature, config.max_tokens, config.providerOptions], () => {
     revision++
@@ -412,6 +436,9 @@ export function useAiAssistant() {
     if (key) revision++
     isConnected.value = false
   }, { flush: 'sync' })
+
+  // Start after the synchronous watchers so edits invalidate a pending initial read.
+  syncFromServer(true)
 
   // ===== 模型列表 =====
 
@@ -602,6 +629,8 @@ export function useAiAssistant() {
     isConnected,
     isLoading,
     isClearingApiKey,
+    isToggling,
+    setEnabled,
     isFetchingModels,
     chatHistory,
     currentInput,

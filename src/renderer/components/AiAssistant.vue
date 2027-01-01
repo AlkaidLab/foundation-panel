@@ -56,7 +56,7 @@
   <MPage v-else :title="pageTitle" back :back-label="t.m3e.back" @back="back">
     <template v-if="current === 'config'">
       <MGroup>
-        <MSwitchItem v-model="config.enabled" icon="smart_toy" :title="t.aiAssistant.title" :text="config.enabled ? t.aiAssistant.enabled : t.aiAssistant.disabled" :disabled="isClearingApiKey" @update:model-value="saveConfig(false)" />
+        <MSwitchItem :model-value="config.enabled" icon="smart_toy" :title="t.aiAssistant.title" :text="config.enabled ? t.aiAssistant.enabled : t.aiAssistant.disabled" :disabled="isClearingApiKey || isToggling" :pending="isToggling" @update:model-value="setEnabled" />
         <MItem action icon="cloud" :title="t.aiAssistant.provider" :value="activeProviderLabel" @click="providerOpen = true" />
         <MPickSheet :model-value="config.provider" v-model:open="providerOpen" class="ai-picker ai-picker--provider" :title="t.aiAssistant.provider" :options="providers" v-bind="choiceLabels" @update:model-value="onProviderChange" />
         <MItem action icon="link" :title="t.aiAssistant.connection" :text="connectionLine" @click="open('connection')" />
@@ -135,6 +135,8 @@ const {
   isConnected,
   isLoading,
   isClearingApiKey,
+  isToggling,
+  setEnabled,
   isFetchingModels,
   chatHistory,
   currentInput,
@@ -166,9 +168,15 @@ const choices = computed(() => Object.entries(advancedChoices(config)).map(([key
   title: key === 'version' ? 'anthropic-version' : labels.value[key],
   options: ['', ...values].map((value) => ({
     value,
-    label: value ? labels.value[value] || t.value.aiAssistant[value] || (value === 'bearer' ? 'Authorization · Bearer' : value) : labels.value.auto,
+    label: optionLabel(value),
   })),
 })))
+function optionLabel(value) {
+  if (!value) return labels.value.auto
+  if (value === 'none') return t.value.aiAssistant.disabled
+  if (value === 'bearer') return 'Authorization · Bearer'
+  return labels.value[value] || t.value.aiAssistant[value] || value
+}
 function setOption(key, value) {
   if (value) config.providerOptions[key] = value
   else delete config.providerOptions[key]

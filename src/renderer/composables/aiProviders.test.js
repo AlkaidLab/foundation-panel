@@ -11,6 +11,7 @@ test('the active protocol selects compatible advanced controls', () => {
   assert.deepEqual(choices('deepseek'), ['thinking'])
   assert.deepEqual(choices('qwen'), ['thinking'])
   assert.deepEqual(choices('gemini'), ['effort'])
+  assert.ok(advancedChoices({ provider: 'openai' }).effort.includes('none'))
   assert.deepEqual(choices('openrouter'), [])
   assert.equal(AI_PROVIDERS.find((p) => p.value === 'opencode-go').base, 'https://opencode.ai/inference/go/v1')
 })
