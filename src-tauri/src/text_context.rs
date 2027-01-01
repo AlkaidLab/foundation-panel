@@ -152,6 +152,7 @@ struct FocusSignature {
     control_type: i32,
     rect: WireRect,
     password: bool,
+    // The native style survives a blink even if editability depends on the caret.
     multiline: bool,
     editable: bool,
     caret_rect: Option<WireRect>,
@@ -760,12 +761,11 @@ fn inspect_focused_element(
         caret.active,
         caret.rect.is_some(),
     );
-    let multiline = editable && native.is_some_and(|focus| focus.multiline_edit);
     let signature = FocusSignature {
         control_type,
         rect,
         password,
-        multiline,
+        multiline: native.is_some_and(|focus| focus.multiline_edit),
         editable,
         caret_rect: caret.rect,
     };
@@ -775,21 +775,7 @@ fn inspect_focused_element(
         text_edit: Some(has_text_edit_pattern),
         value_read_only,
     };
-    let observation = Observation {
-        version: 1,
-        agent_id: agent_id(),
-        generation,
-        source: "uia",
-        active: true,
-        editable,
-        password,
-        multiline,
-        pane_visible: false,
-        auto_show: false,
-        element_rect: Some(rect),
-        caret_rect: caret.rect,
-    };
-    Some((signature, observation))
+    Some((signature, signature.observation(generation)))
 }
 
 fn inspect_native_focused_element(
@@ -818,7 +804,6 @@ fn build_native_observation(
     // ES_PASSWORD marks single-line Edit controls as password boxes instead
     // of ordinary text.
     let password = native.password_edit;
-    let multiline = editable && native.multiline_edit;
     // Self-drawn terminals paint their own caret, so caret_rect can be empty;
     // the window rectangle carries the element geometry in that case.
     let caret_rect = native.caret_rect;
@@ -827,25 +812,30 @@ fn build_native_observation(
         control_type: -1,
         rect,
         password,
-        multiline,
+        multiline: native.multiline_edit,
         editable,
         caret_rect,
     };
-    let observation = Observation {
-        version: 1,
-        agent_id: agent_id(),
-        generation,
-        source: "uia",
-        active: true,
-        editable,
-        password,
-        multiline,
-        pane_visible: false,
-        auto_show: false,
-        element_rect: Some(rect),
-        caret_rect,
-    };
-    Some((signature, observation))
+    Some((signature, signature.observation(generation)))
+}
+
+impl FocusSignature {
+    fn observation(&self, generation: u64) -> Observation {
+        Observation {
+            version: 1,
+            agent_id: agent_id(),
+            generation,
+            source: "uia",
+            active: true,
+            editable: self.editable,
+            password: self.password,
+            multiline: self.editable && self.multiline,
+            pane_visible: false,
+            auto_show: false,
+            element_rect: Some(self.rect),
+            caret_rect: self.caret_rect,
+        }
+    }
 }
 
 thread_local! {
@@ -1607,7 +1597,9 @@ mod tests {
             let now = Instant::now();
             assert!(!is_caret_blink(Some(&multi), &blink, Some(now), now));
             native.read_only_edit = true;
-            assert!(!build_native_observation(&native, 1).unwrap().1.multiline);
+            let (read_only, wire) = build_native_observation(&native, 1).unwrap();
+            assert!(read_only.multiline);
+            assert!(!wire.multiline);
         }
         for class in [
             "Scintilla",
@@ -1617,6 +1609,34 @@ mod tests {
         ] {
             assert!(!edit_style(Some(class), || panic!("unexpected style query")).multiline);
         }
+    }
+
+    #[test]
+    fn multiline_style_survives_a_temporary_loss_of_caret_evidence() {
+        let caret = WireRect {
+            left: 10,
+            top: 10,
+            right: 11,
+            bottom: 24,
+        };
+        let mut native = native_focus("Edit", Some(caret));
+        native.multiline_edit = true;
+        let (mut confirmed, _) = build_native_observation(&native, 1).unwrap();
+        confirmed.control_type = UIA_EditControlTypeId.0;
+        let hidden = FocusSignature {
+            editable: false,
+            caret_rect: None,
+            ..confirmed
+        };
+        assert!(confirmed.observation(1).multiline);
+        assert!(!hidden.observation(1).multiline);
+        let now = Instant::now();
+        assert!(is_caret_blink(
+            Some(&confirmed),
+            &hidden,
+            Some(now),
+            now + Duration::from_millis(200),
+        ));
     }
 
     #[test]
