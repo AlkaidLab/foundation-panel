@@ -2213,6 +2213,23 @@ export const sv = {
     restartSunshineFailed: "Omstart misslyckades: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "Automatiskt",
+      "temperature": "Temperatur",
+      "limit": "Maximalt antal utdatatoken",
+      "omit": "Använd modellens standardtemperatur",
+      "auth": "Autentisering",
+      "tokens": "Parameter för tokengräns",
+      "effort": "Resonemangsnivå",
+      "thinking": "Tankeläge",
+      "low": "Låg",
+      "medium": "Medel",
+      "high": "Hög",
+      "privacy": "Använd bara leverantörer som inte samlar in data",
+      "fallbacks": "Tillåt reservleverantörer",
+      "range": "Kontrollera temperatur och tokengräns",
+      "newKey": "API-adressen har ändrats. Ange en ny nyckel eller ta bort den sparade."
+    },
     title: "Mita AI",
     enabled: "Aktiverad",
     disabled: "Inaktiverad",

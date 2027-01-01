@@ -2213,6 +2213,23 @@ export const de = {
     restartSunshineFailed: "Neustart fehlgeschlagen: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "Automatisch",
+      "temperature": "Temperatur",
+      "limit": "Maximale Ausgabetokens",
+      "omit": "Standardtemperatur des Modells verwenden",
+      "auth": "Authentifizierung",
+      "tokens": "Parameter für das Tokenlimit",
+      "effort": "Denkaufwand",
+      "thinking": "Denkmodus",
+      "low": "Niedrig",
+      "medium": "Mittel",
+      "high": "Hoch",
+      "privacy": "Nur Anbieter ohne Datenerfassung verwenden",
+      "fallbacks": "Ersatzanbieter zulassen",
+      "range": "Temperatur und Tokenlimit prüfen",
+      "newKey": "Die API-Adresse wurde geändert. Neuen Schlüssel eingeben oder den gespeicherten löschen."
+    },
     title: "Mita AI",
     enabled: "Aktiviert",
     disabled: "Deaktiviert",

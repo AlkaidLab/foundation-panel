@@ -35,14 +35,16 @@ test('the model request body is scrubbed, including when the raw log is passed a
     return Response.json({ choices: [{ message: { content: 'ok' } }] })
   })
   const image = 'A'.repeat(80)
+  const sessionId = '7be7b86e-61a8-45ab-950f-79ac4b80646d'
   await callLLM({ model: 'm', temperature: 0.3 }, [
     { role: 'system', content: LOG },
     { role: 'user', content: [
       { type: 'text', text: LOG },
       { type: 'image_url', image_url: { url: 'data:image/png;base64,' + image } },
     ] },
-  ])
+  ], 2048, { sessionId })
   assert.equal(bodies.length, 1)
+  assert.equal(JSON.parse(bodies[0]).sunshine_session_id, sessionId)
   for (const secret of SECRETS) assert.equal(bodies[0].includes(secret), false, 'body ' + secret)
   assert.ok(bodies[0].includes(image), 'image bytes stay')
 })

@@ -2214,6 +2214,23 @@ export const ja = {
     restartSunshineFailed: "再起動に失敗しました: {error}"
   },
   aiAssistant: {
+    "advanced": {
+      "auto": "自動",
+      "temperature": "温度",
+      "limit": "最大出力トークン数",
+      "omit": "モデルの既定の温度を使用",
+      "auth": "認証方式",
+      "tokens": "トークン上限のパラメーター",
+      "effort": "推論の強度",
+      "thinking": "思考モード",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "privacy": "データを収集しないプロバイダーのみを使用",
+      "fallbacks": "予備のプロバイダーへの切り替えを許可",
+      "range": "温度と出力上限の範囲を確認してください",
+      "newKey": "API アドレスが変更されました。新しいキーを入力するか、保存済みのキーを削除してください。"
+    },
     title: "Mita AI",
     enabled: "有効",
     disabled: "無効",

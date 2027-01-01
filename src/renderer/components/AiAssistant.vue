@@ -54,14 +54,14 @@
   </div>
 
   <MPage v-else :title="pageTitle" back :back-label="t.m3e.back" @back="back">
-    <!-- Settings: a short page (switch and three rows), the connection and the model are pages of their own -->
     <template v-if="current === 'config'">
       <MGroup>
-        <MSwitchItem v-model="config.enabled" icon="smart_toy" :title="t.aiAssistant.title" :text="config.enabled ? t.aiAssistant.enabled : t.aiAssistant.disabled" :disabled="isClearingApiKey" @update:model-value="saveConfig(false)" />
+        <MSwitchItem :model-value="config.enabled" icon="smart_toy" :title="t.aiAssistant.title" :text="config.enabled ? t.aiAssistant.enabled : t.aiAssistant.disabled" :disabled="isClearingApiKey || isToggling" :pending="isToggling" @update:model-value="setEnabled" />
         <MItem action icon="cloud" :title="t.aiAssistant.provider" :value="activeProviderLabel" @click="providerOpen = true" />
-        <MPickSheet v-model="config.provider" v-model:open="providerOpen" class="ai-picker ai-picker--provider" :title="t.aiAssistant.provider" :options="providers" v-bind="choiceLabels" @update:model-value="onProviderChange" />
+        <MPickSheet :model-value="config.provider" v-model:open="providerOpen" class="ai-picker ai-picker--provider" :title="t.aiAssistant.provider" :options="providers" v-bind="choiceLabels" @update:model-value="onProviderChange" />
         <MItem action icon="link" :title="t.aiAssistant.connection" :text="connectionLine" @click="open('connection')" />
         <MItem action icon="memory" :title="t.aiAssistant.model" :text="config.model || t.aiAssistant.modelPlaceholder" @click="open('model')" />
+        <MItem action icon="tune" :title="t.settings.advanced" :text="activeProviderLabel" @click="open('advanced')" />
       </MGroup>
       <div class="m-actions-row">
         <MButton variant="tonal" icon="wifi" :loading="isLoading" @click="testConnection">{{ t.aiAssistant.testConnection }}</MButton>
@@ -72,13 +72,36 @@
 
     <template v-else-if="current === 'connection'">
       <MGroup>
-        <MFieldItem v-model="config.apiBase" :label="t.aiAssistant.apiUrl" placeholder="https://api.openai.com/v1" />
+        <MFieldItem v-model="config.apiBase" :label="t.aiAssistant.apiUrl" :placeholder="basePlaceholder" />
         <MFieldItem v-model="config.apiKey" type="password" :label="t.aiAssistant.apiKey" :placeholder="config.apiKeyConfigured ? '••••••••' : 'sk-...'" :supporting="t.aiAssistant.apiKeyHint" />
-        <MItem action icon="swap_horiz" :title="t.aiAssistant.apiProtocol" :value="protocolLabel" @click="protocolOpen = true" />
-        <MPickSheet v-model="config.compatibility" v-model:open="protocolOpen" class="ai-picker ai-picker--protocol" :title="t.aiAssistant.apiProtocol" :options="protocols" v-bind="choiceLabels" />
+        <MItem action icon="swap_horiz" :title="t.aiAssistant.apiProtocol" :value="protocolLabel" :disabled="config.provider === 'anthropic'" @click="protocolOpen = true" />
+        <MPickSheet :model-value="config.compatibility" v-model:open="protocolOpen" class="ai-picker ai-picker--protocol" :title="t.aiAssistant.apiProtocol" :options="protocols" v-bind="choiceLabels" @update:model-value="changeProtocol" />
         <MItem v-if="config.apiKeyConfigured" action icon="delete" :title="t.aiAssistant.clearApiKey" :disabled="isClearingApiKey" @click="clearApiKey" />
       </MGroup>
       <div class="m-actions-row"><MButton icon="save" :disabled="isClearingApiKey" @click="saveConfig()">{{ t.aiAssistant.saveConfig }}</MButton></div>
+    </template>
+
+    <template v-else-if="current === 'advanced'">
+      <MGroup>
+        <MItem icon="cloud" :title="activeProviderLabel" :text="protocolLabel" />
+        <MItem v-if="config.provider === 'opencode-go'" icon="forum" title="x-opencode-session" :text="labels.auto" />
+        <MChoiceItem v-for="field in choices" :key="field.key" :title="field.title" :options="field.options"
+          :model-value="config.providerOptions[field.key] || ''" :cancel-label="t.updateDialog.close"
+          @update:model-value="setOption(field.key, $event)" />
+        <template v-if="config.provider === 'openrouter' && !messagesProtocol">
+          <MSwitchItem :title="labels.privacy" :model-value="config.providerOptions.dataCollection === 'deny'" @update:model-value="setOption('dataCollection', $event && 'deny')" />
+          <MSwitchItem :title="labels.fallbacks" :model-value="config.providerOptions.fallbacks !== 'off'" @update:model-value="setOption('fallbacks', !$event && 'off')" />
+        </template>
+      </MGroup>
+      <MGroup>
+        <MSwitchItem :title="labels.omit" :model-value="!!config.providerOptions.omitTemperature" @update:model-value="setOption('omitTemperature', $event && 'on')" />
+        <MFieldItem v-if="!config.providerOptions.omitTemperature" v-model="config.temperature" type="number" :min="0" :max="messagesProtocol ? 1 : 2" :step="0.1" :label="labels.temperature" :supporting="messagesProtocol ? '0 – 1' : '0 – 2'" />
+        <MFieldItem v-model="config.max_tokens" type="number" :min="1" :max="1048576" :step="1" :label="labels.limit" supporting="1 – 1 048 576" />
+      </MGroup>
+      <div class="m-actions-row">
+        <MButton variant="tonal" icon="restart_alt" @click="resetAdvanced">{{ t.timer.reset }}</MButton>
+        <MButton icon="save" :disabled="isClearingApiKey" @click="saveConfig()">{{ t.aiAssistant.saveConfig }}</MButton>
+      </div>
     </template>
 
     <template v-else-if="current === 'model'">
@@ -86,7 +109,7 @@
         <MFieldItem v-model="config.model" :label="t.aiAssistant.model" :placeholder="t.aiAssistant.modelPlaceholder" :supporting="t.aiAssistant.modelHint" />
         <MItem v-if="availableModels.length" action icon="list" :title="t.aiAssistant.availableModels" :value="config.model" @click="modelOpen = true" />
         <MPickSheet v-model="config.model" v-model:open="modelOpen" class="ai-picker ai-picker--model" :title="t.aiAssistant.availableModels" :options="modelOptions" v-bind="choiceLabels" />
-        <MItem action icon="refresh" :title="t.aiAssistant.fetchModels" :disabled="isFetchingModels" @click="fetchRemoteModels" />
+        <MItem action icon="refresh" :title="t.aiAssistant.fetchModels" :text="t.aiAssistant.saveConfig + ' → ' + t.aiAssistant.fetchModels" :disabled="isFetchingModels || isClearingApiKey" @click="fetchRemoteModels" />
       </MGroup>
       <div class="m-actions-row"><MButton icon="save" @click="saveConfig()">{{ t.aiAssistant.saveConfig }}</MButton></div>
     </template>
@@ -98,7 +121,8 @@ import { ref, nextTick, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { messageText } from '../composables/aiMessage.js'
 import { ElMessage } from '../composables/notifyMessage.js'
-import { MPage, MGroup, MItem, MPickSheet, MFieldItem, MSwitchItem, MButton, MIconButton, MChip, MIcon, MLoading, useSubpage } from 'foundation-ui/vue'
+import { MPage, MGroup, MItem, MPickSheet, MFieldItem, MSwitchItem, MChoiceItem, MButton, MIconButton, MChip, MIcon, MLoading, useSubpage } from 'foundation-ui/vue'
+import { advancedChoices, DEFAULT_CONFIG } from '../composables/aiProviders.js'
 import { useAiAssistant, AI_PROVIDERS } from '../composables/useAiAssistant.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { mitaOpened, MITA_PENDING_PROMPT } from '../composables/mitaState.js'
@@ -111,6 +135,8 @@ const {
   isConnected,
   isLoading,
   isClearingApiKey,
+  isToggling,
+  setEnabled,
   isFetchingModels,
   chatHistory,
   currentInput,
@@ -134,6 +160,38 @@ const protocols = [
   { value: 'anthropic-messages', label: 'Anthropic Messages' },
 ]
 const protocolLabel = computed(() => protocols.find((p) => p.value === config.compatibility)?.label)
+const basePlaceholder = computed(() => AI_PROVIDERS.find((p) => p.value === config.provider)?.placeholder || DEFAULT_CONFIG.apiBase)
+const messagesProtocol = computed(() => config.compatibility === 'anthropic-messages')
+const labels = computed(() => t.value.aiAssistant.advanced)
+const choices = computed(() => Object.entries(advancedChoices(config)).map(([key, values]) => ({
+  key,
+  title: key === 'version' ? 'anthropic-version' : labels.value[key],
+  options: ['', ...values].map((value) => ({
+    value,
+    label: optionLabel(value),
+  })),
+})))
+function optionLabel(value) {
+  if (!value) return labels.value.auto
+  if (value === 'none') return t.value.aiAssistant.disabled
+  if (value === 'bearer') return 'Authorization · Bearer'
+  return labels.value[value] || t.value.aiAssistant[value] || value
+}
+function setOption(key, value) {
+  if (value) config.providerOptions[key] = value
+  else delete config.providerOptions[key]
+}
+function changeProtocol(value) {
+  if (value === config.compatibility) return
+  config.compatibility = value
+  config.providerOptions = {}
+  if (messagesProtocol.value && Number(config.temperature) > 1) config.temperature = DEFAULT_CONFIG.temperature
+}
+function resetAdvanced() {
+  config.providerOptions = {}
+  config.temperature = DEFAULT_CONFIG.temperature
+  config.max_tokens = DEFAULT_CONFIG.max_tokens
+}
 const modelOptions = computed(() => availableModels.value.map((value) => ({ value, label: value })))
 const choiceLabels = computed(() => ({
   searchLabel: t.value.m3e.search,
@@ -163,7 +221,7 @@ const connectionLine = computed(() => {
   return [host, config.apiKeyConfigured ? '••••' : ''].filter(Boolean).join(' · ') || '—'
 })
 const headLine = computed(() => (config.enabled ? [activeProviderLabel.value, config.model].filter(Boolean).join(' · ') : t.value.aiAssistant.disabled))
-const pageTitle = computed(() => ({ config: t.value.aiAssistant.modelConfig, connection: t.value.aiAssistant.connection, model: t.value.aiAssistant.model }[current.value] || t.value.aiAssistant.title))
+const pageTitle = computed(() => ({ config: t.value.aiAssistant.modelConfig, connection: t.value.aiAssistant.connection, model: t.value.aiAssistant.model, advanced: t.value.settings.advanced }[current.value] || t.value.aiAssistant.title))
 const markdown = new MarkdownIt({
   breaks: true,
   html: false,
