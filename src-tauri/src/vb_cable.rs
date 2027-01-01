@@ -82,6 +82,14 @@ fn cached_archive() -> Result<PathBuf, String> {
 }
 
 fn usable_archive() -> Option<PathBuf> {
+    let bundled = crate::sunshine::install_dir()
+        .join("scripts")
+        .join("vbcable")
+        .join(ARCHIVE_NAME);
+    if archive_is_valid(&bundled) {
+        return Some(bundled);
+    }
+
     let cached = cached_archive().ok()?;
     archive_is_valid(&cached).then_some(cached)
 }
