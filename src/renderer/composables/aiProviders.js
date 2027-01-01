@@ -8,7 +8,6 @@ export const DEFAULT_CONFIG = {
   provider: 'openai',
   apiKey: '',
   apiKeyConfigured: false,
-  supportsChatSession: false,
   apiBase: 'https://api.openai.com/v1',
   model: 'gpt-4.1-mini',
   compatibility: 'openai-chat',

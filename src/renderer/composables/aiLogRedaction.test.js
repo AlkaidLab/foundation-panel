@@ -36,7 +36,7 @@ test('the model request body is scrubbed, including when the raw log is passed a
   })
   const image = 'A'.repeat(80)
   const sessionId = '7be7b86e-61a8-45ab-950f-79ac4b80646d'
-  await callLLM({ model: 'm', temperature: 0.3, supportsChatSession: true }, [
+  await callLLM({ model: 'm', temperature: 0.3 }, [
     { role: 'system', content: LOG },
     { role: 'user', content: [
       { type: 'text', text: LOG },

@@ -165,7 +165,7 @@ export async function callLLM(config, messages, maxTokens, requestOptions = {}) 
     signal: requestOptions.signal,
     body: JSON.stringify({
       model: config.model,
-      sunshine_session_id: config.supportsChatSession === true ? requestOptions.sessionId : undefined,
+      sunshine_session_id: requestOptions.sessionId,
       messages: scrubOutboundMessages(messages),
       temperature: Number(config.temperature ?? 0.3),
       max_tokens: Number(maxTokens || config.max_tokens) || 2048,

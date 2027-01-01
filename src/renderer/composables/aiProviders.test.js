@@ -36,10 +36,12 @@ test('discovery and chat use the local proxy without exposing credentials or rou
   })
   assert.deepEqual(await fetchModels(), ['claude-example'])
   const cfg = { ...DEFAULT_CONFIG, temperature: 0, max_tokens: 900, apiKey: 'test-key', providerOptions: { effort: 'low' } }
-  await callLLM(cfg, [], undefined, { sessionId: 'private-to-new-proxies' })
+  const sessionId = '7842412a-ac4c-44b0-91e5-b1a74813971b'
+  await callLLM(cfg, [], undefined, { sessionId })
   await callLLM(cfg, [], 5)
   assert.equal(bodies[0].temperature, 0)
-  assert.ok(!('sunshine_session_id' in bodies[0]))
+  assert.equal(bodies[0].sunshine_session_id, sessionId)
+  assert.ok(!('sunshine_session_id' in bodies[1]))
   assert.equal(bodies[0].max_tokens, 900)
   assert.equal(bodies[1].max_tokens, 5)
   assert.ok(!('apiKey' in bodies[0]) && !('providerOptions' in bodies[0]))

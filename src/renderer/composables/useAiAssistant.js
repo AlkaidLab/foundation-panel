@@ -34,7 +34,7 @@ function hasApiKey(cfg) {
 }
 
 function persistableConfig(cfg) {
-  const { apiKey, supportsChatSession, ...safe } = { ...cfg }
+  const { apiKey, ...safe } = { ...cfg }
   return safe
 }
 
@@ -207,7 +207,6 @@ export function useAiAssistant() {
 
   // 配置
   const config = reactive(loadConfig())
-  let savedBase = config.apiBase
   const isConnected = ref(false)
   const isLoading = ref(false)
   const isClearingApiKey = ref(false)
@@ -265,7 +264,6 @@ export function useAiAssistant() {
       const resp = await fetch(`${proxyUrl}/api/ai/config`)
       if (!resp.ok) return
       const remote = await resp.json()
-      savedBase = remote.apiBase
       Object.assign(config, normalizeConfig(remote))
       config.apiKey = ''
       if (legacyKey && !isMaskedKey(legacyKey) && !remote.apiKeyConfigured && legacyBase === remote.apiBase) {
@@ -292,12 +290,6 @@ export function useAiAssistant() {
     if (!numbers) throw new Error(t.value.aiAssistant.advanced.range)
     if (!config.apiBase.trim()) throw new Error(t.value.aiAssistant.apiUrl)
     const replacementKey = !isMaskedKey(config.apiKey) ? config.apiKey : ''
-    // Older hosts do not enforce the origin check on credential reuse.
-    if (!replacementKey && config.apiKeyConfigured && savedBase !== config.apiBase.trim()) {
-      let sameOrigin = false
-      try { sameOrigin = new URL(savedBase).origin === new URL(config.apiBase).origin } catch { /* invalid endpoint */ }
-      if (!sameOrigin) throw new Error(t.value.aiAssistant.advanced.newKey)
-    }
     const payload = {
       enabled: config.enabled,
       provider: config.provider,
@@ -322,7 +314,6 @@ export function useAiAssistant() {
       if (!resp.ok || result.status !== 'ok') {
         throw new Error(result.error || `HTTP ${resp.status}`)
       }
-      savedBase = payload.apiBase
       config.apiKeyConfigured = Boolean(result.apiKeyConfigured)
       if (replacementKey && config.apiKey === replacementKey) config.apiKey = ''
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persistableConfig(config)))
