@@ -46,6 +46,16 @@ test('the pinned settings data of the product has every key foundation-ui needs 
   assert.deepEqual(missing, [])
 })
 
+test('the pinned USB microphone switch opens the microphone section and is off by default', { skip: !dir }, async () => {
+  const { SEARCH_INDEX } = await import(pathToFileURL(join(dir, 'searchIndex.js')).href)
+  const { SETTING_META } = await import('foundation-ui/settings/index.js')
+  const key = 'usb_mic_default_input'
+  const item = SEARCH_INDEX.find((entry) => entry.id === key)
+  assert.deepEqual(item?.params, { tab: 'audio', sub: 'microphone', focus: key })
+  assert.equal(SETTING_META[key].control, 'switch')
+  assert.equal(SETTING_META[key].def, false)
+})
+
 test('an empty text of the product is no text: the base fills it, in English, Chinese and every other language', () => {
   provideSettingsData({ searchIndex: [], labels: { en: { 'tabs.general': '', 'tabs.files': 'Files' }, zh: { 'tabs.general': '' }, de: { 'tabs.general': '', 'tabs.input': 'Eingabe' } } })
   assert.equal(labelOf('en', 'tabs.general'), '')
