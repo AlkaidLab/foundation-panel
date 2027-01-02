@@ -2214,6 +2214,15 @@ export const ko = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "AI 비트 전송률 조정",
+      "abrHint": "끄면 로컬에서만 조정합니다. 켜면 미타가 활성 창 제목, 앱 이름 및 네트워크 통계를 모델에 전송하며 요금이 발생할 수 있습니다. 한도는 호스트 전체에 공유되며 변경 사항은 즉시 적용됩니다.",
+      "abrCooldown": "최소 호출 간격(초)",
+      "abrClear": "비트 전송률 결정 캐시 지우기",
+      "abrCacheHint": "호스트당 최대 64개를 각각 10분간 보관합니다. 캐시를 지워도 호출 한도는 초기화되지 않습니다.",
+      "abrCleared": "삭제된 비트 전송률 결정 수: {count}",
+      "abrClearFailed": "비트 전송률 결정 캐시를 지우지 못했습니다",
+      "abrSaveFirst": "활성화하기 전에 공급자, 모델 및 키를 저장하세요.",
+      "abrHourly": "시간당 최대 호출 수",
       "auto": "자동",
       "temperature": "온도",
       "limit": "최대 출력 토큰 수",

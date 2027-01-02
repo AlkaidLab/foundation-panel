@@ -2,7 +2,7 @@ import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from './notifyMessage.js'
 import { callLLM, fetchModels, isApiKeyRequired } from './aiClient.js'
 import { getAppsContext, getLogsContext, parseAction, executeAction } from './aiActions.js'
-import { AI_PROVIDERS, DEFAULT_CONFIG, STORAGE_KEY, numericSettings } from './aiProviders.js'
+import { AI_PROVIDERS, DEFAULT_ABR_AI, DEFAULT_CONFIG, STORAGE_KEY, numericSettings } from './aiProviders.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { mitaBegin, mitaEnd } from './mitaState.js'
 
@@ -31,6 +31,10 @@ function isMaskedKey(key) {
 
 function hasApiKey(cfg) {
   return Boolean(cfg.apiKey || cfg.apiKeyConfigured)
+}
+
+function abrDestination(cfg) {
+  return JSON.stringify([cfg.provider, cfg.apiBase?.trim(), cfg.model, cfg.compatibility])
 }
 
 function persistableConfig(cfg) {
@@ -211,6 +215,14 @@ export function useAiAssistant() {
   const isLoading = ref(false)
   const isClearingApiKey = ref(false)
   const isToggling = ref(false)
+  // ABR consent is host-owned, never restored from a local chat configuration draft.
+  const abrAi = ref({ ...DEFAULT_ABR_AI })
+  const abrReady = ref(false)
+  const abrSaving = ref(false)
+  const abrClearing = ref(false)
+  const savedDestination = ref('')
+  const abrNeedsSave = computed(() => savedDestination.value !== abrDestination(config) || Boolean(config.apiKey))
+  let abrRevision = 0
   let revision = 0
   const needsConfiguration = computed(
     () => !config.enabled || !config.model || (isApiKeyRequired(config) && !hasApiKey(config)),
@@ -260,15 +272,22 @@ export function useAiAssistant() {
    */
   async function syncFromServer(migrateLegacyKey = false) {
     const source = revision
+    const abrSource = abrRevision
     const legacyKey = migrateLegacyKey ? config.apiKey : ''
     const legacyBase = config.apiBase
     try {
       const proxyUrl = await getProxyUrl()
       const resp = await fetch(`${proxyUrl}/api/ai/config`)
       if (!resp.ok) return
-      const remote = await resp.json()
+      const { abrAi: remoteAbr, ...remote } = await resp.json()
+      if (abrSource === abrRevision && !abrSaving.value) {
+        abrAi.value = { ...DEFAULT_ABR_AI, ...remoteAbr }
+        abrReady.value = true
+      }
+      const normalized = normalizeConfig(remote)
+      savedDestination.value = abrDestination(normalized)
       if (migrateLegacyKey && source !== revision) return
-      Object.assign(config, normalizeConfig(remote))
+      Object.assign(config, normalized)
       config.apiKey = ''
       if (legacyKey && !isMaskedKey(legacyKey) && !remote.apiKeyConfigured && legacyBase === remote.apiBase) {
         config.apiKey = legacyKey
@@ -323,6 +342,7 @@ export function useAiAssistant() {
         throw new Error(result.error || `HTTP ${resp.status}`)
       }
       config.apiKeyConfigured = Boolean(result.apiKeyConfigured)
+      if (payload.apiBase) savedDestination.value = abrDestination(payload)
       if (payload.apiKey && config.apiKey === payload.apiKey) config.apiKey = ''
       cacheConfig()
       return result
@@ -344,6 +364,44 @@ export function useAiAssistant() {
       ElMessage.error(error.message)
     } finally {
       isToggling.value = false
+    }
+  }
+
+  async function setAbrAi(change) {
+    if (!abrReady.value || abrSaving.value) return
+    if (change.enabled && abrNeedsSave.value) return ElMessage.warning(t.value.aiAssistant.advanced.abrSaveFirst)
+    abrSaving.value = true
+    abrRevision++
+    try {
+      const result = await postConfig({ abrAi: change })
+      if (typeof result.abrAi?.enabled !== 'boolean' || !Number.isInteger(result.abrAi.cooldownSeconds) ||
+          !Number.isInteger(result.abrAi.hourlyLimit)) throw new Error(ui().configSaveFailed)
+      abrAi.value = result.abrAi
+    } catch (error) {
+      ElMessage.error(error.message)
+    } finally {
+      abrRevision++
+      abrSaving.value = false
+    }
+  }
+
+  async function clearAbrCache() {
+    if (abrClearing.value || abrSaving.value) return
+    abrClearing.value = true
+    try {
+      const proxyUrl = await getProxyUrl()
+      const resp = await fetch(`${proxyUrl}/api/ai/abr/cache/clear`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      const result = await resp.json()
+      if (!resp.ok || result.status !== 'ok' || !Number.isInteger(result.cleared)) throw new Error()
+      ElMessage.success(t.value.aiAssistant.advanced.abrCleared.replace('{count}', String(result.cleared)))
+    } catch {
+      ElMessage.error(t.value.aiAssistant.advanced.abrClearFailed)
+    } finally {
+      abrClearing.value = false
     }
   }
 
@@ -631,6 +689,13 @@ export function useAiAssistant() {
     isClearingApiKey,
     isToggling,
     setEnabled,
+    abrAi,
+    abrReady,
+    abrSaving,
+    abrClearing,
+    abrNeedsSave,
+    clearAbrCache,
+    setAbrAi,
     isFetchingModels,
     chatHistory,
     currentInput,

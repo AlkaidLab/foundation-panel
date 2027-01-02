@@ -2214,6 +2214,15 @@ export const pl = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Sterowanie przepływnością z AI",
+      "abrHint": "Po wyłączeniu regulacja jest lokalna. Po włączeniu Mita wysyła do modelu tytuł aktywnego okna, nazwę aplikacji i statystyki sieci. Mogą obowiązywać opłaty. Limity dotyczą całego hosta i działają od razu.",
+      "abrCooldown": "Minimalny odstęp (sekundy)",
+      "abrClear": "Wyczyść pamięć decyzji o przepływności",
+      "abrCacheHint": "Do 64 decyzji na hosta, każda ważna przez 10 minut. Czyszczenie nie zeruje limitu wywołań.",
+      "abrCleared": "Usunięte decyzje o przepływności: {count}",
+      "abrClearFailed": "Nie udało się wyczyścić pamięci decyzji",
+      "abrSaveFirst": "Przed włączeniem zapisz dostawcę, model i klucz.",
+      "abrHourly": "Maksymalna liczba wywołań na godzinę",
       "auto": "Automatycznie",
       "temperature": "Temperatura",
       "limit": "Maksymalna liczba tokenów wyjściowych",

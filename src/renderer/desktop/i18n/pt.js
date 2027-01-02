@@ -2214,6 +2214,15 @@ export const pt = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Controlo do débito com IA",
+      "abrHint": "Quando desligado, o ajuste é local. Quando ligado, a Mita envia ao modelo o título da janela ativa, o nome da aplicação e métricas de rede. Pode haver custos. Os limites são partilhados no anfitrião e aplicados de imediato.",
+      "abrCooldown": "Intervalo mínimo (segundos)",
+      "abrClear": "Limpar a cache de decisões de débito",
+      "abrCacheHint": "Até 64 decisões por anfitrião, válidas por 10 minutos. A limpeza não repõe a quota de pedidos.",
+      "abrCleared": "Decisões de débito eliminadas: {count}",
+      "abrClearFailed": "Não foi possível limpar a cache de débito",
+      "abrSaveFirst": "Guarde o fornecedor, o modelo e a chave antes de ativar.",
+      "abrHourly": "Máximo de pedidos por hora",
       "auto": "Automático",
       "temperature": "Temperatura",
       "limit": "Máximo de tokens de saída",

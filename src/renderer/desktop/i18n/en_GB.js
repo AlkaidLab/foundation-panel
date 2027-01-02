@@ -2215,6 +2215,15 @@ export const en_GB = {
   },
   "aiAssistant": {
     "advanced": {
+      "abr": "AI-assisted bitrate control",
+      "abrHint": "When off, adaptive bitrate runs locally. When on, Mita sends the active window title, app name and network metrics to the model. Charges may apply. Limits are shared across the host and changes apply immediately.",
+      "abrCooldown": "Minimum interval (seconds)",
+      "abrClear": "Clear bitrate decision cache",
+      "abrCacheHint": "Up to 64 decisions per host, each valid for 10 minutes. Clearing keeps the call quota intact.",
+      "abrCleared": "Bitrate decisions cleared: {count}",
+      "abrClearFailed": "Could not clear the bitrate decision cache",
+      "abrSaveFirst": "Save the provider, model and key before enabling AI-assisted bitrate control.",
+      "abrHourly": "Maximum calls per hour",
       "auto": "Automatic",
       "temperature": "Temperature",
       "limit": "Maximum output tokens",

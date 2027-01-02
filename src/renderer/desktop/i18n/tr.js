@@ -2214,6 +2214,15 @@ export const tr = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Yapay zekâ destekli bit hızı",
+      "abrHint": "Kapalıyken ayarlama yerel olarak yapılır. Açıldığında Mita etkin pencere başlığını, uygulama adını ve ağ ölçümlerini modele gönderir. Ücret alınabilir. Sınırlar tüm ana bilgisayar için geçerlidir ve hemen uygulanır.",
+      "abrCooldown": "En kısa aralık (saniye)",
+      "abrClear": "Bit hızı karar önbelleğini temizle",
+      "abrCacheHint": "Ana bilgisayar başına en fazla 64 karar 10 dakika geçerlidir. Temizleme çağrı kotasını sıfırlamaz.",
+      "abrCleared": "Temizlenen bit hızı kararı: {count}",
+      "abrClearFailed": "Bit hızı önbelleği temizlenemedi",
+      "abrSaveFirst": "Etkinleştirmeden önce sağlayıcıyı, modeli ve anahtarı kaydedin.",
+      "abrHourly": "Saatte en fazla çağrı",
       "auto": "Otomatik",
       "temperature": "Sıcaklık",
       "limit": "En fazla çıktı belirteci",

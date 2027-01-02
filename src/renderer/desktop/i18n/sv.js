@@ -2214,6 +2214,15 @@ export const sv = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "AI-styrd bithastighet",
+      "abrHint": "I avstängt läge sker justeringen lokalt. När funktionen är på skickar Mita aktiv fönstertitel, appnamn och nätverksstatistik till modellen. Avgifter kan tillkomma. Gränserna delas av hela värden och gäller direkt.",
+      "abrCooldown": "Minsta intervall (sekunder)",
+      "abrClear": "Rensa cache för bithastighetsbeslut",
+      "abrCacheHint": "Högst 64 beslut per värd, vart och ett gäller i 10 minuter. Rensning återställer inte anropskvoten.",
+      "abrCleared": "Rensade bithastighetsbeslut: {count}",
+      "abrClearFailed": "Kunde inte rensa cachen för bithastighet",
+      "abrSaveFirst": "Spara leverantör, modell och nyckel före aktivering.",
+      "abrHourly": "Högsta antal anrop per timme",
       "auto": "Automatiskt",
       "temperature": "Temperatur",
       "limit": "Maximalt antal utdatatoken",
