@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import 'vue'
-import { DEFAULT_CONFIG } from './aiProviders.js'
+import { DEFAULT_ABR_AI, DEFAULT_CONFIG } from './aiProviders.js'
 import { ElMessage } from './notifyMessage.js'
 
 globalThis.localStorage = { getItem: () => null, setItem() {} }
@@ -13,15 +13,16 @@ globalThis.window = {
   __TAURI_INTERNALS__: { transformCallback: () => 1, invoke: async () => null },
 }
 const { useAiAssistant } = await import('./useAiAssistant.js')
+const configured = { ...DEFAULT_CONFIG, enabled: true, apiKeyConfigured: true, abrAi: DEFAULT_ABR_AI }
 
 test('bitrate assistance is opt-in and only sends the selected field, independent of chat drafts', async (t) => {
   const writes = []
   const defaults = { enabled: false, cooldownSeconds: 60, hourlyLimit: 12 }
   t.mock.method(globalThis, 'fetch', async (_, options) => {
-    if (!options) return Response.json({ ...DEFAULT_CONFIG, enabled: true })
+    if (!options) return Response.json(configured)
     const update = JSON.parse(options.body)
     writes.push(update)
-    return Response.json({ status: 'ok', abrAi: { ...defaults, ...update.abrAi } })
+    return Response.json({ status: 'ok', apiKeyConfigured: true, abrAi: { ...defaults, ...update.abrAi } })
   })
   const { config, abrAi, setAbrAi, saveConfig } = useAiAssistant()
   await setImmediate()
@@ -43,7 +44,7 @@ test('bitrate assistance is opt-in and only sends the selected field, independen
 
 test('a pending destination cannot opt the saved provider into bitrate requests', async (t) => {
   const warning = t.mock.method(ElMessage, 'warning', () => {})
-  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(DEFAULT_CONFIG))
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(configured))
   const { config, setAbrAi, abrAi } = useAiAssistant()
   await setImmediate()
   config.apiBase = 'https://new.test/v1'
@@ -51,6 +52,65 @@ test('a pending destination cannot opt the saved provider into bitrate requests'
   assert.equal(fetch.mock.callCount(), 1)
   assert.equal(warning.mock.callCount(), 1)
   assert.equal(abrAi.value.enabled, false)
+})
+
+test('ABR requires a valid host response and a saved model and credential unless keyless', async (t) => {
+  t.mock.method(ElMessage, 'warning', () => {})
+  let host
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(host))
+  for (const change of [{ apiKeyConfigured: false }, { model: ' ' }, { abrAi: undefined }, { abrAi: {} }]) {
+    host = { ...configured, ...change }
+    const assistant = useAiAssistant()
+    await setImmediate()
+    await assistant.setAbrAi({ enabled: true })
+    assert.equal(assistant.abrAi.value.enabled, false)
+  }
+  assert.equal(fetch.mock.callCount(), 4)
+  host = { ...configured, provider: 'ollama', apiBase: 'http://localhost:11434/v1', apiKeyConfigured: false }
+  const local = useAiAssistant()
+  await setImmediate()
+  assert.equal(local.abrNeedsSave.value, false)
+})
+
+test('an old initialization response cannot undo a saved destination', async (t) => {
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  t.mock.method(globalThis, 'fetch', async (_, options) => options
+    ? Response.json({ status: 'ok', apiKeyConfigured: true }) : pending)
+  const assistant = useAiAssistant()
+  await setImmediate()
+  assistant.config.model = 'new-model'
+  assert.equal(await assistant.saveConfig(false), true)
+  finish(Response.json({ ...configured, apiKeyConfigured: false }))
+  await setImmediate()
+  assert.equal(assistant.abrReady.value, true)
+  assert.equal(assistant.abrNeedsSave.value, false)
+  assert.equal(assistant.config.model, 'new-model')
+})
+
+test('a queued enable is rejected if an earlier save changes the host model', async (t) => {
+  const errors = t.mock.method(ElMessage, 'error', () => {})
+  const writes = []
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    if (!options) return Response.json(configured)
+    writes.push(JSON.parse(options.body))
+    return pending
+  })
+  const assistant = useAiAssistant()
+  await setImmediate()
+  assistant.config.model = 'different-model'
+  const save = assistant.saveConfig(false)
+  assistant.config.model = configured.model
+  assert.equal(assistant.abrNeedsSave.value, false)
+  const enable = assistant.setAbrAi({ enabled: true })
+  finish(Response.json({ status: 'ok', apiKeyConfigured: true }))
+  await Promise.all([save, enable])
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].model, 'different-model')
+  assert.equal(assistant.abrAi.value.enabled, false)
+  assert.equal(errors.mock.callCount(), 1)
 })
 
 test('cache clearing is independent of chat and configuration and reports failures', async (t) => {
