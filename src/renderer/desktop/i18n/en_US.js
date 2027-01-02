@@ -1,4 +1,6 @@
+import inbox from './inbox.json' with { type: 'json' }
 export const en_US = {
+  inbox: inbox.en_US,
   m3e: {
     home: {
       setupAccount: "Create your Web UI account to sign in from other devices",

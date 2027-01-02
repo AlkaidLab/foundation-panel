@@ -1,7 +1,9 @@
+import inbox from './inbox.json' with { type: 'json' }
 import compatibility from '../../../../src-tauri/component-compatibility.json' with { type: 'json' }
 const USBIP_VERSION = compatibility.usbip.version
 
 export const it = {
+  inbox: inbox.it,
   windowTitles: {
     toolbar: "Barra degli strumenti",
     toolWindow: "Finestra degli strumenti"

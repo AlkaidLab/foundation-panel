@@ -7,6 +7,7 @@ import { sharedFolders as mappings, sharedFolderListError, refreshSharedFolders,
 import { defaultDesktopSettings, desktopSettings as settings, desktopSettingsStatus, failureReason, loadDesktopSettings, saveDesktopSettings } from '../desktop/composables/useDesktopSettings.js'
 import { isTauriRuntime } from '../desktop/composables/useTauri.js'
 import { useI18n } from '../desktop/i18n/index.js'
+import DropInbox from './DropInbox.vue'
 import { fileMapping } from '../tauri-adapter.js'
 
 const props = defineProps({
@@ -146,6 +147,7 @@ for (const part of ['clipboardSyncEnabled', 'explorerMenu', 'advanced', 'textCon
           <MSwitchItem icon="content_paste" :title="st.clipboardSyncEnabled" :text="st.clipboardSyncEnabledDesc" :model-value="Boolean(settings.clipboardSyncEnabled)" :disabled="settingsDisabled" data-panel-option="clipboardSyncEnabled" tabindex="-1" @update:model-value="set('clipboardSyncEnabled', $event)" />
         </MGroup>
       </MSection>
+      <DropInbox v-if="hasTauri" />
       <MSection :aria-label="st.clipboardFilesEnabled">
         <MGroup>
           <MSwitchItem icon="file_copy" :title="st.clipboardFilesEnabled" :text="st.clipboardFilesEnabledDesc" :info="st.clipboardFilesEffect" :model-value="Boolean(settings.clipboardFilesEnabled)" :disabled="settingsDisabled" data-panel-option="clipboardFilesEnabled" tabindex="-1" @update:model-value="set('clipboardFilesEnabled', $event)">

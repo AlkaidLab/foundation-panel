@@ -1,7 +1,9 @@
+import inbox from './inbox.json' with { type: 'json' }
 import compatibility from '../../../../src-tauri/component-compatibility.json' with { type: 'json' }
 const USBIP_VERSION = compatibility.usbip.version
 
 export const zh = {
+  inbox: inbox.zh,
   windowTitles: { toolbar: '工具栏', toolWindow: '工具窗口' },
   "pinEntry": {
     "title": "PIN 配对",

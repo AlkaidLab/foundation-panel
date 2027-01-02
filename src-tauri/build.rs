@@ -11,6 +11,10 @@ const GENERATED_CAPABILITY_PATH: &str = "capabilities/app-commands.generated.jso
 /// Commands that must never be exposed to the Sunshine backend remote origin.
 /// Their local window-scoped grants live in hand-written capability files.
 const LOCAL_ONLY_COMMANDS: &[&str] = &[
+    "drop_settings",
+    "drop_devices",
+    "drop_recovery",
+    "open_drop_inbox",
     "quick_share_folder",
     "list_file_mappings",
     "delete_file_mapping",

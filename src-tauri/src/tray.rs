@@ -694,7 +694,7 @@ pub(crate) fn download_failed_tooltip() -> &'static str {
 }
 
 /// The code of the language of the pairing-request notification (`en` before the tray has started).
-fn notification_locale() -> &'static str {
+pub(crate) fn notification_locale() -> &'static str {
     NOTIFICATION_LOCALE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).unwrap_or("en")
 }
 
@@ -1399,8 +1399,8 @@ fn apply_next_tray_locale<R: Runtime>(app: &AppHandle<R>, locale: &str) -> u64 {
         let revision = next_locale_change_revision();
         let changed = current_locale.as_deref() != Some(normalized);
         *current_locale = Some(normalized.to_string());
-        // the tray menu's own choice (Chinese, English, Japanese) is also the language of the notification from now on
-        *NOTIFICATION_LOCALE.lock().unwrap() = Some(normalized);
+        // Keep the full Panel locale for notifications even when the tray menu falls back.
+        *NOTIFICATION_LOCALE.lock().unwrap() = Some(notifications::pairing_code_for(locale).unwrap_or(normalized));
         (revision, changed)
     };
 

@@ -1,7 +1,9 @@
+import inbox from './inbox.json' with { type: 'json' }
 import compatibility from '../../../../src-tauri/component-compatibility.json' with { type: 'json' }
 const USBIP_VERSION = compatibility.usbip.version
 
 export const ko = {
+  inbox: inbox.ko,
   windowTitles: {
     toolbar: "툴바",
     toolWindow: "도구 창"
