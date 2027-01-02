@@ -136,7 +136,7 @@
     "enable": "Consenti il trascinamento di file",
     "hint": "Richiede sincronizzazione degli appunti e copia dei file. Solo i dispositivi selezionati possono inviare file. I file non si aprono automaticamente.",
     "choose": "Scegli cartella di ricezione locale",
-    "file": "Per file",
+    "file": "Per singolo file",
     "batch": "Per gruppo",
     "reserve": "Spazio riservato",
     "save": "Salva impostazioni",
