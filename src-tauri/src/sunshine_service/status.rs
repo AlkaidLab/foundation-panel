@@ -133,7 +133,7 @@ pub struct ProcessLayer {
     pub error: Option<String>,
 }
 
-/// A missing process alone also occurs between service restart attempts.
+/// Only the service of this install can restart its missing Core process.
 pub(crate) fn host_is_stopped(service: &ScmLayer, process: &ProcessLayer) -> bool {
     let clean_exit = matches!(
         service.last_exit,
@@ -142,7 +142,7 @@ pub(crate) fn host_is_stopped(service: &ScmLayer, process: &ProcessLayer) -> boo
     process.error.is_none()
         && !process.running
         && service.error.is_none()
-        && (!service.installed
+        && (!service.belongs_to_install
             || (service.state == Some(ScmState::Stopped) && clean_exit))
 }
 
@@ -318,6 +318,28 @@ mod tests {
         assert!(!host_is_stopped(&unreadable, &process(false)));
         let unknown = ProcessLayer { error: Some("snapshot failed".into()), ..Default::default() };
         assert!(!host_is_stopped(&absent, &unknown));
+    }
+
+    #[test]
+    fn a_running_service_from_another_install_does_not_keep_this_core_alive() {
+        let foreign_service = ScmLayer {
+            belongs_to_install: false,
+            ..scm(ScmState::Running)
+        };
+
+        assert!(host_is_stopped(&foreign_service, &process(false)));
+        assert!(!host_is_stopped(&foreign_service, &process(true)));
+        let unreadable_process = ProcessLayer {
+            error: Some("snapshot failed".into()),
+            ..process(false)
+        };
+        assert!(!host_is_stopped(&foreign_service, &unreadable_process));
+
+        let unreadable_service = ScmLayer {
+            error: Some("service query failed".into()),
+            ..foreign_service
+        };
+        assert!(!host_is_stopped(&unreadable_service, &process(false)));
     }
 
     #[test]
