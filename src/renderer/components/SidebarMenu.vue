@@ -5,7 +5,7 @@
       <template v-if="backButton" #back><MCaptionBack :page="backPage" :locale="locale" @back="jumps.back()" /></template>
       <template #version><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" :update="notice.version" @copied="onVersionCopied" @open-update="openUpdates" /></template>
       <template #brand><MBrand class="panel-caption__brand" :name="PRODUCT_NAME" :size="20" data-tauri-drag-region /></template>
-      <template #announcements><UpdateDownloadChip @open="showUpdateDialog = true" /><MStatusBell :locale="locale" /><MFeedbackButton :locale="locale" /><MAnnouncementButton :unread="announcements.unread.value" :locale="locale" @open="router.navigate(ROUTES.ANNOUNCEMENTS)" /></template>
+      <template #announcements><UpdateDownloadChip :skipped-version="skippedVersion" @open="showUpdateDialog = true" /><MStatusBell :locale="locale" /><MFeedbackButton :locale="locale" /><MAnnouncementButton :unread="announcements.unread.value" :locale="locale" @open="router.navigate(ROUTES.ANNOUNCEMENTS)" /></template>
       <template #search><div class="panel-caption__search" data-tauri-drag-region><MUnifiedSearch :search="searchFocus.view" :texts="searchT" :compact="compactSearch || caption.tight.value" :height="38" /></div></template>
       <template #connect><button type="button" class="m-caption-connect" :aria-label="connectT.title" :data-tip="connectT.title" :disabled="hostUnusable" @click="connect.show('pair')"><MIcon name="person_add" /><span>{{ connectT.title }}</span></button></template>
       <template #controls><div class="panel-caption__controls">
@@ -32,7 +32,7 @@
       <template #detail="{ entry }">
         <!-- while the host cannot be used the status page (the overlay) is the whole content area; a page that needs the host is not drawn under it -->
         <template v-if="offlineShown && !isWebPage" />
-        <PanelHome v-else-if="entry.id === ROUTES.HOME" :runtime="runtime" :update-available="updateAvailable(updateInfo)" @open="openDestination" @webui-navigate="openWebUi" />
+        <PanelHome v-else-if="entry.id === ROUTES.HOME" :runtime="runtime" :update-available="updateAvailable" @open="openDestination" @webui-navigate="openWebUi" />
         <Welcome v-else-if="entry.id === ROUTES.WELCOME" :key="guideRun" @close="closeWelcome" @open-privacy="closeWelcome(); router.navigate(ROUTES.ABOUT)" @webui-navigate="openWebUi" @open-doctor="openDoctor" />
         <WebStreamSettings v-else-if="entry.id === ROUTES.WEB_STREAM" @close="goHome" />
         <VddSettings v-else-if="entry.id === ROUTES.VDD_SETTINGS" @close="back" @webui-navigate="openWebUi" />
@@ -139,7 +139,7 @@
       v-model="showUpdateDialog"
       :update-info="updateInfo"
       :current-version="currentVersion"
-      @close="showUpdateDialog = false"
+      @close="showUpdateDialog = false; remember(afterOpened(noticeState))"
       @skip-version="skipVersion"
     />
   </div>
@@ -211,7 +211,7 @@ import { useHostReach } from '../composables/useHostReach.js'
 import { pageSearchEntry, railItems, pageItems, barItems, barCurrent } from '../composables/panelNav.js'
 import { rtssInstalled, readRtssInstall } from '../composables/rtssInstall.js'
 import { rowKeywords, parseSettingsHash } from 'foundation-ui/settings/index.js'
-import { hasUpdate } from '../composables/updateCheckError.js'
+import { shouldAnnounce, updateBell } from '../composables/updateNotice.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { LANGUAGE_KEYWORDS } from 'foundation-ui/locale/texts/index.js'
 import { DESKTOP_LOCALES, LOCALE_NAMES } from '../desktop/i18n/merge.js'
@@ -286,7 +286,7 @@ const goHome = () => openWebUi('/')
 // 新手引导 opens over the page it was opened from (帮助与关于): closing it, with its button or Esc, goes back there; started alone (first run) it opens the overview
 const closeWelcome = () => (router.nav.canPop.value ? router.goBack() : goHome())
 // the result of a check also stands for "up to date" (is_latest, shown as the sheet of the newest version): only a result that offers a newer version is an update to show on the overview
-const updateAvailable = hasUpdate
+const updateAvailable = computed(() => shouldAnnounce(updateInfo.value, skippedVersion.value))
 const handleCheckForUpdates = async (channel = null) => {
   const result = await checkForUpdates(channel)
   recordUpdateCheck()
@@ -306,17 +306,19 @@ const toolsMenuItems = computed(() => createUtilityTools(toolsCtx))
 const componentStatus = useComponentStatus({
   locale,
   go: { vdd: () => jumpTo(ROUTES.VDD_SETTINGS), components: () => jumpTo(ROUTES.COMPONENTS), microphone: () => jumpTo(ROUTES.MICROPHONE), page: () => jumpTo(ROUTES.COMPONENT_STATUS) },
-  update: () => ({ state: updateInfo.value ? (updateInfo.value.is_latest ? 'latest' : 'available') : '', next: updateInfo.value?.version || '' }),
+  update: () => ({ state: updateAvailable.value ? 'available' : updateInfo.value?.is_latest ? 'latest' : '', next: updateAvailable.value ? updateInfo.value.version : '' }),
   check: () => handleCheckForUpdates(),
 })
 
 // what is wrong with the host or the app right now goes to the status button of the caption bar
-useSystemNotices({
-  status: componentStatus,
-  locale,
-  go: { components: () => jumpTo(ROUTES.COMPONENTS), microphone: () => jumpTo(ROUTES.MICROPHONE), vdd: () => jumpTo(ROUTES.VDD_SETTINGS), update: () => { showUpdateDialog.value = true } },
-  update: () => ({ state: updateInfo.value && !updateInfo.value.is_latest ? 'available' : '', next: updateInfo.value?.version || '' }),
-})
+const statusActions = {
+  components: () => jumpTo(ROUTES.COMPONENTS), microphone: () => jumpTo(ROUTES.MICROPHONE), vdd: () => jumpTo(ROUTES.VDD_SETTINGS), update: () => { showUpdateDialog.value = true },
+}
+useSystemNotices({ status: componentStatus, locale, go: statusActions })
+watch([updateAvailable, () => updateInfo.value?.version, locale], ([available, version]) => {
+  updateBell(useNotify(), localStorage, available ? version : '',
+    t.value.settings.updateAvailableVersion.replace('{version}', version || ''), t.value.sidebar.view, statusActions.update)
+}, { immediate: true })
 // the developers' answers to the feedback this window sent go to the same status button (and open in the sheet DevReportHost draws)
 useFeedbackReplies({ locale })
 const sponsorSections = computed(() => [
@@ -344,7 +346,7 @@ const tileChecking = ref(false)
 const tileFailed = ref(false)
 const lastUpdateCheck = useUpdateCheckTime()
 const helpUpdate = computed(() => helpUpdateView(
-  { checking: tileChecking.value, waiting: notice.value.waiting, failed: tileFailed.value, answered: !!updateInfo.value },
+  { checking: tileChecking.value, waiting: notice.value.waiting, failed: tileFailed.value, answered: !!updateInfo.value?.is_latest },
   { installed: currentVersion.value, next: notice.value.version, checkedAt: lastUpdateCheck.at.value },
 ))
 const checkFromTile = async () => {

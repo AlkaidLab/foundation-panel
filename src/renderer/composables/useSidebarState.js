@@ -6,6 +6,7 @@ import { useI18n } from '../desktop/i18n/index.js'
 import { formatMessage } from '../shared/format-message.js'
 import { CHANNEL_CHOSEN_KEY, CHANNEL_EVENT, rememberChannel } from './updateChannel.js'
 import { isCurrentVersionUnknown, isPrereleaseUnavailable, updateCheckFailureText } from './updateCheckError.js'
+import { normalizeVersion, shouldAnnounce } from './updateNotice.js'
 
 const STORAGE_KEYS = {
   SKIPPED_VERSION: 'sunshine-skipped-version',
@@ -17,11 +18,6 @@ const THEME = {
   DARK: 'dark',
   LIGHT: 'light',
 }
-
-/**
- * 规范化版本号（移除 v/V 前缀）
- */
-const normalizeVersion = (version) => version?.replace(/^[vV]/, '') || ''
 
 /**
  * 向 iframe 发送消息
@@ -108,23 +104,22 @@ export function useSidebarState() {
   // RTX HDR 的定向入口也进入公共 HDR 管理页；具体实现由页面内的组件卡片负责。
   const openRtxHdr = () => router.navigate(ROUTES.HDR_ENHANCED)
 
-  /**
-   * 忽略指定版本的更新
-   */
+  const syncSkippedVersion = async () => {
+    try {
+      const invoke = await getInvoke()
+      await invoke('set_skipped_update', { version: skippedVersion.value })
+    } catch (error) {
+      console.warn('Failed to sync skipped update with the tray', error)
+    }
+  }
+
   const skipVersion = (version) => {
     if (!version) return
     const normalized = normalizeVersion(version)
     skippedVersion.value = normalized
     localStorage.setItem(STORAGE_KEYS.SKIPPED_VERSION, normalized)
+    void syncSkippedVersion()
     ElMessage.info(formatMessage(t.value.toolActions.versionSkipped, { version }))
-  }
-
-  /**
-   * 检查版本是否被忽略
-   */
-  const isVersionSkipped = (version) => {
-    if (!version || !skippedVersion.value) return false
-    return normalizeVersion(version) === skippedVersion.value
   }
 
   /**
@@ -235,14 +230,15 @@ export function useSidebarState() {
     // Tauri 事件监听
     const { listen } = await import('@tauri-apps/api/event')
 
-    const unlistenUpdate = await listen('update-available', ({ payload }) => {
-      // is_latest 时跳过“忽略版本”检查，始终弹出
-      if (payload?.is_latest || !isVersionSkipped(payload?.version)) {
-        updateInfo.value = payload
-        showUpdateDialog.value = true
-      }
-    })
-    cleanupFns.push(unlistenUpdate)
+    const showUpdate = (payload) => {
+      updateInfo.value = payload
+      showUpdateDialog.value = true
+    }
+    cleanupFns.push(await listen('update-available', ({ payload }) => {
+      if (shouldAnnounce(payload, skippedVersion.value)) showUpdate(payload)
+    }))
+    // A check requested from the tray always gets an answer, even for a skipped version.
+    cleanupFns.push(await listen('manual-update-result', ({ payload }) => showUpdate(payload)))
 
     const unlistenCheckResult = await listen('update-check-result', ({ payload }) => {
       const { error } = payload
@@ -281,6 +277,7 @@ export function useSidebarState() {
     // 确保发现更新时原生对话框能够接收到事件。
     try {
       const invoke = await getInvoke()
+      await syncSkippedVersion()
       await invoke('start_update_checker_when_ui_ready')
     } catch (error) {
       console.error('启动自动更新检查失败:', error)

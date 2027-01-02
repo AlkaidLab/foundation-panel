@@ -367,15 +367,33 @@ static SEEN_UPDATE: Mutex<Option<String>> = Mutex::new(None);
 fn note_seen_update(version: Option<String>) {
     *SEEN_UPDATE.lock().unwrap_or_else(|p| p.into_inner()) = version;
 }
+
+// Restored by the main window before the first automatic check.
+static SKIPPED_UPDATE: Mutex<String> = Mutex::new(String::new());
+
+#[tauri::command]
+pub fn set_skipped_update(version: String) {
+    *SKIPPED_UPDATE.lock().unwrap_or_else(|p| p.into_inner()) = version;
+}
+
+fn is_skipped_update(version: &str) -> bool {
+    let skipped = SKIPPED_UPDATE.lock().unwrap_or_else(|p| p.into_inner());
+    !skipped.is_empty() && version.strip_prefix(['v', 'V']).unwrap_or(version) == skipped.as_str()
+}
+
 pub(crate) fn last_seen_update() -> Option<String> {
-    SEEN_UPDATE.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    SEEN_UPDATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone()
+        .filter(|version| !is_skipped_update(version))
 }
 
 /// The installed version, or the error of a check that cannot tell whether anything is newer (and so reports no update).
 fn known_current_version(read: Result<String, String>) -> Result<String, String> {
     match read {
-        Ok(version) if !version.trim().is_empty() => Ok(version),
-        Ok(_) => Err(format!("{CURRENT_VERSION_UNKNOWN_ERROR}: empty")),
+        Ok(version) if crate::version_compare::version_key(&version).is_some() => Ok(version),
+        Ok(_) => Err(format!("{CURRENT_VERSION_UNKNOWN_ERROR}: invalid version")),
         Err(error) => {
             warn!("⚠️ 获取 Sunshine 版本失败，无法确认当前版本，不报告更新: {error}");
             Err(format!("{CURRENT_VERSION_UNKNOWN_ERROR}: {error}"))
@@ -1751,6 +1769,10 @@ fn handle_auto_check_result<R: Runtime>(
 ) {
     match result {
         Ok(Some(update_info)) => {
+            if is_skipped_update(&update_info.version) {
+                save_last_check_time(app);
+                return;
+            }
             if !crate::desktop_settings::load_desktop_settings_from_disk().update_notify {
                 debug!("Update notification disabled by desktop settings");
                 save_last_check_time(app);
@@ -1768,6 +1790,10 @@ fn handle_auto_check_result<R: Runtime>(
         }
         Ok(None) => {
             debug!("✅ 已是最新版本");
+            save_last_check_time(app);
+        }
+        Err(e) if e.starts_with(CURRENT_VERSION_UNKNOWN_ERROR) => {
+            debug!("无法确认本地版本，跳过本次自动检查");
             save_last_check_time(app);
         }
         Err(e) => {
@@ -3153,9 +3179,26 @@ mod download_source_tests {
     }
 
     #[test]
+    fn skipping_a_release_hides_it_in_the_tray_even_after_another_check() {
+        set_skipped_update("2027.101.202248".into());
+        note_seen_update(Some("v2027.101.202248".into()));
+        assert!(last_seen_update().is_none());
+        note_seen_update(Some("v2027.102.120000".into()));
+        assert_eq!(last_seen_update().as_deref(), Some("v2027.102.120000"));
+        note_seen_update(None);
+        set_skipped_update(String::new());
+    }
+
+    #[test]
     fn an_unreadable_installed_version_is_an_error_not_a_reason_to_offer_everything() {
         assert_eq!(known_current_version(Ok("2026.1112.025657".to_string())).unwrap(), "2026.1112.025657");
-        for bad in [Err("host did not answer".to_string()), Ok(String::new()), Ok("  ".to_string())] {
+        for bad in [
+            Err("host did not answer".to_string()),
+            Ok(String::new()),
+            Ok("  ".to_string()),
+            Ok("Unknown".to_string()),
+            Ok("manual-latest".to_string()),
+        ] {
             let error = known_current_version(bad).unwrap_err();
             assert!(error.starts_with(CURRENT_VERSION_UNKNOWN_ERROR), "{error}");
         }
