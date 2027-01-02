@@ -2214,6 +2214,15 @@ export const es = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Control de tasa de bits con IA",
+      "abrHint": "Si se desactiva, el ajuste es local. Al activarlo, Mita envía al modelo el título de la ventana activa, el nombre de la aplicación y métricas de red. Puede generar costes. Los límites se comparten en el equipo y se aplican de inmediato.",
+      "abrCooldown": "Intervalo mínimo (segundos)",
+      "abrClear": "Vaciar caché de decisiones de tasa de bits",
+      "abrCacheHint": "Hasta 64 decisiones por equipo, válidas durante 10 minutos. Vaciar la caché no reinicia la cuota.",
+      "abrCleared": "Decisiones de tasa de bits borradas: {count}",
+      "abrClearFailed": "No se pudo vaciar la caché de tasa de bits",
+      "abrSaveFirst": "Guarda el proveedor, el modelo y la clave antes de activar esta función.",
+      "abrHourly": "Máximo de llamadas por hora",
       "auto": "Automático",
       "temperature": "Temperatura",
       "limit": "Máximo de tokens de salida",

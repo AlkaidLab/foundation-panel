@@ -2214,6 +2214,15 @@ export const pt_BR = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Controle de taxa de bits com IA",
+      "abrHint": "Quando desativado, o ajuste é local. Ao ativar, a Mita envia ao modelo o título da janela ativa, o nome do aplicativo e métricas de rede. Pode haver cobranças. Os limites são compartilhados no host e aplicados imediatamente.",
+      "abrCooldown": "Intervalo mínimo (segundos)",
+      "abrClear": "Limpar cache de decisões de taxa de bits",
+      "abrCacheHint": "Até 64 decisões por host, válidas por 10 minutos. A limpeza não redefine a cota de chamadas.",
+      "abrCleared": "Decisões de taxa de bits excluídas: {count}",
+      "abrClearFailed": "Não foi possível limpar o cache de taxa de bits",
+      "abrSaveFirst": "Salve o provedor, o modelo e a chave antes de ativar.",
+      "abrHourly": "Máximo de chamadas por hora",
       "auto": "Automático",
       "temperature": "Temperatura",
       "limit": "Máximo de tokens de saída",

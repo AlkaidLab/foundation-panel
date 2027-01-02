@@ -2214,6 +2214,15 @@ export const fr = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Débit assisté par IA",
+      "abrHint": "Désactivé, le réglage reste local. Sinon, Mita envoie au modèle le titre de la fenêtre active, le nom de l’application et les mesures réseau. Des frais sont possibles. Les limites sont communes à l’hôte et prennent effet immédiatement.",
+      "abrCooldown": "Intervalle minimal (secondes)",
+      "abrClear": "Vider le cache des décisions de débit",
+      "abrCacheHint": "Jusqu’à 64 décisions par hôte, valables 10 minutes chacune. Le quota d’appels reste inchangé.",
+      "abrCleared": "Décisions de débit effacées : {count}",
+      "abrClearFailed": "Impossible de vider le cache des décisions de débit",
+      "abrSaveFirst": "Enregistrez le fournisseur, le modèle et la clé avant l’activation.",
+      "abrHourly": "Appels maximum par heure",
       "auto": "Automatique",
       "temperature": "Température",
       "limit": "Nombre maximal de jetons en sortie",

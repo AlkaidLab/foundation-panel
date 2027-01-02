@@ -4,6 +4,8 @@
 
 export const STORAGE_KEY = 'sunshine-ai-config'
 
+export const DEFAULT_ABR_AI = Object.freeze({ enabled: false, cooldownSeconds: 60, hourlyLimit: 12 })
+
 export const DEFAULT_CONFIG = {
   provider: 'openai',
   apiKey: '',

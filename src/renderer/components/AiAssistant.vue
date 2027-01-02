@@ -102,6 +102,18 @@
         <MButton variant="tonal" icon="restart_alt" @click="resetAdvanced">{{ t.timer.reset }}</MButton>
         <MButton icon="save" :disabled="isClearingApiKey" @click="saveConfig()">{{ t.aiAssistant.saveConfig }}</MButton>
       </div>
+      <MGroup>
+        <MSwitchItem icon="speed" :title="labels.abr" :text="abrNeedsSave && !abrAi.enabled ? labels.abrSaveFirst : labels.abrHint" :model-value="abrAi.enabled"
+          :pending="abrSaving" :disabled="!abrReady || abrSaving || (abrNeedsSave && !abrAi.enabled)" @update:model-value="setAbrAi({ enabled: $event })" />
+        <template v-if="abrAi.enabled">
+          <MChoiceItem :title="labels.abrCooldown" :model-value="abrAi.cooldownSeconds" :options="abrChoices(abrAi.cooldownSeconds, [10, 30, 60, 120, 300, 600, 1800, 3600])"
+            v-bind="choiceLabels" :cancel-label="t.updateDialog.close" :disabled="abrSaving" @update:model-value="setAbrAi({ cooldownSeconds: $event })" />
+          <MChoiceItem :title="labels.abrHourly" :model-value="abrAi.hourlyLimit" :options="abrChoices(abrAi.hourlyLimit, [1, 3, 6, 12, 20, 30, 60, 120, 360])"
+            v-bind="choiceLabels" :cancel-label="t.updateDialog.close" :disabled="abrSaving" @update:model-value="setAbrAi({ hourlyLimit: $event })" />
+        </template>
+        <MItem action icon="delete_sweep" :title="labels.abrClear" :text="labels.abrCacheHint"
+          :disabled="abrSaving || abrClearing" @click="clearAbrCache" />
+      </MGroup>
     </template>
 
     <template v-else-if="current === 'model'">
@@ -137,6 +149,13 @@ const {
   isClearingApiKey,
   isToggling,
   setEnabled,
+  abrAi,
+  abrReady,
+  abrSaving,
+  abrClearing,
+  abrNeedsSave,
+  clearAbrCache,
+  setAbrAi,
   isFetchingModels,
   chatHistory,
   currentInput,
@@ -163,6 +182,9 @@ const protocolLabel = computed(() => protocols.find((p) => p.value === config.co
 const basePlaceholder = computed(() => AI_PROVIDERS.find((p) => p.value === config.provider)?.placeholder || DEFAULT_CONFIG.apiBase)
 const messagesProtocol = computed(() => config.compatibility === 'anthropic-messages')
 const labels = computed(() => t.value.aiAssistant.advanced)
+function abrChoices(current, presets) {
+  return [...new Set([...presets, current])].sort((a, b) => a - b).map(value => ({ value, label: String(value) }))
+}
 const choices = computed(() => Object.entries(advancedChoices(config)).map(([key, values]) => ({
   key,
   title: key === 'version' ? 'anthropic-version' : labels.value[key],

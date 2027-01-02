@@ -2214,6 +2214,15 @@ export const cs = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Řízení datového toku pomocí AI",
+      "abrHint": "Při vypnutí probíhá řízení místně. Po zapnutí Mita odešle modelu název aktivního okna, název aplikace a síťové údaje. Mohou být účtovány poplatky. Limity platí pro celý počítač a změny se projeví ihned.",
+      "abrCooldown": "Minimální interval (sekundy)",
+      "abrClear": "Vymazat mezipaměť rozhodnutí o datovém toku",
+      "abrCacheHint": "Až 64 rozhodnutí na hostitele, každé platí 10 minut. Vymazání neobnoví kvótu.",
+      "abrCleared": "Vymazaná rozhodnutí o datovém toku: {count}",
+      "abrClearFailed": "Mezipaměť datového toku se nepodařilo vymazat",
+      "abrSaveFirst": "Před zapnutím uložte poskytovatele, model a klíč.",
+      "abrHourly": "Maximum požadavků za hodinu",
       "auto": "Automaticky",
       "temperature": "Teplota",
       "limit": "Maximální počet výstupních tokenů",

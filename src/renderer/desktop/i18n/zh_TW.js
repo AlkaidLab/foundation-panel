@@ -1986,6 +1986,15 @@ export const zh_TW = {
   // === AI 助手 ===
   aiAssistant: {
     "advanced": {
+      "abr": "AI 輔助位元速率調整",
+      "abrHint": "關閉時僅使用本機演算法。開啟後，米塔會將前景視窗標題、程式名稱及網路資料傳給模型，可能產生費用。全機共用額度，變更立即生效。",
+      "abrCooldown": "最短呼叫間隔（秒）",
+      "abrClear": "清空位元速率決策快取",
+      "abrCacheHint": "全機最多保留 64 筆，10 分鐘後到期。清空不會重設呼叫額度。",
+      "abrCleared": "已清除 {count} 筆位元速率決策",
+      "abrClearFailed": "清空位元速率決策快取失敗",
+      "abrSaveFirst": "請先儲存供應商、模型及金鑰，再啟用 AI 輔助調整。",
+      "abrHourly": "每小時呼叫上限",
       "auto": "自動",
       "temperature": "溫度",
       "limit": "最大輸出 Token 數",

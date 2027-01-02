@@ -2214,6 +2214,15 @@ export const de = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "KI-gestützte Bitratensteuerung",
+      "abrHint": "Ausgeschaltet wird die Bitrate lokal geregelt. Sonst sendet Mita Fenstertitel, App-Namen und Netzwerkwerte an das Modell. Es können Kosten entstehen. Limits gelten hostweit und Änderungen sofort.",
+      "abrCooldown": "Mindestabstand (Sekunden)",
+      "abrClear": "Bitraten-Cache leeren",
+      "abrCacheHint": "Bis zu 64 Entscheidungen pro Host, jeweils 10 Minuten gültig. Das Aufruflimit bleibt unverändert.",
+      "abrCleared": "Gelöschte Bitratenentscheidungen: {count}",
+      "abrClearFailed": "Bitraten-Cache konnte nicht geleert werden",
+      "abrSaveFirst": "Vor der Aktivierung Anbieter, Modell und Schlüssel speichern.",
+      "abrHourly": "Maximale Aufrufe pro Stunde",
       "auto": "Automatisch",
       "temperature": "Temperatur",
       "limit": "Maximale Ausgabetokens",

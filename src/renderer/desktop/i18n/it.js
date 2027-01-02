@@ -2214,6 +2214,15 @@ export const it = {
   },
   aiAssistant: {
     "advanced": {
+      "abr": "Controllo del bitrate con IA",
+      "abrHint": "Se disattivato, il controllo è locale. Se attivo, Mita invia al modello titolo della finestra attiva, nome dell’app e metriche di rete. Potrebbero esserci costi. I limiti sono condivisi sull’host e si applicano subito.",
+      "abrCooldown": "Intervallo minimo (secondi)",
+      "abrClear": "Svuota la cache delle decisioni sul bitrate",
+      "abrCacheHint": "Fino a 64 decisioni per host, valide per 10 minuti. Lo svuotamento non azzera la quota.",
+      "abrCleared": "Decisioni sul bitrate eliminate: {count}",
+      "abrClearFailed": "Impossibile svuotare la cache del bitrate",
+      "abrSaveFirst": "Salva il fornitore, il modello e la chiave prima di attivare la funzione.",
+      "abrHourly": "Chiamate massime all’ora",
       "auto": "Automatico",
       "temperature": "Temperatura",
       "limit": "Token massimi in uscita",

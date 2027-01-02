@@ -1960,6 +1960,15 @@ export const zh = {
   // === AI 助手 ===
   aiAssistant: {
     "advanced": {
+      "abr": "AI 辅助码率决策",
+      "abrHint": "关闭时，智能码率只用本地算法。开启后，米塔会将前台窗口标题、程序名和网络数据发给模型，可能产生费用。全机共享限额，修改立即生效。",
+      "abrCooldown": "最短调用间隔（秒）",
+      "abrClear": "清空码率决策缓存",
+      "abrCacheHint": "全机最多保留 64 条，10 分钟后过期。清空不会重置调用额度。",
+      "abrCleared": "已清除 {count} 条码率决策",
+      "abrClearFailed": "清空码率决策缓存失败",
+      "abrSaveFirst": "请先保存当前供应商、模型和密钥，再开启 AI 辅助码率决策。",
+      "abrHourly": "每小时最多调用次数",
       "auto": "自动",
       "temperature": "温度",
       "limit": "最大输出 Token 数",
