@@ -342,12 +342,29 @@ mod win {
         id: String,
         policy: Policy,
     }
+    impl Policy {
+        fn same_receiver(&self, other: &Policy) -> bool {
+            self.enabled
+                && other.enabled
+                && self.directory == other.directory
+                && self.file_gib == other.file_gib
+                && self.batch_gib == other.batch_gib
+                && self.reserve_mib == other.reserve_mib
+        }
+    }
+
     impl Agent {
         fn enabled(&self) -> bool {
             self.policy.enabled
                 && crate::clipboard::agent_active()
                 && crate::file_transfer::is_enabled()
-                && current().is_ok_and(|p| p == self.policy)
+                && current().is_ok_and(|p| p.same_receiver(&self.policy))
+        }
+        fn allowed(&self, task: &Value) -> bool {
+            self.enabled()
+                && task["client"].as_str().is_some_and(|client| {
+                    current().is_ok_and(|p| p.devices.iter().any(|id| id == client))
+                })
         }
         async fn post(&self, mut body: Value) -> Result<reqwest::Response, String> {
             body["agent"] = json!(self.id);
@@ -406,7 +423,7 @@ mod win {
                 persist(&journal()?, &rec)?;
                 let mut offset = 0;
                 while offset < size {
-                    if !self.enabled() {
+                    if !self.allowed(task) {
                         return Err("cancelled".into());
                     }
                     let res = self
@@ -427,7 +444,7 @@ mod win {
                 let mut zone = temp.as_os_str().to_owned();
                 zone.push(":Zone.Identifier");
                 fs::write(zone, b"[ZoneTransfer]\r\nZoneId=3\r\n").map_err(|_| "write_failed")?;
-                if !self.enabled() {
+                if !self.allowed(task) {
                     return Err("cancelled".into());
                 }
                 self.post(json!({"op":"commit","jobId":rec.job,"index":rec.index,"offset":offset}))
@@ -495,7 +512,7 @@ mod win {
                     .post(json!({
                         "op": "heartbeat",
                         "enabled": enabled,
-                        "devices": agent.policy.devices,
+                        "devices": current().map(|p| p.devices).unwrap_or_default(),
                         "maxFileBytes": agent.policy.file_gib << 30,
                         "maxBatchBytes": agent.policy.batch_gib << 30
                     }))
@@ -636,6 +653,24 @@ mod win {
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn device_edits_keep_the_receiver_generation() {
+            let policy = Policy {
+                enabled: true,
+                devices: vec!["a".into(), "b".into()],
+                directory: "inbox".into(),
+                file_gib: 1,
+                batch_gib: 2,
+                reserve_mib: 32,
+            };
+            let mut changed = policy.clone();
+            changed.devices.reverse();
+            assert!(policy.same_receiver(&changed));
+            changed.devices = vec!["a".into(), "c".into()];
+            assert!(policy.same_receiver(&changed));
+            changed.enabled = false;
+            assert!(!policy.same_receiver(&changed));
+        }
         #[test]
         fn receipt_must_match_saved_item() {
             let mut reply = json!({"state":"saved","index":3,"finalName":"a (1).txt"});
