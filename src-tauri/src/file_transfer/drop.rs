@@ -78,16 +78,46 @@ pub async fn drop_settings(policy: Option<Policy>) -> Result<Value, String> {
         persist(&home()?.join("policy.json"), &p)?;
         *guard = Some(p);
     }
+    Ok(json!({"policy":current()?}))
+}
+
+#[tauri::command]
+pub async fn drop_devices() -> Result<Value, String> {
     let base = sunshine::get_local_sunshine_url().await?;
     let clients = sunshine::create_https_client()?
         .get(format!("{}/api/clients/list", base.trim_end_matches('/')))
         .send()
         .await
         .map_err(|_| "clients")?
+        .error_for_status()
+        .map_err(|_| "clients")?
         .json::<Value>()
         .await
         .map_err(|_| "clients")?;
-    Ok(json!({"policy":current()?,"clients":clients["named_certs"]}))
+    if !clients["named_certs"].is_array() {
+        return Err("clients".into());
+    }
+    Ok(clients["named_certs"].clone())
+}
+
+// Only the worker touches the journal. A confirmation applies to this incident alone.
+static INCIDENT: Mutex<Option<(String, bool)>> = Mutex::new(None);
+#[tauri::command]
+pub fn drop_recovery(confirm: Option<String>) -> Result<Option<String>, String> {
+    let mut guard = INCIDENT.lock().unwrap();
+    if let Some(token) = confirm {
+        let Some((id, ack)) = guard.as_mut() else {
+            return Err("expired".into());
+        };
+        if *id != token {
+            return Err("expired".into());
+        }
+        *ack = true;
+    }
+    Ok(guard
+        .as_ref()
+        .filter(|(_, ack)| !*ack)
+        .map(|(id, _)| id.clone()))
 }
 #[tauri::command]
 pub fn open_drop_inbox() -> Result<(), String> {
@@ -186,7 +216,18 @@ mod win {
             return name.into();
         }
         let pos = name.rfind('.').filter(|p| *p > 0).unwrap_or(name.len());
-        format!("{} ({}){}", &name[..pos], n, &name[pos..])
+        let suffix = format!(" ({n})");
+        let (stem, ext) = name.split_at(pos);
+        let budget = 255usize.saturating_sub(suffix.len() + ext.encode_utf16().count());
+        let mut used = 0;
+        let stem: String = stem
+            .chars()
+            .take_while(|c| {
+                used += c.len_utf16();
+                used <= budget
+            })
+            .collect();
+        format!("{stem}{suffix}{ext}")
     }
     // ReplaceIfExists stays false. Rename the same handle that received the data.
     fn publish(file: &File, target: &Path) -> Result<(), i32> {
@@ -208,6 +249,8 @@ mod win {
     }
     #[derive(Serialize, Deserialize)]
     struct Journal {
+        #[serde(default)]
+        agent: String,
         job: String,
         index: u64,
         temp: PathBuf,
@@ -229,15 +272,18 @@ mod win {
         }
         .map_err(|_| "cleanup".into())
     }
-    fn recover() -> Result<bool, String> {
+    fn saved_receipt(reply: &Value, index: u64, name: &str) -> bool {
+        reply["state"] == "saved" && reply["index"] == index && reply["finalName"] == name
+    }
+    async fn recover() -> Result<bool, String> {
         let path = journal()?;
-        if !path.exists() {
+        if !path.try_exists().map_err(|_| "journal")? {
             return Ok(false);
         }
         let record: Journal = serde_json::from_slice(&fs::read(&path).map_err(|_| "journal")?)
             .map_err(|_| "journal")?;
         let _locks = directory(record.temp.parent().ok_or("journal")?)?;
-        let saved = if record.temp.exists() {
+        let saved = if record.temp.try_exists().map_err(|_| "cleanup")? {
             let f = OpenOptions::new()
                 .access_mode(DELETE.0 | FILE_READ_ATTRIBUTES.0)
                 .share_mode(0)
@@ -249,7 +295,7 @@ mod win {
             }
             discard(&f)?;
             false
-        } else if let Some(target) = record.target {
+        } else if let Some(target) = &record.target {
             let f = OpenOptions::new()
                 .read(true)
                 .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
@@ -257,6 +303,31 @@ mod win {
                 .map_err(|_| "unknown")?;
             if identity(&f)? != record.id {
                 return Err("unknown".into());
+            }
+            let name = target
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or("unknown")?;
+            let url = format!(
+                "{}/api/v1/file-drop/agent",
+                sunshine::get_local_sunshine_url().await?
+            );
+            let reply = sunshine::create_https_client()?
+                .post(url)
+                .json(&json!({
+                    "op":"recover","agent":record.agent,"jobId":record.job,
+                    "index":record.index,"finalName":name
+                }))
+                .send()
+                .await
+                .map_err(|_| "offline")?
+                .error_for_status()
+                .map_err(|_| "unconfirmed")?
+                .json::<Value>()
+                .await
+                .map_err(|_| "unconfirmed")?;
+            if !saved_receipt(&reply, record.index, name) {
+                return Err("unconfirmed".into());
             }
             true
         } else {
@@ -325,6 +396,7 @@ mod win {
                 .map_err(|_| "write_failed")?;
             let result = async {
                 let mut rec = Journal {
+                    agent: self.id.clone(),
                     job: task["jobId"].as_str().ok_or("job")?.into(),
                     index: file["index"].as_u64().ok_or("index")?,
                     temp: temp.clone(),
@@ -459,9 +531,20 @@ mod win {
                 }
                 let mut confirmed = false;
                 for _ in 0..4 {
-                    if agent.post(report.clone()).await.is_ok() {
-                        confirmed = true;
-                        break;
+                    if let Ok(response) = agent.post(report.clone()).await {
+                        confirmed = match &result {
+                            Ok(name) => response.json::<Value>().await.is_ok_and(|reply| {
+                                saved_receipt(
+                                    &reply,
+                                    task["file"]["index"].as_u64().unwrap_or(u64::MAX),
+                                    name,
+                                )
+                            }),
+                            Err(_) => true,
+                        };
+                        if confirmed {
+                            break;
+                        }
                     }
                     tokio::time::sleep(Duration::from_secs(1)).await;
                 }
@@ -483,14 +566,46 @@ mod win {
     }
     pub fn start(app: tauri::AppHandle) {
         tauri::async_runtime::spawn(async move {
+            let mut delay = 1;
             loop {
-                match recover() {
-                    Err(_) => {
-                        notify(&app, "无法确认上次保存结果，请检查收件箱和临时文件。");
-                        return;
+                let confirmed = INCIDENT
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|(_, ack)| *ack);
+                let outcome = if confirmed {
+                    // Explicit acknowledgment discards metadata only, never user files.
+                    journal().and_then(|p| {
+                        fs::remove_file(p)
+                            .map(|_| false)
+                            .map_err(|_| "journal".into())
+                    })
+                } else {
+                    recover().await
+                };
+                if outcome.is_err() {
+                    let first = {
+                        let mut pending = INCIDENT.lock().unwrap();
+                        let first = pending.is_none();
+                        if first || confirmed {
+                            *pending = Some((Uuid::new_v4().to_string(), false));
+                        }
+                        first
+                    };
+                    if first {
+                        notify(
+                            &app,
+                            "无法确认上次保存结果，正在重试。请在同步设置中检查收件箱。",
+                        );
                     }
-                    Ok(true) => notify(&app, "已确认上次文件保存成功。"),
-                    _ => {}
+                    tokio::time::sleep(Duration::from_secs(delay)).await;
+                    delay = (delay * 2).min(30);
+                    continue;
+                }
+                *INCIDENT.lock().unwrap() = None;
+                delay = 1;
+                if matches!(outcome, Ok(true)) {
+                    notify(&app, "已确认上次文件保存成功。");
                 }
                 if let Ok(p) = current() {
                     if p.enabled
@@ -508,6 +623,23 @@ mod win {
     mod tests {
         use super::*;
         #[test]
+        fn receipt_must_match_saved_item() {
+            let mut reply = json!({"state":"saved","index":3,"finalName":"a (1).txt"});
+            assert!(saved_receipt(&reply, 3, "a (1).txt"));
+            assert!(!saved_receipt(&reply, 2, "a (1).txt"));
+            assert!(!saved_receipt(&reply, 3, "a.txt"));
+            reply["state"] = json!("unknown");
+            assert!(!saved_receipt(&reply, 3, "a (1).txt"));
+        }
+        #[test]
+        fn stale_confirmation_cannot_dismiss_a_new_incident() {
+            *INCIDENT.lock().unwrap() = Some(("new".into(), false));
+            assert!(drop_recovery(Some("old".into())).is_err());
+            assert_eq!(drop_recovery(None).unwrap().as_deref(), Some("new"));
+            assert_eq!(drop_recovery(Some("new".into())).unwrap(), None);
+            *INCIDENT.lock().unwrap() = None;
+        }
+        #[test]
         fn components() {
             for bad in [
                 "CON.txt", "CONOUT$", "COM²", "x.", "..", "a:b", "a/b", "a\\b", "file ",
@@ -515,7 +647,10 @@ mod win {
                 assert!(!valid(bad))
             }
             assert!(valid("中文 + 🙃.png"));
-            assert!(!valid(&candidate(&"a".repeat(255), 1)));
+            assert!(valid(&candidate(&"a".repeat(255), 1)));
+            let numbered = candidate(&format!("{}🙂.png", "a".repeat(245)), 12345);
+            assert!(valid(&numbered));
+            assert!(numbered.ends_with(" (12345).png"));
             assert_eq!(candidate("a.b.txt", 2), "a.b (2).txt");
         }
         #[test]

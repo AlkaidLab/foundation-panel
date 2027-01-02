@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { MButton, MGroup, MItem, MSection, MSwitchItem, useNotify } from 'foundation-ui/vue'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -14,11 +14,10 @@ async function load(value = null) {
   busy.value = true
   try {
     const data = await invoke('drop_settings', { policy: value })
-    policy.value = data.policy
-    clients.value = data.clients || []
+    if (!value) policy.value = data.policy
     if (value) notify.snack(zh.value ? '收件箱设置已保存' : 'Inbox settings saved')
   } catch (error) {
-    if (String(error) !== 'unsupported') notify.snack(zh.value ? '请检查本地目录、限额和主机连接' : 'Check local folder, limits and host connection')
+    if (String(error) !== 'unsupported') notify.snack(zh.value ? '请检查本地目录和限额' : 'Check local folder and limits')
   } finally {
     busy.value = false
   }
@@ -33,11 +32,39 @@ function toggle(id, checked) {
   else ids.delete(id)
   policy.value.devices = [...ids]
 }
-onMounted(() => load())
+const offline = ref(false)
+const pending = ref(null)
+async function devices() {
+  try {
+    clients.value = await invoke('drop_devices')
+    offline.value = false
+  } catch { offline.value = true }
+}
+async function recovery(confirm = null) {
+  try { pending.value = await invoke('drop_recovery', { confirm }) }
+  catch { if (confirm) notify.snack(zh.value ? '请重新检查收件箱' : 'Check the inbox again') }
+}
+async function acknowledge() {
+  const token = pending.value
+  const { ask } = await import('@tauri-apps/plugin-dialog')
+  if (await ask(zh.value ? '已核对收件箱？仅清除待确认记录，保留所有文件，停止补报。' : 'Checked the inbox? Forget the pending receipt and stop retrying. All files will be kept.')) {
+    await recovery(token)
+  }
+}
+let timer
+onMounted(() => {
+  load()
+  devices()
+  recovery()
+  timer = setInterval(() => recovery(), 5000)
+})
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
   <MSection v-if="policy" :title="zh ? '文件传输 · 主机收件箱' : 'File transfer · Host inbox'">
+    <MButton v-if="offline" variant="tonal" @click="devices">{{ zh ? '无法获取配对设备，重试' : 'Retry loading paired devices' }}</MButton>
+    <MButton v-if="pending" variant="tonal" @click="acknowledge">{{ zh ? '上次接收尚未确认 · 核对后清除记录' : 'Unconfirmed transfer · Review and dismiss' }}</MButton>
     <MGroup>
       <MSwitchItem icon="move_to_inbox" :title="zh ? '允许拖入文件' : 'Allow file drops'"
         :text="zh ? '需要开启剪贴板同步和文件复制。仅允许下方选中的设备，文件不会自动打开。' : 'Requires clipboard sync and file copying. Only selected devices can send files. Files stay closed.'"

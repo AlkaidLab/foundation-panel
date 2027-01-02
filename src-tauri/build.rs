@@ -12,6 +12,8 @@ const GENERATED_CAPABILITY_PATH: &str = "capabilities/app-commands.generated.jso
 /// Their local window-scoped grants live in hand-written capability files.
 const LOCAL_ONLY_COMMANDS: &[&str] = &[
     "drop_settings",
+    "drop_devices",
+    "drop_recovery",
     "open_drop_inbox",
     "quick_share_folder",
     "list_file_mappings",

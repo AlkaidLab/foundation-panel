@@ -443,6 +443,8 @@ fn main() {
             file_mapping::uninstall_file_mapping_menu,
             file_transfer::send_file_to_client,
             file_transfer::drop::drop_settings,
+            file_transfer::drop::drop_devices,
+            file_transfer::drop::drop_recovery,
             file_transfer::drop::open_drop_inbox,
             windows::webview_heartbeat,
             logger::frontend_slow,
