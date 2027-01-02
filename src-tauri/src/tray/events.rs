@@ -5,16 +5,45 @@ use std::time::Duration;
 const RECONNECT_DELAY: Duration = Duration::from_secs(3);
 const LEGACY_POLL_INTERVAL: Duration = Duration::from_secs(3);
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(30);
-pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(app: &AppHandle<R>) {
+pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(
+    app: &AppHandle<R>,
+    #[cfg(target_os = "windows")]
+    sunshine_startup: Option<tauri::async_runtime::JoinHandle<crate::startup_port_error::PortErrorWatch>>,
+) {
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut last_state_key: Option<(String, u64)> = None;
         let mut contract_error_visible = false;
         let mut disconnected = false;
+        #[cfg(target_os = "windows")]
+        let mut port_errors = match sunshine_startup {
+            Some(startup) => startup.await.ok(),
+            None => None,
+        };
 
         loop {
-            // the first state is asked for when the host is ready (proxy_server::host_ready), not by failing and asking again every 3 s
-            let _ = crate::proxy_server::host_ready(Duration::from_secs(30)).await;
+            let ready = crate::proxy_server::host_ready(Duration::from_secs(30));
+            #[cfg(target_os = "windows")]
+            if let Some(port_errors) = port_errors.as_mut() {
+                if let Some(failure) =
+                    wait_for_host_or_port_failure(ready, port_errors.previous_attempt).await
+                {
+                    if !crate::exit_state::is_exiting() && port_errors.should_report(&failure) {
+                        show_startup_port_failure(&app_handle, &failure);
+                    }
+                    if !disconnected {
+                        disconnected = true;
+                        mark_core_disconnected(&app_handle);
+                    }
+                    tokio::time::sleep(RECONNECT_DELAY).await;
+                    continue;
+                }
+            } else {
+                let _ = ready.await;
+            }
+            #[cfg(not(target_os = "windows"))]
+            let _ = ready.await;
+
             let supports_events = handle_state_result(
                 sunshine::get_tray_state().await,
                 &mut disconnected,
@@ -44,6 +73,66 @@ pub(super) fn start_tray_state_monitoring<R: Runtime + 'static>(app: &AppHandle<
             };
         }
     });
+}
+
+/// The port error is local diagnostics. HTTPS may never be available to report it.
+#[cfg(target_os = "windows")]
+async fn wait_for_host_or_port_failure(
+    ready: impl std::future::Future<Output = bool>,
+    previous_attempt: Option<crate::startup_port_error::PortBindFailure>,
+) -> Option<crate::startup_port_error::PortBindFailure> {
+    let check = || async {
+        tokio::task::spawn_blocking(move || crate::sunshine_service::stopped_port_bind_failure(previous_attempt))
+            .await
+            .ok()
+            .flatten()
+    };
+    // Inspect the local result even if an unrelated listener answers on the Web UI port.
+    if let Some(failure) = check().await {
+        return Some(failure);
+    }
+
+    tokio::select! {
+        _ = ready => None,
+        failure = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                if let Some(failure) = check().await {
+                    break failure;
+                }
+            }
+        } => Some(failure),
+    }
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn startup_port_failure_message(strings: &TrayStrings, port: u16, winsock_code: u16) -> String {
+    let (message, query) = match winsock_code {
+        10013 => (
+            strings.startup_port_access_denied,
+            "\n\nnetsh interface ipv4 show excludedportrange protocol=tcp",
+        ),
+        10048 => (strings.startup_port_in_use, ""),
+        _ => (strings.startup_port_error, ""),
+    };
+    format!("{message}{query}\n\nTCP {port} · Winsock {winsock_code}")
+}
+
+#[cfg(target_os = "windows")]
+fn show_startup_port_failure<R: Runtime>(
+    app: &AppHandle<R>,
+    failure: &crate::startup_port_error::PortBindFailure,
+) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+
+    let strings = get_tray_strings();
+    let (port, winsock_code) = (failure.port, failure.winsock_code);
+    warn!("Sunshine startup port failure: TCP {port} · Winsock {winsock_code}");
+    app.dialog()
+        .message(startup_port_failure_message(strings, port, winsock_code))
+        .title(strings.auto_start_error_title)
+        .kind(MessageDialogKind::Error)
+        .show(|_| {});
 }
 
 fn handle_state_result(
@@ -236,6 +325,28 @@ fn parse_tray_state_event(frame: &[u8]) -> Result<Option<sunshine::TrayState>, S
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn startup_port_failure_shows_code_specific_guidance_in_each_language() {
+        let query = "netsh interface ipv4 show excludedportrange protocol=tcp";
+        for strings in [&ZH_STRINGS, &EN_STRINGS, &JA_STRINGS] {
+            assert_eq!(
+                startup_port_failure_message(strings, 47990, 10013),
+                format!(
+                    "{}\n\n{query}\n\nTCP 47990 · Winsock 10013",
+                    strings.startup_port_access_denied
+                )
+            );
+            assert_eq!(
+                startup_port_failure_message(strings, 48010, 10048),
+                format!("{}\n\nTCP 48010 · Winsock 10048", strings.startup_port_in_use)
+            );
+            assert_eq!(
+                startup_port_failure_message(strings, 47990, 5),
+                format!("{}\n\nTCP 47990 · Winsock 5", strings.startup_port_error)
+            );
+        }
+    }
 
     fn handle_test_snapshot(
         result: Result<sunshine::TrayState, String>,
