@@ -679,6 +679,7 @@ const onFramePin = (event) => {
 let unlistenConnect = null
 let unlistenFeedback = null
 let unlistenShowMessage = null
+let unlistenInbox = null
 let stopCrashWatch = null
 onMounted(async () => {
   pairing.start()
@@ -688,6 +689,14 @@ onMounted(async () => {
   try {
     const { listen } = await import('@tauri-apps/api/event')
     unlistenFeedback = await listen('open-feedback', () => { void openFeedbackHere({}) })
+    unlistenInbox = await listen('inbox-received', () => {
+      const zh = locale.value.startsWith('zh')
+      useNotify().snack(zh ? '收件箱已收到文件' : 'File received', {
+        id: 'inbox-received',
+        action: zh ? '打开收件箱' : 'Open inbox',
+        onAction: () => invoke('open_drop_inbox').catch(() => useNotify().snack(zh ? '无法打开收件箱' : 'Cannot open inbox')),
+      })
+    })
     unlistenShowMessage = await listen('show-message', (event) => {
       const msg = String(event?.payload?.message || '').trim()
       if (msg) useNotify().snack(msg)
@@ -697,7 +706,7 @@ onMounted(async () => {
     stopCrashWatch = watch(() => devReport.decision, (now, was) => { if (was === 'crash' && !now) invoke('crash_recovered_answered').catch(() => {}) })
   } catch { /* not in the app window */ }
 })
-onBeforeUnmount(() => { pairing.stop(); window.removeEventListener('message', onFramePin); if (unlistenConnect) unlistenConnect(); if (unlistenFeedback) unlistenFeedback(); if (unlistenShowMessage) unlistenShowMessage(); stopCrashWatch?.(); removeErrorHandlers?.() })
+onBeforeUnmount(() => { pairing.stop(); window.removeEventListener('message', onFramePin); if (unlistenConnect) unlistenConnect(); if (unlistenFeedback) unlistenFeedback(); if (unlistenShowMessage) unlistenShowMessage(); unlistenInbox?.(); stopCrashWatch?.(); removeErrorHandlers?.() })
 onMounted(async () => { removeErrorHandlers = installErrorHandlers({ app: shellApp }); startAutoReport({ context: errorContext }); void refreshLogs(); void panelTelemetry.start({ startMs: typeof performance !== 'undefined' ? performance.now() : undefined }); await telemetry.refresh() })
 // what the buttons of 日志与诊断 do, from the search: the same host calls, the answer in the snackbar
 const hostAction = async (path, doneText, method = 'POST') => {

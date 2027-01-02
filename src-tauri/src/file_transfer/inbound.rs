@@ -72,7 +72,7 @@ const RESERVED: [&str; 28] = [
     "LPT\u{b3}",
 ];
 
-fn valid_component(name: &str) -> bool {
+pub(super) fn valid_component(name: &str) -> bool {
     if name.is_empty() || name == "." || name == ".." {
         return false;
     }

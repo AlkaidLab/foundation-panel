@@ -5,6 +5,8 @@
   "windows": ["main"],
   "local": true,
   "permissions": [
+    "allow-drop-settings",
+    "allow-open-drop-inbox",
     "allow-quick-share-folder",
     "allow-list-file-mappings",
     "allow-delete-file-mapping",

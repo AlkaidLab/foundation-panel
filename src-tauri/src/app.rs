@@ -85,6 +85,8 @@ pub fn setup_application(app: &mut App) -> Result<(), Box<dyn std::error::Error>
     update::init_update_preferences(&app_handle)?;
     if !crate::test_isolation::active() {
         crate::install_integrity::start(app_handle.clone());
+        #[cfg(windows)]
+        crate::file_transfer::drop::start(app_handle.clone());
         if desktop_settings.clipboard_sync_enabled {
             crate::clipboard::auto_start();
         }

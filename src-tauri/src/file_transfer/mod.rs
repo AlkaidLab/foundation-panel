@@ -11,6 +11,7 @@
 //! Files copied on a client and pasted here are in `inbound` (with `inbound_win`, the
 //! Windows clipboard side).
 
+pub mod drop;
 pub mod inbound;
 #[cfg(target_os = "windows")]
 pub mod inbound_win;

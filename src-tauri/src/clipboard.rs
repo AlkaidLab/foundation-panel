@@ -1795,7 +1795,7 @@ fn send_health_at_stop() {
     let _ = done_rx.recv_timeout(Duration::from_millis(2500));
 }
 
-fn agent_active() -> bool {
+pub(crate) fn agent_active() -> bool {
     lock_agent().enabled
 }
 
