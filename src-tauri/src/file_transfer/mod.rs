@@ -16,8 +16,9 @@ pub mod inbound;
 pub mod inbound_win;
 
 use log::{debug, info, warn};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::num::NonZeroU32;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::clipboard;
@@ -28,10 +29,71 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 
 /// Explorer can raise more than one clipboard change for one copy.
 const REPEAT_WINDOW: Duration = Duration::from_secs(2);
-static LAST_OFFERED: Mutex<Option<(Vec<String>, Instant)>> = Mutex::new(None);
+static LAST_OFFERED: Mutex<Option<OfferedCopy>> = Mutex::new(None);
+
+/// Only a copy (not "send to client") can grant permission to replace CF_HDROP.
+/// A new Explorer copy has a new sequence even when its paths are identical.
+struct OfferedCopy {
+    paths: Vec<String>,
+    at: Instant,
+    sequence: Option<NonZeroU32>,
+    id: Option<String>,
+    received: std::collections::HashSet<u64>,
+}
+
+impl OfferedCopy {
+    fn acknowledge(&mut self, sid: Option<u64>, id: &[u8]) {
+        if let Some(sid) = sid
+            && id.len() == 64
+            && self.id.as_deref().map(str::as_bytes) == Some(id)
+        {
+            self.received.insert(sid);
+        }
+    }
+
+    fn received_by(&self, sid: Option<u64>) -> Option<NonZeroU32> {
+        self.received.contains(&sid?).then_some(self.sequence?)
+    }
+}
+
+pub fn forget_copy() {
+    *LAST_OFFERED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+pub fn acknowledge_copy(sid: Option<u64>, id: &[u8]) {
+    if let Some(copy) = LAST_OFFERED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+    {
+        copy.acknowledge(sid, id);
+    }
+}
+
+pub fn received_copy(sid: Option<u64>) -> Option<NonZeroU32> {
+    LAST_OFFERED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()?
+        .received_by(sid)
+}
+
+fn clipboard_sequence() -> Option<NonZeroU32> {
+    #[cfg(windows)]
+    {
+        clipboard_win::seq_num()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
 
 pub fn set_enabled(enabled: bool) {
     ENABLED.store(enabled, Ordering::Release);
+    if !enabled {
+        forget_copy();
+    }
 }
 
 pub fn is_enabled() -> bool {
@@ -73,7 +135,7 @@ pub fn dispatch_cli_send(paths: Vec<String>) {
     }
 
     tauri::async_runtime::spawn(async move {
-        match offer_paths(paths, "send").await {
+        match offer_paths(paths, "send", None).await {
             Ok(msg) => info!("file transfer: {msg}"),
             Err(e) => warn!("file transfer failed: {e}"),
         }
@@ -82,22 +144,30 @@ pub fn dispatch_cli_send(paths: Vec<String>) {
 
 /// The local clipboard now holds these files (an Explorer copy). Called from
 /// the clipboard watcher; returns at once and offers them in the background.
-pub fn offer_copied_files(paths: Vec<String>) {
+pub fn offer_copied_files(paths: Vec<String>, sequence: Option<NonZeroU32>) {
     if !is_enabled() || paths.is_empty() {
         return;
     }
     {
         let mut last = LAST_OFFERED.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((previous, at)) = last.as_ref() {
-            if *previous == paths && at.elapsed() < REPEAT_WINDOW {
-                return;
-            }
+        if let Some(previous) = last.as_ref()
+            && previous.paths == paths
+            && previous.sequence == sequence
+            && previous.at.elapsed() < REPEAT_WINDOW
+        {
+            return;
         }
-        *last = Some((paths.clone(), Instant::now()));
+        *last = Some(OfferedCopy {
+            paths: paths.clone(),
+            at: Instant::now(),
+            sequence,
+            id: None,
+            received: Default::default(),
+        });
     }
 
     tauri::async_runtime::spawn(async move {
-        match offer_paths(paths, "clipboard").await {
+        match offer_paths(paths, "clipboard", sequence).await {
             Ok(msg) => info!("file transfer: {msg}"),
             // Copying files with no stream running is the normal case.
             Err(e) if e == NO_RUNNING_SESSION => {
@@ -110,10 +180,14 @@ pub fn offer_copied_files(paths: Vec<String>) {
 
 #[tauri::command]
 pub async fn send_file_to_client(path: String) -> Result<String, String> {
-    offer_paths(vec![path], "send").await
+    offer_paths(vec![path], "send", None).await
 }
 
-async fn offer_paths(paths: Vec<String>, offer_type: &str) -> Result<String, String> {
+async fn offer_paths(
+    paths: Vec<String>,
+    offer_type: &str,
+    sequence: Option<NonZeroU32>,
+) -> Result<String, String> {
     if !is_enabled() {
         return Err("复制文件到客户端已关闭".to_string());
     }
@@ -135,8 +209,23 @@ async fn offer_paths(paths: Vec<String>, offer_type: &str) -> Result<String, Str
         .and_then(|f| f.as_array())
         .map(|f| f.len())
         .unwrap_or(0);
-    let total = offer.get("total_size").and_then(|t| t.as_u64()).unwrap_or(0);
+    let total = offer
+        .get("total_size")
+        .and_then(|t| t.as_u64())
+        .unwrap_or(0);
     let payload = serde_json::to_vec(&offer).map_err(|e| format!("编码文件 offer 失败: {e}"))?;
+    if let Some(sequence) = sequence {
+        // Publish the binding before sending, even for an empty file that
+        // could be acknowledged before the local POST returns.
+        let mut last = LAST_OFFERED.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(copy) = last.as_mut().filter(|copy| copy.sequence == Some(sequence)) else {
+            return Ok("clipboard copy superseded".into());
+        };
+        if clipboard_sequence() != Some(sequence) || !is_enabled() {
+            return Ok("clipboard copy superseded".into());
+        }
+        copy.id = offer["id"].as_str().map(str::to_owned);
+    }
     clipboard::post_file_offer_payload(payload)
         .await
         .map_err(|e| format!("发送文件 offer 失败: {e}"))?;
@@ -202,9 +291,27 @@ mod tests {
     }
 
     #[test]
+    fn receipt_is_specific_to_the_offer_and_session() {
+        let mut copy = OfferedCopy {
+            paths: Vec::new(),
+            at: Instant::now(),
+            sequence: NonZeroU32::new(17),
+            id: Some("a".repeat(64)),
+            received: Default::default(),
+        };
+        copy.acknowledge(None, &[b'a'; 64]);
+        copy.acknowledge(Some(4), &[b'b'; 64]);
+        assert_eq!(copy.received_by(Some(4)), None);
+        copy.acknowledge(Some(4), &[b'a'; 64]);
+        assert_eq!(copy.received_by(Some(4)), NonZeroU32::new(17));
+        assert_eq!(copy.received_by(Some(5)), None);
+        assert_eq!(copy.received_by(None), None);
+    }
+
+    #[test]
     fn disabled_offers_nothing() {
         set_enabled(false);
-        offer_copied_files(vec!["C:\\a.txt".to_string()]);
+        offer_copied_files(vec!["C:\\a.txt".to_string()], None);
         assert!(LAST_OFFERED.lock().unwrap().is_none());
         set_enabled(true);
     }

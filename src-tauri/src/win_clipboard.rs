@@ -7,10 +7,46 @@
 //! empties it once, and sets all flavors with clipboard-win's no-clear raw
 //! setter.
 
-use clipboard_win::{formats, raw, Clipboard};
+use clipboard_win::{Clipboard, formats, raw};
+use std::num::NonZeroU32;
 use std::sync::OnceLock;
 
 const CF_DIB: u32 = 8;
+
+/// Take the sequence after reading CF_HDROP (which may trigger delayed
+/// rendering), but before another application can replace the file list.
+pub fn copied_files() -> Option<(Vec<String>, Option<NonZeroU32>)> {
+    let _clip = Clipboard::new_attempts(10).ok()?;
+    let mut files = Vec::new();
+    raw::get_file_list(&mut files).ok()?;
+    Some((files, raw::seq_num()))
+}
+
+fn can_replace_files(received: Option<NonZeroU32>, current: Option<NonZeroU32>) -> bool {
+    received.is_some() && received == current
+}
+
+/// False means the clipboard still holds a protected file copy. Checking
+/// under OpenClipboard prevents a concurrent Explorer copy between check and write.
+pub fn write_text(text: &str, received: Option<NonZeroU32>) -> Result<bool, String> {
+    let _clip = Clipboard::new_attempts(10).map_err(|e| format!("open clipboard: {e}"))?;
+    if raw::is_format_avail(formats::CF_HDROP)
+        && (!can_replace_files(received, raw::seq_num()) || text.is_empty() || text.contains('\0'))
+    {
+        return Ok(false);
+    }
+    raw::set_string(text).map_err(|e| format!("set text: {e}"))?;
+    Ok(true)
+}
+
+#[test]
+fn a_new_file_copy_is_protected_even_after_receipt() {
+    let original = NonZeroU32::new(91);
+    assert!(can_replace_files(original, original));
+    assert!(!can_replace_files(original, NonZeroU32::new(92)));
+    assert!(!can_replace_files(None, original));
+    assert!(!can_replace_files(None, None));
+}
 
 /// Registered "PNG" format id (0 = registration failed and PNG bytes are
 /// skipped; CF_DIB still carries the image).
