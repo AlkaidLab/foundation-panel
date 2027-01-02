@@ -10,7 +10,7 @@
 //! ```text
 //!   u8 version=1
 //!   u8 kind        (1 = utf8 text, 2 = png image, 3 = blob ref JSON,
-//!                   4 = file-transfer offer JSON)
+//!                   4 = file-transfer offer JSON, 6 = file receipt (64 ASCII id bytes))
 //!   u32 token      (echo-suppression nonce)
 //!   u32 length
 //!   bytes payload  (length bytes)
@@ -66,6 +66,7 @@ const KIND_TEXT: u8 = 1;
 const KIND_PNG: u8 = 2;
 const KIND_REF: u8 = 3;
 const KIND_FILE_OFFER: u8 = 4;
+const KIND_FILE_RECEIVED: u8 = 6;
 
 const MAX_TEXT_BYTES: usize = 1 * 1024 * 1024;
 const MAX_IMAGE_BYTES: usize = 50 * 1024 * 1024; // matches service blob cap
@@ -133,6 +134,7 @@ enum Kind {
     Png,
     Ref,
     FileOffer,
+    FileReceived,
 }
 
 impl Kind {
@@ -142,6 +144,7 @@ impl Kind {
             KIND_PNG => Some(Kind::Png),
             KIND_REF => Some(Kind::Ref),
             KIND_FILE_OFFER => Some(Kind::FileOffer),
+            KIND_FILE_RECEIVED => Some(Kind::FileReceived),
             _ => None,
         }
     }
@@ -151,6 +154,7 @@ impl Kind {
             Kind::Png => KIND_PNG,
             Kind::Ref => KIND_REF,
             Kind::FileOffer => KIND_FILE_OFFER,
+            Kind::FileReceived => KIND_FILE_RECEIVED,
         }
     }
 }
@@ -476,13 +480,17 @@ fn snapshot_and_post(echo: &Arc<Mutex<EchoState>>) {
     // no bitmap). QQ/WeChat image-message copies attach CF_HDROP + the real
     // bitmap and sync the bitmap below; inbound applies keep the strict
     // guard so remote content never clobbers a pending local file paste.
-    if let Ok(files) = ctx.get_files() {
+    #[cfg(windows)]
+    let copy = crate::win_clipboard::copied_files();
+    #[cfg(not(windows))]
+    let copy = ctx.get_files().ok().map(|files| (files, None));
+    if let Some((files, sequence)) = copy {
         if !files.is_empty() && text_bytes.is_none() && png_bytes.is_none() {
             st.current = None;
             // The names never travel as text; the files themselves are offered
             // for pasting through the file-transfer endpoints (kind 4).
             info!("local file clipboard: offering {} path(s) as files", files.len());
-            crate::file_transfer::offer_copied_files(files);
+            crate::file_transfer::offer_copied_files(files, sequence);
             return;
         }
     }
@@ -567,6 +575,7 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Png => "image",
         Kind::Ref => "ref",
         Kind::FileOffer => "file-offer",
+        Kind::FileReceived => "file-received",
     }
 }
 
@@ -861,16 +870,28 @@ fn take_burst_text(token: u32) -> Option<Vec<u8>> {
 /// per-frame spawns onto a thread pool cannot guarantee (and which, prior
 /// to this, could reorder plain v1 multi-frame applies too).
 fn handle_inbound_frame(frame: Frame, sid: Option<u64>, echo: &Arc<Mutex<EchoState>>) {
+    // Capture permission in SSE order, before any asynchronous REF fetch.
+    // A receipt arriving during an older fetch cannot authorize that write.
+    let received = if frame.token == 0 && matches!(frame.kind, Kind::Text | Kind::Ref) {
+        crate::file_transfer::received_copy(sid)
+    } else {
+        None
+    };
     match frame.kind {
+        Kind::FileReceived => {
+            if frame.token == 0 {
+                crate::file_transfer::acknowledge_copy(sid, &frame.payload);
+            }
+        }
         Kind::Ref => {
             let echo = echo.clone();
             tauri::async_runtime::spawn(async move {
-                apply_inbound_ref(frame, sid, echo).await;
+                apply_inbound_ref(frame, sid, echo, received).await;
             });
         }
         // A client copied files: put them on the host clipboard (file_transfer::inbound).
         Kind::FileOffer => crate::file_transfer::inbound::apply_client_offer(sid, &frame.payload),
-        _ if frame.token == 0 => apply_inbound_inline(frame, echo),
+        _ if frame.token == 0 => apply_inbound_with_receipt(frame, echo, received),
         Kind::Text => {
             retain_burst_text(frame.token, frame.payload.clone());
             apply_inbound_inline(frame, echo);
@@ -896,7 +917,12 @@ fn deliver_burst_png(token: u32, png: &[u8], echo: &Arc<Mutex<EchoState>>) {
     }
 }
 
-async fn apply_inbound_ref(frame: Frame, sid: Option<u64>, echo: Arc<Mutex<EchoState>>) {
+async fn apply_inbound_ref(
+    frame: Frame,
+    sid: Option<u64>,
+    echo: Arc<Mutex<EchoState>>,
+    received: Option<std::num::NonZeroU32>,
+) {
     let meta: RefMeta = match serde_json::from_slice(&frame.payload) {
         Ok(m) => m,
         Err(e) => {
@@ -967,7 +993,10 @@ async fn apply_inbound_ref(frame: Frame, sid: Option<u64>, echo: Arc<Mutex<EchoS
         payload: bytes,
     };
     let echo = echo.clone();
-    let _ = tauri::async_runtime::spawn_blocking(move || apply_inbound_inline(frame, &echo)).await;
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        apply_inbound_with_receipt(frame, &echo, received)
+    })
+    .await;
 }
 
 /// Write text + image flavors in one clipboard transaction. Only remember a
@@ -1077,20 +1106,17 @@ fn apply_compound(text: &[u8], png: &[u8], echo: &Arc<Mutex<EchoState>>) {
 }
 
 fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
-    // Preserve a local file clipboard: Explorer/Finder copies can carry a
-    // thumbnail image, and overwriting them with remote content would
-    // destroy the pending file paste. Mirrors the Qt client's guard.
-    if let Ok(ctx) = ClipboardContext::new() {
-        if let Ok(files) = ctx.get_files() {
-            if !files.is_empty() {
-                debug!("local file clipboard detected; inbound dropped");
-                return;
-            }
-        }
-    }
+    apply_inbound_with_receipt(frame, echo, None);
+}
 
+fn apply_inbound_with_receipt(
+    frame: Frame,
+    echo: &Arc<Mutex<EchoState>>,
+    received: Option<std::num::NonZeroU32>,
+) {
+    #[cfg(not(windows))]
+    let _ = received;
     let mut st = echo.lock().unwrap_or_else(|e| e.into_inner());
-
     let ctx = match ClipboardContext::new() {
         Ok(c) => c,
         Err(e) => {
@@ -1099,6 +1125,15 @@ fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
             return;
         }
     };
+
+    // Windows text checks CF_HDROP under the write lock below. All other
+    // flavors retain the strict guard, including images with file thumbnails.
+    if !(cfg!(windows) && frame.kind == Kind::Text)
+        && ctx.get_files().is_ok_and(|files| !files.is_empty())
+    {
+        debug!("local file clipboard detected; inbound dropped");
+        return;
+    }
 
     match frame.kind {
         Kind::Text => {
@@ -1110,12 +1145,20 @@ fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
                     return;
                 }
             };
-            if let Err(e) = ctx.set_text(text) {
-                warn!("inbound set_text failed: {e}");
-                health::apply(false);
-            } else {
-                st.current = Some(identity);
-                health::apply(true);
+            #[cfg(windows)]
+            let applied = crate::win_clipboard::write_text(&text, received);
+            #[cfg(not(windows))]
+            let applied = ctx.set_text(text).map(|_| true);
+            match applied {
+                Ok(true) => {
+                    st.current = Some(identity);
+                    health::apply(true);
+                }
+                Ok(false) => debug!("local file clipboard preserved"),
+                Err(e) => {
+                    warn!("inbound set_text failed: {e}");
+                    health::apply(false);
+                }
             }
         }
         Kind::Png => {
@@ -1153,6 +1196,7 @@ fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
             // Already unwrapped above; should never reach here.
             warn!("apply_inbound_inline got Kind::Ref; dropped");
         }
+        Kind::FileReceived => unreachable!("receipts are handled before applying clipboard data"),
         Kind::FileOffer => {
             // Host GUI currently only sends this to clients. If a client sends
             // one back, ignore it rather than writing arbitrary file metadata
@@ -1693,6 +1737,7 @@ pub fn stop() {
             return;
         }
         st.enabled = false;
+        crate::file_transfer::forget_copy();
         st.busy = None;
         (
             st.stop.take(),
@@ -1872,6 +1917,19 @@ mod echo_tests {
             Some(10)
         )));
         assert!(!state.observe(image_only));
+    }
+
+    #[test]
+    fn mac_file_receipt_carries_the_offer_id_and_sse_session() {
+        let mut wire = vec![1, 6, 0, 0, 0, 0, 64, 0, 0, 0];
+        wire.extend_from_slice(&[b'a'; 64]);
+        let body = base64::engine::general_purpose::STANDARD.encode(wire);
+        let event = format!("id: 37\ndata: {body}\n\n");
+        let (frame, sid) = parse_sse_event(event.as_bytes()).unwrap();
+        assert_eq!(sid, Some(37));
+        assert_eq!(frame.kind, Kind::FileReceived);
+        assert_eq!(frame.token, 0);
+        assert_eq!(frame.payload, [b'a'; 64]);
     }
 
     #[test]
