@@ -30,7 +30,8 @@
     @open-release="handleOpenBrowser()"
     @open-changelog="handleOpenBrowser"
   >
-    <template v-if="latestNote || fallbackNote || skippedNote || canUseGithub" #notice>
+    <template v-if="latestNote || fallbackNote || skippedNote || canUseGithub || phase === 'ready'" #notice>
+      <MButton v-if="phase === 'ready'" variant="text" @click="handleSkipVersion">{{ t.updateDialog.skipVersion }}</MButton>
       <MBanner v-if="latestNote" tone="info" icon="info">{{ latestNote }}</MBanner>
       <MBanner v-if="fallbackNote" tone="info" icon="swap_horiz">{{ fallbackNote }}</MBanner>
       <MBanner v-if="skippedNote" tone="info" icon="sync_problem">{{ skippedNote }}</MBanner>

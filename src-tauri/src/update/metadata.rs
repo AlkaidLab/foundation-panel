@@ -702,6 +702,14 @@ async fn fetch_github_catalog(channel: UpdateChannel) -> Result<ReleaseCatalog, 
         (None, None) => (None, None),
     };
 
+    github_catalog_from_results(channel, latest_result, list_result)
+}
+
+fn github_catalog_from_results(
+    channel: UpdateChannel,
+    latest_result: Option<ReleaseCandidate>,
+    list_result: Option<Result<Vec<GithubRelease>, String>>,
+) -> Result<ReleaseCatalog, String> {
     // The reason is kept: a release list that did not arrive (403 rate limit, no network) is "prerelease unknown", not "no prerelease".
     let (list_result, list_error) = match list_result {
         Some(Ok(releases)) => (Some(releases), None),
@@ -735,11 +743,11 @@ async fn fetch_github_catalog(channel: UpdateChannel) -> Result<ReleaseCatalog, 
     if matches!(channel, UpdateChannel::StableOnly) && catalog.latest.is_none() {
         return Err("GitHub 没有可用的稳定 Release".to_string());
     }
-    if matches!(channel, UpdateChannel::PrereleaseOnly) && catalog.pre_latest.is_none() {
-        return Err(match list_error {
-            Some(error) => format!("无法取得 GitHub 的 prerelease 信息: {error}"),
-            None => "GitHub 没有可用的 prerelease Release".to_string(),
-        });
+    // A successful empty list is valid when supplementing the stable metadata.
+    if matches!(channel, UpdateChannel::PrereleaseOnly)
+        && let Some(error) = list_error
+    {
+        return Err(format!("无法取得 GitHub 的 prerelease 信息: {error}"));
     }
     if matches!(channel, UpdateChannel::StableAndPrerelease)
         && catalog.latest.is_none()
@@ -1311,6 +1319,14 @@ mod tests {
         }
         // a person on the stable channel never asked for prereleases: the failed side does not matter
         assert_eq!(up_to_date_note("2026.1112.025657", &catalog, UpdateChannel::StableOnly), None);
+    }
+
+    #[test]
+    fn prerelease_supplement_distinguishes_empty_from_unreachable() {
+        let channel = UpdateChannel::PrereleaseOnly;
+        let empty = github_catalog_from_results(channel, None, Some(Ok(vec![]))).unwrap();
+        assert!(empty.pre_latest.is_none() && empty.prerelease_unavailable.is_none());
+        assert!(github_catalog_from_results(channel, None, Some(Err("403".into()))).is_err());
     }
 
     #[test]

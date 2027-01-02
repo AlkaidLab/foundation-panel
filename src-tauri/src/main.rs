@@ -398,6 +398,7 @@ fn main() {
             fs_utils::save_binary_file,
             update::check_for_updates,
             update::check_for_updates_for_channel,
+            update::set_skipped_update,
             update::start_update_checker_when_ui_ready,
             update::get_include_prerelease_preference,
             update::set_include_prerelease_preference,

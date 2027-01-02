@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { matchesVersion } from '../composables/updateNotice.js'
 import { MIcon } from 'foundation-ui/vue'
 import { useUpdateDownload } from '../composables/updateDownload.js'
 import { useI18n } from '../desktop/i18n/index.js'
@@ -7,11 +8,12 @@ import { useI18n } from '../desktop/i18n/index.js'
 // A download that continues after its sheet closes stays visible in the panel:
 // the chip is the way back to the sheet, and it survives page moves because it
 // lives in the caption bar.
+const props = defineProps({ skippedVersion: { type: String, default: '' } })
 const emit = defineEmits(['open'])
 const { t } = useI18n()
 const download = useUpdateDownload()
 
-const shown = computed(() => download.visible.value)
+const shown = computed(() => download.state.active || (download.ready.value && !matchesVersion(download.state.version, props.skippedVersion)))
 const label = computed(() => {
   if (download.ready.value) return t.value.updateDialog.downloadChipReady
   const percent = download.percent.value

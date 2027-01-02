@@ -650,7 +650,7 @@ fn check_for_updates<R: Runtime>(app: &AppHandle<R>) {
                 update::save_last_check_time(&app_handle);
                 match serde_json::to_value(&update_info) {
                     Ok(payload) => {
-                        emit_to_main_when_ready(&app_handle, "update-available", payload)
+                        emit_to_main_when_ready(&app_handle, "manual-update-result", payload)
                     }
                     Err(e) => error!("Failed to serialize update result: {}", e),
                 }
