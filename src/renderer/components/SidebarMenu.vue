@@ -690,11 +690,11 @@ onMounted(async () => {
     const { listen } = await import('@tauri-apps/api/event')
     unlistenFeedback = await listen('open-feedback', () => { void openFeedbackHere({}) })
     unlistenInbox = await listen('inbox-received', () => {
-      const zh = locale.value.startsWith('zh')
-      useNotify().snack(zh ? '收件箱已收到文件' : 'File received', {
+      const inbox = t.value.inbox
+      useNotify().snack(inbox.received, {
         id: 'inbox-received',
-        action: zh ? '打开收件箱' : 'Open inbox',
-        onAction: () => invoke('open_drop_inbox').catch(() => useNotify().snack(zh ? '无法打开收件箱' : 'Cannot open inbox')),
+        action: inbox.open,
+        onAction: () => invoke('open_drop_inbox').catch(() => useNotify().snack(inbox.failed)),
       })
     })
     unlistenShowMessage = await listen('show-message', (event) => {

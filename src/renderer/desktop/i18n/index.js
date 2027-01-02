@@ -2,6 +2,7 @@ import { ref, computed, watch } from 'vue'
 import { LOCALE_SYSTEM, choiceOf, readLocalePref, resolveSystemLocale, watchSystemLanguage, writeLocalePref } from 'foundation-ui/locale/localePref.js'
 import * as componentTexts from 'foundation-ui/locale/texts/index.js'
 import { withUsbipOwnership } from './usbipOwnership.js'
+import inbox from './inbox.json' with { type: 'json' }
 import { zh } from './zh.js'
 import { en } from './en.js'
 import { DESKTOP_LOCALES, LOCALE_NAMES, documentLang, mergeLocale, normalizeDesktopLocale } from './merge.js'
@@ -56,7 +57,7 @@ const messagesFor = (locale) => {
   // read here so a table that is shown re-evaluates when its language arrives
   void bundleVersion.value
   if (merged.has(code)) return merged.get(code)
-  const table = withUsbipOwnership(mergeLocale(en, zh, code, bundles[code]), code)
+  const table = { ...withUsbipOwnership(mergeLocale(en, zh, code, bundles[code]), code), inbox: inbox[code] || inbox.en }
   // a table made without its language is the fallbacks only: it is not kept
   if (hasBundle(code)) merged.set(code, table)
   else void loadLocale(code)

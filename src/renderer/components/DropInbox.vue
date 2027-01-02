@@ -4,8 +4,10 @@ import { MButton, MGroup, MItem, MSection, MSwitchItem, useNotify } from 'founda
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
-const props = defineProps({ locale: String })
-const zh = computed(() => props.locale?.startsWith('zh'))
+import { useI18n } from '../desktop/i18n/index.js'
+
+const { t } = useI18n()
+const inbox = computed(() => t.value.inbox)
 const policy = ref(null)
 const clients = ref([])
 const busy = ref(false)
@@ -15,9 +17,9 @@ async function load(value = null) {
   try {
     const data = await invoke('drop_settings', { policy: value })
     if (!value) policy.value = data.policy
-    if (value) notify.snack(zh.value ? '收件箱设置已保存' : 'Inbox settings saved')
+    if (value) notify.snack(inbox.value.saved)
   } catch (error) {
-    if (String(error) !== 'unsupported') notify.snack(zh.value ? '请检查本地目录和限额' : 'Check local folder and limits')
+    if (String(error) !== 'unsupported') notify.snack(inbox.value.invalid)
   } finally {
     busy.value = false
   }
@@ -42,12 +44,12 @@ async function devices() {
 }
 async function recovery(confirm = null) {
   try { pending.value = await invoke('drop_recovery', { confirm }) }
-  catch { if (confirm) notify.snack(zh.value ? '请重新检查收件箱' : 'Check the inbox again') }
+  catch { if (confirm) notify.snack(inbox.value.check) }
 }
 async function acknowledge() {
   const token = pending.value
   const { ask } = await import('@tauri-apps/plugin-dialog')
-  if (await ask(zh.value ? '已核对收件箱？仅清除待确认记录，保留所有文件，停止补报。' : 'Checked the inbox? Forget the pending receipt and stop retrying. All files will be kept.')) {
+  if (await ask(inbox.value.confirm)) {
     await recovery(token)
   }
 }
@@ -62,24 +64,24 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <MSection v-if="policy" :title="zh ? '文件传输 · 主机收件箱' : 'File transfer · Host inbox'">
-    <MButton v-if="offline" variant="tonal" @click="devices">{{ zh ? '无法获取配对设备，重试' : 'Retry loading paired devices' }}</MButton>
-    <MButton v-if="pending" variant="tonal" @click="acknowledge">{{ zh ? '上次接收尚未确认 · 核对后清除记录' : 'Unconfirmed transfer · Review and dismiss' }}</MButton>
+  <MSection v-if="policy" :title="inbox.title">
+    <MButton v-if="offline" variant="tonal" @click="devices">{{ inbox.refresh }}</MButton>
+    <MButton v-if="pending" variant="tonal" @click="acknowledge">{{ inbox.pending }}</MButton>
     <MGroup>
-      <MSwitchItem icon="move_to_inbox" :title="zh ? '允许拖入文件' : 'Allow file drops'"
-        :text="zh ? '需要开启剪贴板同步和文件复制。仅允许下方选中的设备，文件不会自动打开。' : 'Requires clipboard sync and file copying. Only selected devices can send files. Files stay closed.'"
+      <MSwitchItem icon="move_to_inbox" :title="inbox.enable"
+        :text="inbox.hint"
         v-model="policy.enabled" />
       <MSwitchItem v-for="c in clients" :key="c.uuid" :title="c.name || c.uuid" :text="c.uuid"
         :model-value="policy.devices.includes(c.uuid)" :disabled="!policy.enabled || c.enabled === false"
         @update:model-value="toggle(c.uuid, $event)" />
-      <MItem action icon="folder" :title="zh ? '选择本地收件箱' : 'Choose local inbox'" :text="policy.directory" @click="choose" />
+      <MItem action icon="folder" :title="inbox.choose" :text="policy.directory" @click="choose" />
     </MGroup>
     <div class="inbox-options">
-      <label>{{ zh ? '单文件' : 'Per file' }} (GiB) <input v-model.number="policy.fileGib" type="number" min="1" max="1024"></label>
-      <label>{{ zh ? '每批' : 'Per batch' }} (GiB) <input v-model.number="policy.batchGib" type="number" min="1" max="4096"></label>
-      <label>{{ zh ? '保留空间' : 'Free reserve' }} (MiB) <input v-model.number="policy.reserveMib" type="number" min="0" max="1048576"></label>
-      <MButton :disabled="busy" @click="load(policy)">{{ zh ? '保存设置' : 'Save settings' }}</MButton>
-      <MButton variant="tonal" @click="invoke('open_drop_inbox').catch(() => notify.snack(zh ? '无法打开已保存的目录' : 'Cannot open saved folder'))">{{ zh ? '打开收件箱' : 'Open inbox' }}</MButton>
+      <label>{{ inbox.file }} (GiB) <input v-model.number="policy.fileGib" type="number" min="1" max="1024"></label>
+      <label>{{ inbox.batch }} (GiB) <input v-model.number="policy.batchGib" type="number" min="1" max="4096"></label>
+      <label>{{ inbox.reserve }} (MiB) <input v-model.number="policy.reserveMib" type="number" min="0" max="1048576"></label>
+      <MButton :disabled="busy" @click="load(policy)">{{ inbox.save }}</MButton>
+      <MButton variant="tonal" @click="invoke('open_drop_inbox').catch(() => notify.snack(inbox.failed))">{{ inbox.open }}</MButton>
     </div>
   </MSection>
 </template>

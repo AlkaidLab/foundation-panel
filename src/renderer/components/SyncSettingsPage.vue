@@ -147,7 +147,7 @@ for (const part of ['clipboardSyncEnabled', 'explorerMenu', 'advanced', 'textCon
           <MSwitchItem icon="content_paste" :title="st.clipboardSyncEnabled" :text="st.clipboardSyncEnabledDesc" :model-value="Boolean(settings.clipboardSyncEnabled)" :disabled="settingsDisabled" data-panel-option="clipboardSyncEnabled" tabindex="-1" @update:model-value="set('clipboardSyncEnabled', $event)" />
         </MGroup>
       </MSection>
-      <DropInbox v-if="hasTauri" :locale="locale" />
+      <DropInbox v-if="hasTauri" />
       <MSection :aria-label="st.clipboardFilesEnabled">
         <MGroup>
           <MSwitchItem icon="file_copy" :title="st.clipboardFilesEnabled" :text="st.clipboardFilesEnabledDesc" :info="st.clipboardFilesEffect" :model-value="Boolean(settings.clipboardFilesEnabled)" :disabled="settingsDisabled" data-panel-option="clipboardFilesEnabled" tabindex="-1" @update:model-value="set('clipboardFilesEnabled', $event)">

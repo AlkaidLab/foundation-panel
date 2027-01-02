@@ -458,7 +458,19 @@ mod win {
         }
     }
 
-    fn notify(app: &tauri::AppHandle, msg: &str) {
+    fn notify(app: &tauri::AppHandle, key: &str) {
+        static TEXTS: LazyLock<Value> = LazyLock::new(|| {
+            serde_json::from_str(include_str!(
+                "../../../src/renderer/desktop/i18n/inbox.json"
+            ))
+            .expect("bundled inbox translations")
+        });
+        let locale = crate::tray::notification_locale();
+        let msg = TEXTS[locale][key]
+            .as_str()
+            .or_else(|| TEXTS["en"][key].as_str())
+            .unwrap();
+
         let _ = app
             .notification()
             .builder()
@@ -551,8 +563,13 @@ mod win {
                 if result.is_ok() && confirmed {
                     fs::remove_file(journal()?).map_err(|_| "journal")?;
                     let _ = app.emit_to("main", "inbox-received", ());
-                    notify(app, "已收到文件。可在同步设置中打开收件箱。");
+                    notify(app, "received");
                 } else if journal()?.exists() {
+                    // Keep this lease and the queued items if only the receipt was lost.
+                    if result.is_ok() && matches!(recover().await, Ok(true)) {
+                        notify(app, "restored");
+                        continue;
+                    }
                     return Err("check".into());
                 }
             }
@@ -593,10 +610,7 @@ mod win {
                         first
                     };
                     if first {
-                        notify(
-                            &app,
-                            "无法确认上次保存结果，正在重试。请在同步设置中检查收件箱。",
-                        );
+                        notify(&app, "recovering");
                     }
                     tokio::time::sleep(Duration::from_secs(delay)).await;
                     delay = (delay * 2).min(30);
@@ -605,7 +619,7 @@ mod win {
                 *INCIDENT.lock().unwrap() = None;
                 delay = 1;
                 if matches!(outcome, Ok(true)) {
-                    notify(&app, "已确认上次文件保存成功。");
+                    notify(&app, "restored");
                 }
                 if let Ok(p) = current() {
                     if p.enabled
