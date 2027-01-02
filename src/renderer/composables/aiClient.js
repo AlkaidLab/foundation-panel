@@ -156,7 +156,7 @@ export async function callAnthropic(apiBase, apiKey, model, messages, maxTokens 
   return data.content?.map((c) => c.text).join('') || ''
 }
 
-export async function callLLM(config, messages, maxTokens = 2048, requestOptions = {}) {
+export async function callLLM(config, messages, maxTokens, requestOptions = {}) {
   const proxyUrl = await getProxyUrl()
   const url = `${proxyUrl}/api/ai/chat/completions`
   const options = {
@@ -165,8 +165,9 @@ export async function callLLM(config, messages, maxTokens = 2048, requestOptions
     signal: requestOptions.signal,
     body: JSON.stringify({
       model: config.model,
+      sunshine_session_id: requestOptions.sessionId,
       messages: scrubOutboundMessages(messages),
-      temperature: Number(config.temperature) || 0.3,
+      temperature: Number(config.temperature ?? 0.3),
       max_tokens: Number(maxTokens || config.max_tokens) || 2048,
     }),
   }
@@ -180,7 +181,14 @@ export async function callLLM(config, messages, maxTokens = 2048, requestOptions
     }
     data = await fetchJson(url, options)
   }
-  return data.choices?.[0]?.message?.content || ''
+  const choice = data?.choices?.[0]
+  const content = choice?.message?.content
+  // A five-token probe may spend its entire budget on reasoning.
+  if (requestOptions.probe) {
+    return Boolean(choice?.message && (typeof content === 'string' && content.trim() ||
+      ['length', 'max_tokens'].includes(choice.finish_reason)))
+  }
+  return content || ''
 }
 
 export function buildVisionContent(text, imageDataUrl) {
@@ -218,7 +226,7 @@ export async function callVisionLLM(
   maxTokens = 512,
   requestOptions = {}
 ) {
-  const isAnthropic = getCompatibility(config.provider) === 'anthropic-messages' || config.compatibility === 'anthropic-messages'
+  const isAnthropic = (config.compatibility || getCompatibility(config.provider)) === 'anthropic-messages'
   const content = isAnthropic
     ? buildAnthropicVisionContent(userText, imageDataUrl)
     : buildVisionContent(userText, imageDataUrl)
@@ -229,20 +237,9 @@ export async function callVisionLLM(
   ], maxTokens, requestOptions)
 }
 
-export async function fetchModels(apiBase, apiKey, providerValue, syncConfig) {
-  const apiType = getApiType(providerValue)
-  if (apiType === 'anthropic') return []
-  if (!apiBase) return []
-
-  let data
-  if (apiKey) {
-    const base = apiBase.replace(/\/+$/, '')
-    data = await proxyFetch(`${base}/models`, 'GET', { Authorization: `Bearer ${apiKey}` }, null)
-  } else {
-    await syncConfig()
-    const proxyUrl = await getProxyUrl()
-    data = await fetchJson(`${proxyUrl}/api/ai/models`)
-  }
+export async function fetchModels() {
+  const proxyUrl = await getProxyUrl()
+  const data = await fetchJson(`${proxyUrl}/api/ai/models`)
 
   return (data.data || data.models || [])
     .map((m) => m.id || m.name || m)

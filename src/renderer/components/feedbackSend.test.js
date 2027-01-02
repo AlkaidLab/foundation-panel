@@ -7,7 +7,7 @@ const diag = fs.readFileSync(new URL('./m3e/DiagnosticsPage.vue', import.meta.ur
 
 test('the panel mounts the one report surface, and its reports carry the last host log lines', () => {
   assert.match(shell, /<MErrorHost[^\n]*:open-url="actions_openExternal"/, 'the GitHub way out opens in the browser of the person')
-  assert.match(shell, /const refreshLogs = async \(\) => \{[^\n]*\/api\/logs/, 'the shell reads the host log')
+  assert.match(shell, /const refreshLogs = async \(\) => \{\s+try \{\s+const text = await hostData\.logTail\(/, 'the shell reads the host log')
   assert.match(shell, /logs: String\(recentLogText\.value \|\| ''\)\.split\('\\n'\)\.slice\(-40\)\.join\('\\n'\)/, 'forty lines go into the report context (buildReport scrubs them)')
   assert.match(shell, /startAutoReport\(\{ context: errorContext \}\); void refreshLogs\(\)/)
 })

@@ -53,6 +53,7 @@ export const ROUTES = {
   NETWORK_OVERVIEW: 'network-overview', // 网络概览: adapters, public IPv4/IPv6, NAT type, CGNAT, UPnP and firewall (GET /api/network/overview)
   // Pages of the Web UI shown in the embedded frame
   WEB_CLIENTS: 'web-clients',
+  WEB_REMOTE_CONNECT: 'web-remote-connect',
   WEB_APPS: 'web-apps',
   WEB_CONFIG: 'web-config',
   CAT_CONFIG: 'cat-config',
@@ -82,6 +83,7 @@ export const PAGES = {
   [ROUTES.WELCOME]: { rail: 'overview', list: false, push: true },
   [ROUTES.WEB_STREAM]: { rail: 'overview', list: false },
   [ROUTES.WEB_CLIENTS]: { rail: 'stream' },
+  [ROUTES.WEB_REMOTE_CONNECT]: { rail: 'stream' },
   [ROUTES.WEB_APPS]: { rail: 'stream' },
   [ROUTES.WEB_DOWNLOADS]: { rail: 'stream' },
   [ROUTES.LIVE_SESSION]: { rail: 'stream' },
@@ -157,6 +159,7 @@ const MOVED_TAB_PATH = /^\/config(?:\.html)?#tab=(advanced|encoders)(?:&|$)/
 const MOVED_TAB_ROUTE = { advanced: ROUTES.WEB_DISPLAY_ADVANCED, encoders: ROUTES.WEB_DISPLAY_ENCODERS }
 const WEB_PATHS = [
   [/^\/(?:pin|clients)(?:\.html)?(?:[?#/]|$)/, ROUTES.WEB_CLIENTS],
+  [/^\/remote-connect(?:\.html)?(?:[?#/]|$)/, ROUTES.WEB_REMOTE_CONNECT],
   [/^\/apps(?:\.html)?(?:[?#/]|$)/, ROUTES.WEB_APPS],
   [/^\/config(?:\.html)?(?:[?#/]|$)/, ROUTES.WEB_CONFIG],
   [/^\/downloads(?:\.html)?(?:[?#/]|$)/, ROUTES.WEB_DOWNLOADS],
@@ -177,7 +180,7 @@ export const routeForWebPath = (path) => {
 }
 /** The Web UI path of a Web page destination (null for panel pages). */
 export const webPathOf = (route) => ({
-  [ROUTES.WEB_CLIENTS]: '/pin', [ROUTES.WEB_APPS]: '/apps', [ROUTES.WEB_CONFIG]: '/config', [ROUTES.WEB_DOWNLOADS]: '/downloads',
+  [ROUTES.WEB_CLIENTS]: '/pin', [ROUTES.WEB_REMOTE_CONNECT]: '/remote-connect', [ROUTES.WEB_APPS]: '/apps', [ROUTES.WEB_CONFIG]: '/config', [ROUTES.WEB_DOWNLOADS]: '/downloads',
   [ROUTES.WEB_PASSWORD]: '/password',
   [ROUTES.WEB_DISPLAY_OUTPUT]: `/config${settingsHash({ tab: 'display', sub: 'output' })}`, [ROUTES.WEB_DISPLAY_MODES]: `/config${settingsHash({ tab: 'display', sub: 'modes' })}`,
   [ROUTES.WEB_DISPLAY_ENCODERS]: `/config${settingsHash({ tab: 'display', sub: 'encoders' })}`, [ROUTES.WEB_DISPLAY_ADVANCED]: `/config${settingsHash({ tab: 'display', sub: 'advanced' })}`,
@@ -215,6 +218,8 @@ export function useRouter() {
   // opts.root: the page of a push route (关于) as a first-level page, from the rail's footer: no back arrow
   const navigate = (name, params, opts) => {
     const to = ALIAS[name] || name
+    // Pushing the guide again gives the form a new key. Only --start-guide restarts it (SidebarMenu.guideRun).
+    if (to === ROUTES.WELCOME && stack.current.value === to) return
     if (CATEGORY[to]) return stack.selectRail(CATEGORY[to])
     if (!PAGES[to]) { console.warn(`route ${name} does not exist`); return }
     stack.go(to, params, opts)

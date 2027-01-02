@@ -29,6 +29,7 @@ mod file_mapping;
 mod file_transfer;
 mod exit_state;
 mod fs_utils;
+mod github_star;
 mod gui_agent_exit;
 mod game_session;
 mod github_download;
@@ -340,6 +341,7 @@ fn main() {
             native_components::native_component_import,
             native_components::native_component_remove,
             native_components::native_component_recover,
+            github_star::check_foundation_star,
             utils::open_external_url,
             utils::open_device_manager,
             utils::open_local_path,
@@ -398,6 +400,7 @@ fn main() {
             fs_utils::save_binary_file,
             update::check_for_updates,
             update::check_for_updates_for_channel,
+            update::set_skipped_update,
             update::start_update_checker_when_ui_ready,
             update::get_include_prerelease_preference,
             update::set_include_prerelease_preference,
@@ -415,6 +418,7 @@ fn main() {
             update::check_cached_update,
             update::install_update,
             logger::get_all_logs,
+            logger::get_logs_if_changed,
             logger::clear_logs,
             logger::export_logs,
             moonlight_web::moonlight_web_get_status,

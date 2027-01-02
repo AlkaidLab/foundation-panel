@@ -1,3 +1,5 @@
+mod buffer;
+use buffer::LogBuffer;
 use chrono::Local;
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use serde::{Deserialize, Serialize};
@@ -27,8 +29,7 @@ fn panel_source() -> String {
 
 /// Log collector state.
 pub struct LogCollector {
-    logs: Arc<Mutex<Vec<LogEntry>>>,
-    max_logs: usize,
+    logs: Mutex<LogBuffer<LogEntry>>,
     file: Mutex<Option<File>>,
     file_path: PathBuf,
 }
@@ -38,8 +39,7 @@ impl LogCollector {
         let file_path = panel_log_path();
         let file = open_panel_log(&file_path);
         Self {
-            logs: Arc::new(Mutex::new(Vec::with_capacity(max_logs))),
-            max_logs,
+            logs: Mutex::new(LogBuffer::new(max_logs)),
             file: Mutex::new(file),
             file_path,
         }
@@ -72,14 +72,7 @@ impl LogCollector {
         };
 
         // Append and cap the in-memory log list.
-        {
-            let mut logs = self.logs.lock().unwrap();
-            logs.push(entry.clone());
-
-            if logs.len() > self.max_logs {
-                logs.remove(0);
-            }
-        }
+        self.logs.lock().unwrap().push(entry.clone());
 
         // The panel's own log file is UTF-8: message is a Rust String and every
         // process or API source is decoded before it gets here.
@@ -91,7 +84,7 @@ impl LogCollector {
     }
 
     pub fn get_logs(&self) -> Vec<LogEntry> {
-        self.logs.lock().unwrap().clone()
+        self.logs.lock().unwrap().snapshot()
     }
 
     pub fn clear_logs(&self) {
@@ -236,6 +229,13 @@ pub fn init_logger() {
     log::set_logger(Box::leak(logger))
         .map(|()| log::set_max_level(log::LevelFilter::Trace))
         .expect("Failed to initialize logger");
+}
+
+/// The live viewer polls this. A quiet panel returns null without cloning or
+/// serialising the buffer. Exports and reports still ask for a full snapshot.
+#[tauri::command]
+pub async fn get_logs_if_changed(since: Option<u64>) -> Option<(u64, Vec<LogEntry>)> {
+    LOG_COLLECTOR.get()?.logs.lock().unwrap().changed(since)
 }
 
 /// Return all collected logs. Async so that copying and serialising up to 10000 lines is a worker's job: the feedback sheet asks for them while it opens.

@@ -1,11 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { setCrashBundleProvider } from 'foundation-ui/telemetry'
+import { reportHostStopWithDiagnostics } from '../composables/hostStop.js'
 
 const shell = fs.readFileSync(new URL('./SidebarMenu.vue', import.meta.url), 'utf8')
 
-test('the panel shows the 「Sunshine 意外停止」 surface when the host stops without being asked, and starts the automatic report', () => {
-  assert.match(shell, /onLost: \(\{ at \}\) => reportHostStop\(\{ at \}\)/)
+test('a host replacement only opens diagnostics when the host left usable files', async (t) => {
+  t.after(() => setCrashBundleProvider(null))
+  const reports = []
+  const lost = () => reportHostStopWithDiagnostics({ at: 123 }, (event) => reports.push(event))
+  for (const provider of [null, () => null, () => ({ files: [] }), () => ({ files: [{}] }), () => { throw new Error('unavailable') }]) {
+    setCrashBundleProvider(provider)
+    await lost()
+  }
+  assert.deepEqual(reports, [])
+  setCrashBundleProvider(() => ({ at: 123, files: [{ name: 'sunshine.log', kind: 'log', read: async () => 'details' }] }))
+  await lost()
+  assert.deepEqual(reports, [{ at: 123 }])
+})
+
+test('the panel gates automatic stop reports on diagnostics and keeps manual simulation available', () => {
+  assert.match(shell, /onLost: \(event\) => reportHostStopWithDiagnostics\(event, reportHostStop\)/)
+  assert.match(shell, /if \(kind === 'stopped'\) reportHostStop\(/)
   assert.match(shell, /startAutoReport\(\{ context: errorContext \}\)/)
   assert.match(shell, /setErrorContext\(errorContext\)/)
   assert.match(shell, /<MErrorHost[^>]*:restart="\(\) => hostConn\.restart\('service'\)"/, 'the restart of a host that does not answer is the way out')
@@ -13,7 +30,6 @@ test('the panel shows the 「Sunshine 意外停止」 surface when the host stop
 
 test('the connection reads the facts of the operating system, so that a silence of the host is not announced as a stop', () => {
   assert.match(shell, /facts: \(\) => tools\.getHostFacts\(\)/)
-  assert.match(shell, /facts: \(\) => tools\.getHostFacts\(\),\s*\n\s*onLost: \(\{ at \}\) => reportHostStop\(\{ at \}\)/, 'the facts come before the stop surface in the options')
   const adapter = fs.readFileSync(new URL('../tauri-adapter.js', import.meta.url), 'utf8')
   assert.match(adapter, /getHostFacts: \(\) => invoke\('get_sunshine_host_facts'\)/)
 })
@@ -22,7 +38,6 @@ test('a host that runs and does not answer opens 「Sunshine 没有响应」 and
   assert.match(shell, /onHung: \(\{ at, seconds \}\) => reportHostHung\(\{ at, seconds \}\)/)
   assert.match(shell, /onHungEnd: \(\) => dismissHostHung\(\)/)
   assert.match(shell, /reportHostStop, reportHostHung, dismissHostHung,/, 'both come from the shared package')
-  assert.match(shell, /onLost: \(\{ at \}\) => reportHostStop\(\{ at \}\)/, 'a stop is still opened only on the facts')
 })
 
 test('the facts carry the process id of the service wrapper, so that a restart of the service is told from a crash', () => {

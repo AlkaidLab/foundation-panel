@@ -34,6 +34,15 @@ test('checking and downloading do not install; installation is an explicit later
   assert.equal(manager.status.value.state, 'installed')
 })
 
+test('a verified package allows explicit installation without downloading', async () => {
+  const { manager, calls } = fixture({ state: 'missing', archive_ready: true })
+  await manager.check()
+  assert.equal(manager.canInstall.value, true)
+  assert.deepEqual(calls, ['check'])
+  await manager.changeDriver('install')
+  assert.deepEqual(calls, ['check', 'confirm', 'invalidate', 'install', 'invalidate'])
+})
+
 test('a missing device cannot be uninstalled', async () => {
   const { manager, calls } = fixture({ state: 'missing', archive_ready: true })
   await manager.check()

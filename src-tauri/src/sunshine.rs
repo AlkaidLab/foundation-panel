@@ -732,6 +732,8 @@ pub struct TrayState {
     #[serde(default)]
     pub capabilities: Vec<String>,
     #[serde(default)]
+    pub can_end_stream: Option<bool>,
+    #[serde(default)]
     pub status: String,
     #[serde(default)]
     pub icon: String,

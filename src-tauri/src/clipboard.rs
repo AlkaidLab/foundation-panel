@@ -10,7 +10,7 @@
 //! ```text
 //!   u8 version=1
 //!   u8 kind        (1 = utf8 text, 2 = png image, 3 = blob ref JSON,
-//!                   4 = file-transfer offer JSON)
+//!                   4 = file-transfer offer JSON, 6 = file receipt (64 ASCII id bytes))
 //!   u32 token      (echo-suppression nonce)
 //!   u32 length
 //!   bytes payload  (length bytes)
@@ -66,6 +66,7 @@ const KIND_TEXT: u8 = 1;
 const KIND_PNG: u8 = 2;
 const KIND_REF: u8 = 3;
 const KIND_FILE_OFFER: u8 = 4;
+const KIND_FILE_RECEIVED: u8 = 6;
 
 const MAX_TEXT_BYTES: usize = 1 * 1024 * 1024;
 const MAX_IMAGE_BYTES: usize = 50 * 1024 * 1024; // matches service blob cap
@@ -133,6 +134,7 @@ enum Kind {
     Png,
     Ref,
     FileOffer,
+    FileReceived,
 }
 
 impl Kind {
@@ -142,6 +144,7 @@ impl Kind {
             KIND_PNG => Some(Kind::Png),
             KIND_REF => Some(Kind::Ref),
             KIND_FILE_OFFER => Some(Kind::FileOffer),
+            KIND_FILE_RECEIVED => Some(Kind::FileReceived),
             _ => None,
         }
     }
@@ -151,6 +154,7 @@ impl Kind {
             Kind::Png => KIND_PNG,
             Kind::Ref => KIND_REF,
             Kind::FileOffer => KIND_FILE_OFFER,
+            Kind::FileReceived => KIND_FILE_RECEIVED,
         }
     }
 }
@@ -224,9 +228,24 @@ impl ClipboardIdentity {
 #[derive(Default)]
 struct EchoState {
     current: Option<ClipboardIdentity>,
+    inbound_revision: u64,
 }
 
 impl EchoState {
+    // Receipts are control messages. Every new clipboard item, including
+    // another pending REF, supersedes earlier fetches in SSE arrival order.
+    fn received(&mut self, kind: Kind) -> u64 {
+        if kind != Kind::FileReceived {
+            self.inbound_revision = self.inbound_revision.wrapping_add(1);
+        }
+        self.inbound_revision
+    }
+
+    fn commit_ref(&mut self, revision: u64, apply: impl FnOnce(&mut Self)) {
+        if self.inbound_revision == revision {
+            apply(self);
+        }
+    }
     fn observe(&mut self, identity: ClipboardIdentity) -> bool {
         let unchanged = self.current == Some(identity);
         self.current = Some(identity);
@@ -476,13 +495,17 @@ fn snapshot_and_post(echo: &Arc<Mutex<EchoState>>) {
     // no bitmap). QQ/WeChat image-message copies attach CF_HDROP + the real
     // bitmap and sync the bitmap below; inbound applies keep the strict
     // guard so remote content never clobbers a pending local file paste.
-    if let Ok(files) = ctx.get_files() {
+    #[cfg(windows)]
+    let copy = crate::win_clipboard::copied_files();
+    #[cfg(not(windows))]
+    let copy = ctx.get_files().ok().map(|files| (files, None));
+    if let Some((files, sequence)) = copy {
         if !files.is_empty() && text_bytes.is_none() && png_bytes.is_none() {
             st.current = None;
             // The names never travel as text; the files themselves are offered
             // for pasting through the file-transfer endpoints (kind 4).
             info!("local file clipboard: offering {} path(s) as files", files.len());
-            crate::file_transfer::offer_copied_files(files);
+            crate::file_transfer::offer_copied_files(files, sequence);
             return;
         }
     }
@@ -567,6 +590,7 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Png => "image",
         Kind::Ref => "ref",
         Kind::FileOffer => "file-offer",
+        Kind::FileReceived => "file-received",
     }
 }
 
@@ -861,42 +885,65 @@ fn take_burst_text(token: u32) -> Option<Vec<u8>> {
 /// per-frame spawns onto a thread pool cannot guarantee (and which, prior
 /// to this, could reorder plain v1 multi-frame applies too).
 fn handle_inbound_frame(frame: Frame, sid: Option<u64>, echo: &Arc<Mutex<EchoState>>) {
+    // Capture permission in SSE order, before any asynchronous REF fetch.
+    // A receipt arriving during an older fetch cannot authorize that write.
+    let received = if frame.token == 0 && matches!(frame.kind, Kind::Text | Kind::Ref) {
+        crate::file_transfer::received_copy(sid)
+    } else {
+        None
+    };
+    let mut st = echo.lock().unwrap_or_else(|e| e.into_inner());
+    let revision = st.received(frame.kind);
     match frame.kind {
+        Kind::FileReceived => {
+            if frame.token == 0 {
+                crate::file_transfer::acknowledge_copy(sid, &frame.payload);
+            }
+        }
         Kind::Ref => {
             let echo = echo.clone();
             tauri::async_runtime::spawn(async move {
-                apply_inbound_ref(frame, sid, echo).await;
+                apply_inbound_ref(frame, sid, echo, received, revision).await;
             });
         }
-        // A client copied files: put them on the host clipboard (file_transfer::inbound).
-        Kind::FileOffer => crate::file_transfer::inbound::apply_client_offer(sid, &frame.payload),
-        _ if frame.token == 0 => apply_inbound_inline(frame, echo),
-        Kind::Text => {
-            retain_burst_text(frame.token, frame.payload.clone());
-            apply_inbound_inline(frame, echo);
-        }
-        Kind::Png => {
-            let token = frame.token;
-            deliver_burst_png(token, &frame.payload, echo);
-        }
+        _ => apply_content(frame, sid, &mut st, received),
     }
 }
 
-fn deliver_burst_png(token: u32, png: &[u8], echo: &Arc<Mutex<EchoState>>) {
-    match take_burst_text(token) {
-        Some(text) => apply_compound(&text, png, echo),
-        None => apply_inbound_inline(
-            Frame {
-                kind: Kind::Png,
-                token,
-                payload: png.to_vec(),
-            },
-            echo,
-        ),
+// Inline and fetched payloads share the same dispatch. The caller holds the
+// echo lock through burst bookkeeping and the actual clipboard write.
+fn apply_content(
+    frame: Frame,
+    sid: Option<u64>,
+    st: &mut EchoState,
+    received: Option<std::num::NonZeroU32>,
+) {
+    if frame.kind == Kind::FileOffer {
+        crate::file_transfer::inbound::apply_client_offer(sid, &frame.payload);
+        return;
     }
+    if frame.token != 0 {
+        match frame.kind {
+            Kind::Text => retain_burst_text(frame.token, frame.payload.clone()),
+            Kind::Png => {
+                if let Some(text) = take_burst_text(frame.token) {
+                    apply_compound(&text, &frame.payload, st);
+                    return;
+                }
+            }
+            _ => unreachable!("only content frames are applied"),
+        }
+    }
+    apply_inbound_inline(frame, st, received);
 }
 
-async fn apply_inbound_ref(frame: Frame, sid: Option<u64>, echo: Arc<Mutex<EchoState>>) {
+async fn apply_inbound_ref(
+    frame: Frame,
+    sid: Option<u64>,
+    echo: Arc<Mutex<EchoState>>,
+    received: Option<std::num::NonZeroU32>,
+    revision: u64,
+) {
     let meta: RefMeta = match serde_json::from_slice(&frame.payload) {
         Ok(m) => m,
         Err(e) => {
@@ -926,53 +973,21 @@ async fn apply_inbound_ref(frame: Frame, sid: Option<u64>, echo: Arc<Mutex<EchoS
             return;
         }
     };
-    if kind == Kind::FileOffer {
-        crate::file_transfer::inbound::apply_client_offer(sid, &bytes);
-        return;
-    }
-    let token = frame.token;
-
-    if token != 0 && matches!(kind, Kind::Text | Kind::Png) {
-        // Blob payload of a compound burst: route through the aggregator so
-        // the image can upgrade the already-applied text flavor.
-        match kind {
-            Kind::Text => {
-                retain_burst_text(token, bytes.clone());
-                let _ = tauri::async_runtime::spawn_blocking(move || {
-                    apply_inbound_inline(
-                        Frame {
-                            kind: Kind::Text,
-                            token,
-                            payload: bytes,
-                        },
-                        &echo,
-                    )
-                })
-                .await;
-            }
-            Kind::Png => {
-                let _ = tauri::async_runtime::spawn_blocking(move || {
-                    deliver_burst_png(token, &bytes, &echo)
-                })
-                .await;
-            }
-            _ => unreachable!(),
-        }
-        return;
-    }
-
     let frame = Frame {
         kind,
-        token,
+        token: frame.token,
         payload: bytes,
     };
-    let echo = echo.clone();
-    let _ = tauri::async_runtime::spawn_blocking(move || apply_inbound_inline(frame, &echo)).await;
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let mut st = echo.lock().unwrap_or_else(|e| e.into_inner());
+        st.commit_ref(revision, |st| apply_content(frame, sid, st, received));
+    })
+    .await;
 }
 
 /// Write text + image flavors in one clipboard transaction. Only remember a
 /// successful write, while excluding the watcher from intermediate states.
-fn apply_compound(text: &[u8], png: &[u8], echo: &Arc<Mutex<EchoState>>) {
+fn apply_compound(text: &[u8], png: &[u8], st: &mut EchoState) {
     // Preserve a pending local file paste (mirrors the inline-path guard).
     if let Ok(ctx) = ClipboardContext::new() {
         if let Ok(files) = ctx.get_files() {
@@ -993,7 +1008,8 @@ fn apply_compound(text: &[u8], png: &[u8], echo: &Arc<Mutex<EchoState>>) {
                     token: 0,
                     payload: png.to_vec(),
                 },
-                echo,
+                st,
+                None,
             );
             return;
         }
@@ -1020,8 +1036,6 @@ fn apply_compound(text: &[u8], png: &[u8], echo: &Arc<Mutex<EchoState>>) {
         }
     };
     let pixel_hash = hash_image_pixels(&img);
-
-    let mut st = echo.lock().unwrap_or_else(|e| e.into_inner());
 
     #[cfg(windows)]
     {
@@ -1076,21 +1090,13 @@ fn apply_compound(text: &[u8], png: &[u8], echo: &Arc<Mutex<EchoState>>) {
     }
 }
 
-fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
-    // Preserve a local file clipboard: Explorer/Finder copies can carry a
-    // thumbnail image, and overwriting them with remote content would
-    // destroy the pending file paste. Mirrors the Qt client's guard.
-    if let Ok(ctx) = ClipboardContext::new() {
-        if let Ok(files) = ctx.get_files() {
-            if !files.is_empty() {
-                debug!("local file clipboard detected; inbound dropped");
-                return;
-            }
-        }
-    }
-
-    let mut st = echo.lock().unwrap_or_else(|e| e.into_inner());
-
+fn apply_inbound_inline(
+    frame: Frame,
+    st: &mut EchoState,
+    received: Option<std::num::NonZeroU32>,
+) {
+    #[cfg(not(windows))]
+    let _ = received;
     let ctx = match ClipboardContext::new() {
         Ok(c) => c,
         Err(e) => {
@@ -1099,6 +1105,15 @@ fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
             return;
         }
     };
+
+    // Windows text checks CF_HDROP under the write lock below. All other
+    // flavors retain the strict guard, including images with file thumbnails.
+    if !(cfg!(windows) && frame.kind == Kind::Text)
+        && ctx.get_files().is_ok_and(|files| !files.is_empty())
+    {
+        debug!("local file clipboard detected; inbound dropped");
+        return;
+    }
 
     match frame.kind {
         Kind::Text => {
@@ -1110,12 +1125,20 @@ fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
                     return;
                 }
             };
-            if let Err(e) = ctx.set_text(text) {
-                warn!("inbound set_text failed: {e}");
-                health::apply(false);
-            } else {
-                st.current = Some(identity);
-                health::apply(true);
+            #[cfg(windows)]
+            let applied = crate::win_clipboard::write_text(&text, received);
+            #[cfg(not(windows))]
+            let applied = ctx.set_text(text).map(|_| true);
+            match applied {
+                Ok(true) => {
+                    st.current = Some(identity);
+                    health::apply(true);
+                }
+                Ok(false) => debug!("local file clipboard preserved"),
+                Err(e) => {
+                    warn!("inbound set_text failed: {e}");
+                    health::apply(false);
+                }
             }
         }
         Kind::Png => {
@@ -1153,6 +1176,7 @@ fn apply_inbound_inline(frame: Frame, echo: &Arc<Mutex<EchoState>>) {
             // Already unwrapped above; should never reach here.
             warn!("apply_inbound_inline got Kind::Ref; dropped");
         }
+        Kind::FileReceived => unreachable!("receipts are handled before applying clipboard data"),
         Kind::FileOffer => {
             // Host GUI currently only sends this to clients. If a client sends
             // one back, ignore it rather than writing arbitrary file metadata
@@ -1693,6 +1717,7 @@ pub fn stop() {
             return;
         }
         st.enabled = false;
+        crate::file_transfer::forget_copy();
         st.busy = None;
         (
             st.stop.take(),
@@ -1860,9 +1885,32 @@ mod echo_tests {
     use super::*;
 
     #[test]
+    fn late_blob_cannot_replace_a_newer_clipboard_item() {
+        for newer in [Kind::Text, Kind::Png, Kind::Ref, Kind::FileOffer] {
+            let mut state = EchoState::default();
+            let large_text = state.received(Kind::Ref);
+            state.received(newer);
+            state.commit_ref(large_text, |_| panic!("older blob committed after {newer:?}"));
+        }
+    }
+
+    #[test]
+    fn a_receipt_does_not_supersede_the_latest_blob() {
+        let mut state = EchoState::default();
+        let old = state.received(Kind::Ref);
+        let latest = state.received(Kind::Ref);
+        state.received(Kind::FileReceived);
+        let identity = ClipboardIdentity::new(Some(b"newer"), None, None);
+        state.commit_ref(latest, |s| s.current = Some(identity));
+        state.commit_ref(old, |s| s.current = None);
+        assert_eq!(state.current, Some(identity));
+    }
+
+    #[test]
     fn empty_caption_is_equivalent_to_absent_caption() {
         let image_only = ClipboardIdentity::new(None, Some(b"png"), Some(10));
         let mut state = EchoState {
+            inbound_revision: 0,
             current: Some(image_only),
         };
         assert!(state.observe(ClipboardIdentity::new(Some(b""), Some(b"png"), Some(10))));
@@ -1872,6 +1920,19 @@ mod echo_tests {
             Some(10)
         )));
         assert!(!state.observe(image_only));
+    }
+
+    #[test]
+    fn mac_file_receipt_carries_the_offer_id_and_sse_session() {
+        let mut wire = vec![1, 6, 0, 0, 0, 0, 64, 0, 0, 0];
+        wire.extend_from_slice(&[b'a'; 64]);
+        let body = base64::engine::general_purpose::STANDARD.encode(wire);
+        let event = format!("id: 37\ndata: {body}\n\n");
+        let (frame, sid) = parse_sse_event(event.as_bytes()).unwrap();
+        assert_eq!(sid, Some(37));
+        assert_eq!(frame.kind, Kind::FileReceived);
+        assert_eq!(frame.token, 0);
+        assert_eq!(frame.payload, [b'a'; 64]);
     }
 
     #[test]
@@ -1886,6 +1947,7 @@ mod echo_tests {
         assert_eq!(frame.token, 0);
         assert!(frame.payload.is_empty());
         let mut state = EchoState {
+            inbound_revision: 0,
             current: Some(ClipboardIdentity::new(Some(b"before"), None, None)),
         };
         assert!(!state.observe(ClipboardIdentity::new(Some(&frame.payload), None, None)));
@@ -1925,6 +1987,7 @@ mod echo_tests {
     fn removing_a_flavor_is_a_new_clipboard() {
         let compound = ClipboardIdentity::new(Some(b"caption"), Some(b"png"), Some(10));
         let mut state = EchoState {
+            inbound_revision: 0,
             current: Some(compound),
         };
         assert!(!state.observe(ClipboardIdentity::new(Some(b"caption"), None, None)));
@@ -1936,6 +1999,7 @@ mod echo_tests {
     fn applied_compound_does_not_echo_after_image_reencoding() {
         let applied = ClipboardIdentity::new(Some(b"caption"), Some(b"wire png"), Some(10));
         let mut state = EchoState {
+            inbound_revision: 0,
             current: Some(applied),
         };
         let snapshot = ClipboardIdentity::new(Some(b"caption"), Some(b"reencoded png"), Some(10));

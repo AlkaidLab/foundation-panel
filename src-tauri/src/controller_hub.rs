@@ -100,7 +100,7 @@ pub async fn test_virtual_microphone() -> Result<MicrophoneTestResult, String> {
 
 const MICROPHONE_BACKENDS: [&str; 4] = ["auto", "vb_cable", "usbip_experimental", "disabled"];
 
-/// 保存麦克风重定向后端（写入 sunshine.conf 的 microphone_redirect_backend）。
+/// 保存麦克风重定向后端，并同步主机的麦克风串流开关。
 #[tauri::command]
 pub async fn save_microphone_backend(backend: String) -> Result<(), String> {
     if !MICROPHONE_BACKENDS.contains(&backend.as_str()) {
@@ -108,6 +108,8 @@ pub async fn save_microphone_backend(backend: String) -> Result<(), String> {
     }
     let _config_guard = DEVICE_CONFIG_LOCK.lock().await;
     let mut config = crate::vdd::read_full_sunshine_config().await?;
+    // 主机在 RTSP SETUP 时先检查 stream_mic，旧配置中的 false 会阻止后端启动。
+    config.insert("stream_mic".to_string(), serde_json::json!(backend != "disabled"));
     config.insert(
         "microphone_redirect_backend".to_string(),
         serde_json::json!(backend),

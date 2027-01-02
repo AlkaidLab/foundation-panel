@@ -4,15 +4,34 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
-  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, stickDirection,
+  consentInvite,
+  ENDED_REASONS, PAD_CELLS, PIN_TEXT_KEYS, PIN_LENGTH, PIN_ROWS, cancellationConfirmed, classifyAnswer, classifyFailure, endedKey, headingFor, keepWhileMounted, keyAt, movePad, padEdges, pendingTarget, sourceLabel, stickDirection,
 } from './pinFlow.js'
 import { en } from '../desktop/i18n/en.js'
 import { zh } from '../desktop/i18n/zh.js'
 
 const MESSAGES = { en: en.pinEntry, zh: zh.pinEntry }
 
+test('only an invited tunnel request with its local panel ID offers combined consent', () => {
+  const invite_id = 'a'.repeat(64)
+  const source = { kind: 'overlay', invited: true }
+  assert.equal(consentInvite({ source, invite_id }), invite_id)
+  assert.equal(consentInvite({ source }), undefined)
+  assert.equal(consentInvite({ source: { kind: 'lan' }, invite_id }), undefined)
+  assert.equal(consentInvite({ source: { kind: 'overlay', invited: false }, invite_id }), undefined)
+})
+
 const here = dirname(fileURLToPath(import.meta.url))
 const source = (...parts) => readFileSync(join(here, ...parts), 'utf8')
+
+test('the PIN window labels virtual addresses and supports other providers and older hosts', () => {
+  const text = MESSAGES.zh
+  const ip = '192.168.5.7'
+  assert.equal(sourceLabel(text, { kind: 'lan', ip }), '局域网 · ' + ip)
+  assert.equal(sourceLabel(text, { kind: 'overlay', provider: 'Other', ip }), '远程组网 · Other · 虚拟 IP ' + ip)
+  assert.equal(sourceLabel(text, { kind: 'overlay', invited: true, provider: 'EasyTier' }), '远程邀请 · EasyTier')
+  assert.equal(sourceLabel(text), '来源未知')
+})
 
 test('the heading names the client the host reports, and does not when it reports none', () => {
   assert.equal(headingFor(MESSAGES.en, 'Living Room TV'), '“Living Room TV” wants to pair')
@@ -144,4 +163,25 @@ test('the page starts its client-name timer only after the listener is registere
   assert.ok(registered > 0 && guard > registered && timer > guard, 'register, then check, then start the timer')
   assert.match(page, /onBeforeUnmount\(\(\) => \{\s*unmounted = true/)
   assert.match(page, /clearInterval\(nameTimer\)/)
+})
+
+test('a fullscreen PIN stays on the selected request until it leaves', () => {
+  const first = { id: 'first', device_name: 'TV' }
+  const second = { id: 'second', device_name: 'TV' }
+  assert.equal(pendingTarget([first], ''), first)
+  assert.equal(pendingTarget([first, second], ''), null)
+  assert.equal(pendingTarget([first, second], second.id), second)
+  assert.equal(pendingTarget([], first.id), null)
+  assert.equal(pendingTarget([second], first.id), null)
+  assert.equal(pendingTarget([second], '', true), null)
+  assert.equal(pendingTarget([second], second.id), second)
+})
+
+test('only a confirmed rejection or a missing pending request completes cancellation', () => {
+  assert.equal(cancellationConfirmed(200, { status: true }), true)
+  assert.equal(cancellationConfirmed(404, { error: 'pending pairing request not found' }), true)
+  assert.equal(cancellationConfirmed(404, {}), false)
+  assert.equal(cancellationConfirmed(403, { status: true }), false)
+  assert.equal(cancellationConfirmed(200, { status: false }), false)
+  assert.equal(cancellationConfirmed(200, null), false)
 })

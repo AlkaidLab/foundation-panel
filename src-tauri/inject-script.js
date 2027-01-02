@@ -73,9 +73,28 @@
     },
   }
 
+  let frameCovered = false
   // 消息监听器
   window.addEventListener('message', (event) => {
     const { data } = event
+    if (data?.type === 'foundation-frame-visible') {
+      if (!parentOrigin || window.parent === window || event.source !== window.parent || event.origin !== parentOrigin || typeof data.visible !== 'boolean') return
+      // The WebView lifecycle script combines this flag with engine visibility.
+      // On engines without subframe initialization, shadow only while covered.
+      if (window.__setWebviewVisibility) window.__setWebviewVisibility(data.visible)
+      else if (frameCovered === data.visible) {
+        frameCovered = !data.visible
+        if (frameCovered) {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+        } else {
+          delete document.hidden
+          delete document.visibilityState
+        }
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+      return
+    }
     if (data?.type === 'locale-sync') {
       if (!parentOrigin || window.parent === window || event.source !== window.parent || event.origin !== parentOrigin) return
       if (typeof data.locale !== 'string' || !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(data.locale)) return

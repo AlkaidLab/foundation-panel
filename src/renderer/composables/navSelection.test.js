@@ -6,7 +6,7 @@ import test from 'node:test'
 import { zh } from '../desktop/i18n/zh.js'
 
 const { ROUTES, PAGES, RAILS, HUB_OF, routeForWebPath, routeOfPlace, webPathOf, useRouter } = await import('./useRouter.js')
-const { pageItems, barCurrent, BAR_GROUP_OF, railItems } = await import('./panelNav.js')
+const { pageItems, pageSearchEntry, barCurrent, BAR_GROUP_OF, railItems } = await import('./panelNav.js')
 const { framedMove } = await import('./frameFollow.js')
 const { parseSettingsHash } = await import('foundation-ui/settings/index.js')
 // the index is the product's (the panel carries none); the routes need only a setting or two of it, made up here
@@ -91,4 +91,44 @@ test('the narrow window: a rail whose list does not exist on the phone is its hu
 test('the rail list names every rail once', () => {
   const ids = railItems(zh).map((i) => i.id)
   assert.deepEqual(ids, RAILS)
+})
+
+test('remote connection appears in the Stream list and opens its Web UI page', () => {
+  const rows = pageItems(zh, 'stream')
+  const remote = rows.find((item) => item.id === ROUTES.WEB_REMOTE_CONNECT)
+  assert.ok(remote)
+  assert.equal(remote.label, '远程连接')
+  assert.equal(webPathOf(ROUTES.WEB_REMOTE_CONNECT), '/remote-connect')
+  assert.equal(routeForWebPath('/remote-connect'), ROUTES.WEB_REMOTE_CONNECT)
+})
+
+test('remote streaming and EasyTier searches work without product settings data', async () => {
+  const { buildIndex, search } = await import('foundation-ui/search/index.js')
+  const { settingDocs } = await import('foundation-ui/search/docs.js')
+  const entries = pageItems(zh, 'stream').map(item => pageSearchEntry(item, '串流', {}))
+  const index = buildIndex(settingDocs(entries))
+  for (const query of ['远程连接', '异地串流', 'EasyTier', 'ET', '添加节点', '远程邀请', 'remote connection']) {
+    const result = search(index, query).flat[0]
+    assert.equal(result?.entry.route, ROUTES.WEB_REMOTE_CONNECT, query)
+    assert.equal(webPathOf(result.entry.route), '/remote-connect')
+  }
+})
+
+test('product page aliases keep the Panel route and existing row keywords', async () => {
+  const { buildIndex, search } = await import('foundation-ui/search/index.js')
+  const { settingDocs } = await import('foundation-ui/search/docs.js')
+  const aliases = {
+    'page:remote-connect': ['绑定节点'],
+    'page:pin': ['取消配对'],
+    'page:network': ['网络检测'],
+  }
+  const entries = ['stream', 'system'].flatMap(rail => pageItems(zh, rail).map(item => pageSearchEntry(item, rail, aliases)))
+  const index = buildIndex(settingDocs(entries))
+  for (const [query, route] of [
+    ['绑定节点', ROUTES.WEB_REMOTE_CONNECT], ['取消配对', ROUTES.WEB_CLIENTS],
+    ['网络检测', ROUTES.NETWORK_OVERVIEW], ['防火墙', ROUTES.NETWORK_OVERVIEW],
+  ]) {
+    assert.equal(search(index, query).flat[0]?.entry.route, route, query)
+  }
+  assert.deepEqual(entries.find(item => item.id === ROUTES.WEB_REMOTE_CONNECT).aliases, aliases['page:remote-connect'])
 })

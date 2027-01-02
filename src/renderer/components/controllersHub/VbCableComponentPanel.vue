@@ -8,10 +8,10 @@
       </MItem>
       <MItem icon="inventory_2" :title="text.package" :text="archiveText" wrap>
         <template #trail>
-          <MButton size="sm" variant="tonal" icon="download" :loading="phase === 'download'" :disabled="busy || archiveReady" @click="download">{{ text.download }}</MButton>
+          <MButton v-if="!archiveReady" size="sm" variant="tonal" icon="download" :loading="phase === 'download'" :disabled="busy" @click="download">{{ text.download }}</MButton>
         </template>
       </MItem>
-      <MItem icon="settings" :title="text.manage" :text="text.separateHint" wrap>
+      <MItem icon="settings" :title="text.manage" :text="status?.state === 'missing' && !archiveReady ? text.separateHint : ''" wrap>
         <template #trail>
           <MButton size="sm" variant="tonal" :loading="phase === 'install'" :disabled="!canInstall" @click="changeDriver('install')">{{ props.installLabel || text.install }}</MButton>
           <MButton v-if="status?.state === 'disabled'" size="sm" variant="tonal" :loading="phase === 'enable'" :disabled="!canEnable" @click="changeDriver('enable')">{{ text.repair }}</MButton>

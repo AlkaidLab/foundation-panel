@@ -12,7 +12,7 @@ export const USBIP_FIX_INVENTORY = [
   {
     id: 'not-installed', codes: ['USBIP-SETUP-001'], detect: '状态：未安装、无残留', repair: '安装配套的 USB/IP（主机附带的受保护安装脚本，含根集线器检查与自动回滚）',
     confirm: '安装 USB/IP；需要管理员授权', reboot: '安装器可能建议重启', verify: VERIFY,
-    status: { ...base, installed: false, ready: false }, expect: { kind: 'install', steps: ['install', 'verify'] },
+    status: { ...base, installed: false, ready: false, error_code: 'USBIP-SETUP-001' }, expect: { kind: 'install', steps: ['install', 'verify'] },
   },
   {
     id: 'install-resume', codes: ['install_resume'], detect: '上次安装等待重启，系统已重启，安装还没完成', repair: '继续安装', confirm: '重启前已确认；重启后自动继续',
@@ -74,7 +74,7 @@ export const USBIP_FIX_INVENTORY = [
     status: { ...base, ready: false, externally_managed: true, replaceable: false, version_valid: false }, expect: { kind: 'blocked', reason: 'external', guide: 'external' },
   },
   {
-    id: 'unregistered-leftover', codes: ['USBIP-CLEAN-005'], detect: '设备树、服务或文件里有 usbip-win2 的残留，但没有任何卸载登记（别的工具自带的 usbip-win2 卸载后留下的）；「已安装的应用」里没有可卸载的项',
+    id: 'unregistered-leftover', codes: ['USBIP-CLEAN-005'], detect: '没有 USB/IP 卸载登记，但驱动服务仍存在；「已安装的应用」里没有可卸载的项',
     repair: '不改动；给出管理员终端里的手动清理步骤（pnputil /delete-driver、sc.exe delete、设备管理器），清完再修复', confirm: '无（不会改动）', reboot: '清理后需要', verify: '不适用',
     status: { ...base, ready: false, externally_managed: true, replaceable: false, version_valid: false, unregistered_leftover: true }, expect: { kind: 'blocked', reason: 'leftover', guide: 'leftover' },
   },
@@ -85,7 +85,7 @@ export const USBIP_FIX_INVENTORY = [
   },
   {
     id: 'external-compatible-healthy', codes: [], detect: '外部安装的 0.9.8.1，工具和驱动哈希一致，就绪', repair: '不需要；保留用户自己的安装', confirm: '无', reboot: '否', verify: '不适用',
-    status: { ...base, externally_managed: true }, expect: { kind: 'healthy', steps: [] },
+    status: { ...base, externally_managed: true, replaceable: true }, expect: { kind: 'healthy', steps: [] },
   },
   {
     id: 'host-payload-missing', codes: ['USBIP-SETUP-019'], detect: 'Sunshine 安装目录没有 scripts\\usbip 载荷：它的安装程序运行时没选 USB/IP 组件（安装脚本总是会装，载荷只随组件装）',

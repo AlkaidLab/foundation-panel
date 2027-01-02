@@ -139,6 +139,11 @@ function playtimeLabel(appName) {
   &:active { transform: scale(0.98); }
 }
 
+.apps-grid:has(> :nth-child(101)) .tile-cover {
+  // Only the fixed-ratio art can sleep. Navigation still measures every tile.
+  content-visibility: auto;
+}
+
 .tile-cover {
   position: relative;
   aspect-ratio: 3 / 4;

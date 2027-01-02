@@ -14,7 +14,7 @@ const i18nStub = ${JSON.stringify(i18nStub)}
 const routerStub = ${JSON.stringify(routerStub)}
 const root = ${JSON.stringify(pathToFileURL(root + '/').href)}
 export async function resolve(specifier, context, next) {
-  const m = /^foundation-ui\\/(vue\\/guide\\.js|settings\\/.+\\.js|nav\\/.+\\.js)$/.exec(specifier)
+  const m = /^foundation-ui\\/(vue\\/guide\\.js|settings\\/.+\\.js|nav\\/.+\\.js|search\\/.+\\.js)$/.exec(specifier)
   if (m) return { url: new URL('src/' + m[1], root).href, shortCircuit: true }
   if (specifier === 'foundation-ui/vue') return { url: routerStub, shortCircuit: true }
   // the panel's language module reaches for the window and the tray; the router only needs useI18n for titles

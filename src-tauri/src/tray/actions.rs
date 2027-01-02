@@ -63,6 +63,9 @@ pub fn handle_tray_menu_event<R: Runtime + 'static>(app: &AppHandle<R>, menu_id:
         "import_config" => tray_config::import_config(app),
         "export_config" => tray_config::export_config(app),
         "reset_config" => tray_config::reset_config(app, s.reset_config, s.reset_config_confirm),
+        "end_stream" => {
+            confirm_tray_action(app, s.end_stream, s.end_stream_confirm, "end_stream")
+        }
         "clear_cache" => {
             confirm_tray_action(app, s.clear_cache, s.clear_cache_confirm, "clear_app")
         }
@@ -651,7 +654,7 @@ fn check_for_updates<R: Runtime>(app: &AppHandle<R>) {
                 update::save_last_check_time(&app_handle);
                 match serde_json::to_value(&update_info) {
                     Ok(payload) => {
-                        emit_to_main_when_ready(&app_handle, "update-available", payload)
+                        emit_to_main_when_ready(&app_handle, "manual-update-result", payload)
                     }
                     Err(e) => error!("Failed to serialize update result: {}", e),
                 }

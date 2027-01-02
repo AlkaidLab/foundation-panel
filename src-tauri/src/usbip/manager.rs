@@ -204,10 +204,31 @@ pub(super) fn verify_slim_payload(root: &std::path::Path) -> Result<(), String> 
     Ok(())
 }
 
-/// usbip-policy-reg-20261117: ARP version is not proof of origin.
-/// GUI/SDK, a different version or uncertainty always preserve external ownership.
+/// Registrations and installed driver services identify an installation. Loose files alone may be remnants of an
+/// uninstaller and must not block the normal install path.
 fn external_ownership(present: bool, compatible: bool, extras: bool, owned: bool) -> bool {
     present && (extras || !compatible || !owned)
+}
+
+/// A driver service key is evidence only while the system can still load the service. Windows removes Type and Start
+/// when the device is uninstalled but keeps the key with its Enum/State subkeys, and a service marked for deletion is
+/// gone after the next restart; both point at driver packages that no longer exist.
+#[cfg(target_os = "windows")]
+fn driver_service_installed(key: &winreg::RegKey) -> Result<bool, String> {
+    let missing = |error: &std::io::Error| error.kind() == std::io::ErrorKind::NotFound;
+    match key.get_value::<u32, _>("DeleteFlag") {
+        Ok(_) => return Ok(false),
+        Err(error) if missing(&error) => {}
+        Err(error) => return Err(error.to_string()),
+    }
+    for name in ["Type", "Start"] {
+        match key.get_value::<u32, _>(name) {
+            Ok(_) => {}
+            Err(error) if missing(&error) => return Ok(false),
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(true)
 }
 
 #[cfg(target_os = "windows")]
@@ -223,7 +244,7 @@ pub(crate) fn externally_managed() -> bool {
         let hklm = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE);
         for name in ["usbip2_ude", "usbip2_filter", "usbip2_vhci"] {
             match hklm.open_subkey(format!(r"SYSTEM\CurrentControlSet\Services\{name}")) {
-                Ok(_) => residual = true,
+                Ok(key) => residual |= driver_service_installed(&key)?,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 Err(e) => return Err(e.to_string()),
             }
@@ -258,13 +279,10 @@ fn inspect_ownership(
         ));
     }
     let mut extras = false;
-    let mut present = !entries.is_empty() || residual;
+    let present = !entries.is_empty() || residual;
     for root in &roots {
         for name in ["wusbip.exe", "include", "lib"] {
             extras |= root.join(name).try_exists().map_err(|e| e.to_string())?;
-        }
-        for name in ["usbip.exe", "payload.json", "devnode.exe"] {
-            present |= root.join(name).try_exists().map_err(|e| e.to_string())?;
         }
     }
     let version = consistent_version(entries.iter().map(entry_version))?;
@@ -289,7 +307,7 @@ fn inspect_ownership(
     Ok(external_ownership(
         present,
         compatible,
-        extras,
+        extras && !receipt,
         receipt || legacy,
     ))
 }
@@ -589,6 +607,12 @@ mod tests {
             println!("PASS registry-layout/{name}: external={external}");
             hkcu.delete_subkey_all(&key_path).ok();
         }
+        let orphan_root = work.join("orphan-files").join("USBip");
+        let orphan_host = work.join("orphan-files").join("host");
+        std::fs::create_dir_all(&orphan_root).unwrap();
+        std::fs::write(orphan_root.join("usbip.exe"), b"orphaned tool").unwrap();
+        std::fs::write(orphan_root.join("wusbip.exe"), b"orphaned GUI").unwrap();
+        assert!(!inspect_ownership(&[], &orphan_root, &orphan_host, false).unwrap());
         hkcu.delete_subkey_all(&path).ok();
         std::fs::remove_dir_all(&work).unwrap();
     }
@@ -601,6 +625,7 @@ mod tests {
             ("incompatible", true, false, false, true, true),
             ("slim", true, true, false, true, false),
             ("absent", false, false, false, false, false),
+            ("orphan-files", false, true, true, false, false),
             ("observed-full-double-install", true, true, true, true, true),
             ("unknown-origin", true, true, false, false, true),
             ("inspection-incomplete", true, false, false, false, true),
@@ -611,6 +636,29 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn remnant_driver_service_keys_are_not_installations() {
+        use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+        let id = uuid::Uuid::new_v4().to_string();
+        let path = format!(r"Software\UsbipServiceTests\{id}");
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let (key, _) = hkcu.create_subkey(&path).unwrap();
+        // What Windows leaves after the device is uninstalled: the image path and its subkeys, no service-control values.
+        key.set_value(
+            "ImagePath",
+            &r"\SystemRoot\System32\DriverStore\FileRepository\usbip2_ude.sys",
+        )
+        .unwrap();
+        assert!(!driver_service_installed(&key).unwrap());
+        key.set_value("Type", &1u32).unwrap();
+        key.set_value("Start", &3u32).unwrap();
+        assert!(driver_service_installed(&key).unwrap());
+        key.set_value("DeleteFlag", &1u32).unwrap();
+        assert!(!driver_service_installed(&key).unwrap());
+        hkcu.delete_subkey_all(&path).unwrap();
     }
 
     #[test]

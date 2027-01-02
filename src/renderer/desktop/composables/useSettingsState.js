@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { hasUpdate } from '../../composables/updateCheckError.js'
 import {
   defaultDesktopSettings,
   loadDesktopSettings,
@@ -77,7 +78,7 @@ export function useSettingsState(t) {
     checking.value = true
     try {
       const update = await invoke.value('check_for_updates')
-      if (update) {
+      if (hasUpdate(update)) {
         showStatus('success', `${t.value.settings.updateFound}${update.version}`)
       } else {
         showStatus('info', t.value.settings.updateLatest)

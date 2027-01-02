@@ -31,8 +31,8 @@ export const enhancementMessages = {
     "uninstallFailed": "Unable to remove the component.",
     "restartRequired": "The component file could not be removed. Restart Sunshine and try again. If it still fails, check the installation folder permissions.",
     "unknown": "Not checked",
-    "vcRuntime": "Microsoft Visual C++ runtime",
-    "vcRuntimeDownload": "Download the Microsoft runtime",
+    "vcRuntime": "Microsoft Visual C++ Redistributable",
+    "vcRuntimeDownload": "Download the Visual C++ Redistributable",
     "vcRuntimeMissingNotice": "Microsoft Visual C++ 2015–2022 Redistributable (x64) is required. Install it, then refresh the component status."
   },
   "zh": {
@@ -67,8 +67,8 @@ export const enhancementMessages = {
     "uninstallFailed": "组件删除失败。",
     "restartRequired": "组件文件无法删除。请重启 Sunshine 后重试；若仍失败，请检查安装目录的文件权限。",
     "unknown": "尚未确认",
-    "vcRuntime": "Microsoft Visual C++ 运行库",
-    "vcRuntimeDownload": "下载 Microsoft 运行库",
-    "vcRuntimeMissingNotice": "需要安装 Microsoft Visual C++ 2015–2022 运行库（x64）。安装完成后，请刷新组件状态。"
+    "vcRuntime": "Microsoft Visual C++ Redistributable",
+    "vcRuntimeDownload": "下载 Visual C++ Redistributable",
+    "vcRuntimeMissingNotice": "需要安装 Microsoft Visual C++ 2015–2022 Redistributable（x64）。安装完成后，请刷新组件状态。"
   }
 }

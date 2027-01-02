@@ -30,6 +30,7 @@ const LOCAL_ONLY_COMMANDS: &[&str] = &[
     "open_sparxie",
     "check_for_updates",
     "check_for_updates_for_channel",
+    "set_skipped_update",
     "start_update_checker_when_ui_ready",
     "get_include_prerelease_preference",
     "set_include_prerelease_preference",

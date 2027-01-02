@@ -7,6 +7,7 @@
   "permissions": [
     "allow-check-for-updates",
     "allow-check-for-updates-for-channel",
+    "allow-set-skipped-update",
     "allow-start-update-checker-when-ui-ready",
     "allow-get-include-prerelease-preference",
     "allow-set-include-prerelease-preference",
