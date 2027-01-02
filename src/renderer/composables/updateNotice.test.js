@@ -31,6 +31,16 @@ test('dismissing the bell survives a fresh store and does not hide the next rele
   assert.equal(notify.systemCount.value, 0)
   show(newer)
   assert.equal(notify.systemCount.value, 1)
+  notify.dismissSystem('update')
+
+  // Switching channels and reopening the window must preserve both dismissals.
+  notify = createNotifyStore()
+  show(version)
+  assert.equal(notify.systemCount.value, 0)
+  show(newer.replace(/^v/, 'V'))
+  assert.equal(notify.systemCount.value, 0)
+  show('v2027.103.120000')
+  assert.equal(notify.systemCount.value, 1)
   show('')
   assert.equal(notify.systemCount.value, 0)
 })

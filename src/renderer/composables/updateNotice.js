@@ -8,13 +8,15 @@ export const shouldAnnounce = (info, skipped) => hasUpdate(info) && !matchesVers
 // Closing the bell notification only silences this version in the notification list.
 // Skipping a release also suppresses the automatic sheet, home and tray.
 export function updateBell(notify, storage, version, title, label, open) {
-  if (!version || matchesVersion(version, storage.getItem(DISMISSED))) {
+  const key = `${DISMISSED}:${normalizeVersion(version)}`
+  // Also respect the single version saved by earlier builds.
+  if (!version || storage.getItem(key) === '1' || matchesVersion(version, storage.getItem(DISMISSED))) {
     notify.clearSystem('update')
     return
   }
   notify.system('update', {
     tone: 'info', icon: 'system_update_alt', dismissible: true, revision: version, title,
     actions: [{ id: 'open', label, onClick: open }],
-    onDismiss: () => storage.setItem(DISMISSED, normalizeVersion(version)),
+    onDismiss: () => storage.setItem(key, '1'),
   })
 }
